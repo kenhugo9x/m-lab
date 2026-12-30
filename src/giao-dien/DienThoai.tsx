@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { dungMay, moTrang } from '../mo-phong';
+import { dungMay, guiChu, moTrang, noiBt } from '../mo-phong';
 import { ROUTER } from '../tinh-toan/song';
 
 /** Trang web nằm trong khung cách ly. Đoạn này đưa mọi lần bấm, gửi biểu mẫu, fetch về cho M-Lab thay vì ra mạng thật. */
@@ -69,6 +69,7 @@ export function DienThoai() {
   return (
     <div className="dien-thoai" role="group" aria-label="Điện thoại ảo">
       <h3>Điện thoại ảo</h3>
+      {song.some((s) => s.wifi) && <>
       <label className="hang-dt"><span>WiFi</span><select value={mangNay} onChange={(e) => chonMang(e.target.value)}><option value="router">{ROUTER.ten} (mạng nhà, ảo)</option>{ap.map((s) => <option key={s.id} value={s.id}>{s.ap!.ten} ({s.ten} phát)</option>)}</select></label>
       {cho?.ap && <form className="hang-dt" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get('mk'); if (v === cho.ap!.matKhau) { datMang(cho.id); datHoiMk(''); datTrang(null); } else { datHoiMk(''); datTrang({ url: '', loi: `Sai mật khẩu của mạng ${cho.ap!.ten}. Mật khẩu nằm trong chương trình của ${cho.ten}.` }); } }}><input name="mk" aria-label={`Mật khẩu của ${cho.ap.ten}`} placeholder={`Mật khẩu của ${cho.ap.ten}`} autoFocus autoComplete="off" autoCapitalize="off" /><button>Nối</button></form>}
       <form className="hang-dt" onSubmit={(e) => { e.preventDefault(); if (url.trim()) void mo(url.trim()); }}><input value={url} onChange={(e) => datUrl(e.target.value)} aria-label="Địa chỉ trang web" placeholder="http://…" inputMode="url" autoComplete="off" autoCapitalize="off" /><button>Mở</button></form>
@@ -77,7 +78,15 @@ export function DienThoai() {
       {trang && <div className={`trang-web${dangTai ? ' tai' : ''}`}>
         {trang.loi ? <p className="tin canh-bao">{trang.loi}</p> : trang.noiDung !== undefined ? <iframe ref={khung} title="Trang web của ESP32" sandbox="allow-scripts allow-forms" srcDoc={trang.noiDung} /> : <pre>{trang.chu}</pre>}
       </div>}
-      <p className="mo">Đây là mạng ảo bên trong M-Lab, không phải mạng thật. Điện thoại thật của bạn không nối vào được.</p>
+      </>}
+      {song.map((s) => s.bt && <div key={s.id} className="bt">
+        <div className="hang-dt"><span>Bluetooth: <b>{s.bt.ten}</b> ({s.ten})</span><button className={s.bt.noi ? undefined : 'chinh'} onClick={() => noiBt(s.id, !s.bt!.noi)}>{s.bt.noi ? 'Ngắt' : 'Kết nối'}</button></div>
+        {s.bt.noi && <>
+          <ol aria-label={`Tin nhắn với ${s.bt.ten}`} ref={(o) => { if (o) o.scrollTop = o.scrollHeight; }}>{s.bt.tin.length ? s.bt.tin.map((t, i) => <li key={i} className={t.tu}>{t.chu}</li>) : <li className="mo">Đã kết nối. Gõ chữ rồi bấm Gửi đi.</li>}</ol>
+          <form className="hang-dt" onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get('chu')); if (v) guiChu(s.id, 'bt', `${v}\n`); e.currentTarget.reset(); }}><input name="chu" aria-label={`Chữ gửi tới ${s.bt.ten}`} placeholder="Gõ chữ, ví dụ bat" autoComplete="off" autoCapitalize="off" /><button>Gửi đi</button></form>
+        </>}
+      </div>)}
+      <p className="mo">Đây là sóng ảo bên trong M-Lab, không phải mạng hay Bluetooth thật. Điện thoại thật của bạn không nối vào được.</p>
     </div>
   );
 }

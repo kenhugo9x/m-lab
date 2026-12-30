@@ -42,3 +42,8 @@ void loop() { server.handleClient(); }`);
   await web(page).locator('input').fill('abc'); await web(page).getByText('Gửi đi').click(); await expect(web(page).getByText('nhan abc')).toBeVisible(); await web(page).getByText('ve').click();
   await web(page).getByText('Đi C').click(); await expect(page.locator('.trang-web pre')).toHaveText('C7');
 });
+test('Bluetooth: kết nối, gửi chữ thì đèn sáng và nhận trả lời', async ({ page }) => {
+  await moMau(page, 'Điều khiển đèn qua Bluetooth'); await chay(page);
+  await page.getByRole('button', { name: 'Kết nối' }).click(); await page.getByLabel('Chữ gửi tới Den cua toi').fill('bat'); await page.getByRole('button', { name: 'Gửi đi' }).click();
+  await expect(page.locator('.bt ol')).toContainText('Đã bật đèn'); await expect.poll(() => den(page)).toBe(true); await anh(page, 'bt');
+});

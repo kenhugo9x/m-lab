@@ -1,3 +1,5 @@
+import { tuByte } from '../khoi-lenh/cpp/gia-tri';
+
 /** WiFi và Bluetooth của ESP32 ảo. Mọi thứ chỉ diễn ra trong ứng dụng, không dùng mạng thật. */
 export const ROUTER = { ten: 'M-Lab', matKhau: '12345678' };
 const NOI_LAU = 1500, HONG_LAU = 3000;
@@ -9,7 +11,8 @@ export interface TraLoi { ma: number; loai: string; than: string; chuyen?: strin
 export interface YeuCau { cong: number; duong: string; cach: 'GET' | 'POST'; ts: [string, string][] }
 interface DangCho extends YeuCau { xong(r: TraLoi): void; hong(ly: string): void; han: number }
 /** Thứ điện thoại ảo nhìn thấy ở một bo mạch */
-export interface SongHien { id: string; ten: string; ip: string | null; ap: { ten: string; matKhau: string } | null; web: boolean; noi: string }
+export interface SongHien { id: string; ten: string; ip: string | null; ap: { ten: string; matKhau: string } | null; web: boolean; wifi: boolean; bt: { ten: string; noi: boolean; tin: Tin[] } | null }
+export interface Tin { tu: 'dien-thoai' | 'bo'; chu: string }
 
 export class Song {
   private sta: { ten: string; tu: number; ket: number } | null = null;
@@ -18,6 +21,21 @@ export class Song {
   private hang: DangCho[] = [];
   private lam: DangCho | null = null;
   mo = false;
+  bt: { ten: string; noi: boolean; tin: Tin[] } | null = null;
+  private dongBt = ''; private doBt = false;
+  /** ESP32 gửi chữ qua Bluetooth, chỉ tới nơi khi điện thoại đang kết nối */
+  guiBt(byte: string) {
+    if (!this.bt?.noi) return;
+    byte.replace(/\r/g, '').split('\n').forEach((s, i) => {
+      if (i || this.dongBt.length > 500) { this.dongBt = ''; this.doBt = false; }
+      if (!s) return;
+      this.dongBt += s; const moi: Tin = { tu: 'bo', chu: tuByte(this.dongBt) };
+      this.bt!.tin = this.doBt ? [...this.bt!.tin.slice(0, -1), moi] : [...this.bt!.tin.slice(-60), moi]; this.doBt = true;
+    });
+  }
+  /** Điện thoại bấm kết nối, ngắt, hoặc gửi một dòng */
+  dtNoi(noi: boolean) { if (this.bt) { this.bt.noi = noi; this.dongBt = ''; this.doBt = false; if (noi) this.bt.tin = []; } }
+  dtGui(chu: string) { if (this.bt?.noi) { this.bt.tin = [...this.bt.tin.slice(-60), { tu: 'dien-thoai', chu }]; this.doBt = false; this.dongBt = ''; } }
   constructor(private so: number) {}
   get ip() { return `192.168.1.${50 + this.so}`; }
   private tinhTrang(t: number) { return !this.sta ? WL.WL_DISCONNECTED : t - this.sta.tu < (this.sta.ket === WL.WL_CONNECTED ? NOI_LAU : HONG_LAU) ? WL.WL_DISCONNECTED : this.sta.ket; }
@@ -37,6 +55,10 @@ export class Song {
       case 'ten': return this.tinhTrang(t) === WL.WL_CONNECTED ? this.sta!.ten : '';
       case 'mac': return `24:6F:28:4D:4C:${(16 + this.so).toString(16).toUpperCase()}`;
       case 'quet': this.mo = true; return mang.map((m) => m.ten);
+      case 'bt-mo': this.bt = { ten: ts[0], noi: false, tin: [] }; return 1;
+      case 'bt-tat': this.bt = null; return 1;
+      case 'bt-noi': return this.bt?.noi ? 1 : 0;
+      case 'bt-ngat': this.dtNoi(false); return 1;
       case 'mo-may': this.may.add(ts[0]); return 1;
       case 'dong-may': this.may.delete(ts[0]); return 1;
       case 'xem-khach': { this.lam = null; const i = this.hang.findIndex((h) => h.cong === ts[0]); if (i < 0) return null; [this.lam] = this.hang.splice(i, 1); const { duong, cach, ts: thamSo } = this.lam; return { duong, cach, ts: thamSo }; }

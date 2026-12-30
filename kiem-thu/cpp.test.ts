@@ -195,6 +195,20 @@ describe('WiFi ảo của ESP32', () => {
   });
 });
 
+describe('Bluetooth ảo của ESP32', () => {
+  it('mã C++: chưa kết nối thì chữ không tới; kết nối rồi thì hai chiều', async () => {
+    const ma = Object.fromEntries(mauMa('esp32'))['Nhận lệnh qua Bluetooth'], m = new MayChay(ban([['U', 'esp32', {}, ma], ['R', 'dien-tro', { giaTri: 220 }], ['D', 'led']], 'U.D4 R.1', 'R.2 D.duong', 'D.am U.GND1'), tinh);
+    await troi(m, 100); expect(m.song[0].bt).toMatchObject({ ten: 'ESP32 cua toi', noi: false }); m.guiChu('U', 'bt', 'bat\n'); await troi(m, 200); expect(m.kq.lk.D.i).toBeLessThan(1e-4);
+    m.noiBt('U', true); m.guiChu('U', 'bt', 'bat\n'); await troi(m, 200); expect(m.kq.lk.D.i).toBeGreaterThan(1e-3); expect(m.song[0].bt!.tin).toEqual([{ tu: 'dien-thoai', chu: 'bat' }, { tu: 'bo', chu: 'Đã nhận: bat' }]); expect(chu(m)).toEqual([]);
+    m.noiBt('U', false); m.guiChu('U', 'bt', 'tat\n'); await troi(m, 200); expect(m.kq.lk.D.i).toBeGreaterThan(1e-3);
+  });
+  it('khối lệnh Bluetooth', async () => {
+    const m = new MayChay(BAI_MAU.find((x) => x.ten.includes('Bluetooth'))!.tao(), tinh); await troi(m, 100); m.noiBt('u1', true); m.guiChu('u1', 'bt', 'TAT\n'); await troi(m, 100); m.guiChu('u1', 'bt', 'Bat\n'); await troi(m, 100);
+    expect(m.song[0].bt!.tin.map((t) => t.chu)).toEqual(['TAT', 'Đã tắt đèn', 'Bat', 'Đã bật đèn']); expect(m.kq.lk.led1.i).toBeGreaterThan(1e-3); expect(m.bao).toEqual([]);
+  });
+  it('BLE và Arduino Uno thì báo rõ', () => { expect(loi('#include <BLEDevice.h>' + V, 'esp32')[0]).toContain('chưa mô phỏng thư viện BLEDevice.h'); expect(loi('#include <BluetoothSerial.h>' + V)[0]).toContain('chỉ dùng được với ESP32'); });
+});
+
 describe('Mã do khối lệnh xuất ra chạy được bằng C++', () => {
   it.each(BAI_MAU.map((b) => ({ ten: b.ten, ban: b.tao() })).flatMap((b) => b.ban.linhKien.filter((l) => l.chuongTrinh).map((l) => [b.ten, b, l.id] as const)))('%s', async (_, b, id) => {
     const l = b.ban.linhKien.find((x) => x.id === id)!, ma = maArduino(l.chuongTrinh, l.loai);

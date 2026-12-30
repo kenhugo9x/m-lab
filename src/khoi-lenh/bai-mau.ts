@@ -102,4 +102,13 @@ export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [
       ['R1', 'dien-tro', 170, 130], ['LED1', 'led', 330, 60], ['DHT1', 'cam-bien-nhiet', 180, 200],
     ], ['u1', 'D4', 'r1', '1', CAM], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'u1', 'GND1', DEN], ['u1', '3V3', 'dht1', 'vcc', DO], ['u1', 'GND1', 'dht1', 'gnd', DEN], ['dht1', 'sda', 'u1', 'D15', XANH]),
   },
+  {
+    ten: 'Mẫu: Điều khiển đèn qua Bluetooth', moTa: 'Điện thoại ảo gửi chữ “bat” hoặc “tat” cho ESP32. Bấm Chạy rồi mở bảng Kết quả để kết nối.',
+    tao: () => ban([
+      ['U1', 'esp32', 0, 0, {}, chuongTrinhDau([{ type: 'ml_bt_mo', fields: { TEN: 'Den cua toi' } }],
+        { type: 'controls_if', inputs: { IF0: { block: { type: 'ml_bt_nhan', fields: { CHU: 'bat' } } }, DO0: noi(ghi('D4', 'BAT'), { type: 'ml_bt_gui', fields: { CHU: 'Đã bật đèn' } }) } },
+        { type: 'controls_if', inputs: { IF0: { block: { type: 'ml_bt_nhan', fields: { CHU: 'tat' } } }, DO0: noi(ghi('D4', 'TAT'), { type: 'ml_bt_gui', fields: { CHU: 'Đã tắt đèn' } }) } })],
+      ['R1', 'dien-tro', 170, 130], ['LED1', 'led', 330, 60],
+    ], ['u1', 'D4', 'r1', '1', CAM], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'u1', 'GND1', DEN]),
+  },
 ];

@@ -5,8 +5,8 @@ import { cheDoChan, chuoi, moiKhoi, oCon as con, thanChuongTrinh } from './thong
 
 const CAM = new Set('int float if else for while do return void setup loop delay random pow max min dht cach true false new delete class this switch case break default char long short bool double const static map abs round sq sin cos tan log exp'.split(' '));
 
-/** Chương trình khối có dùng WiFi thì được chạy qua mã C++ tạo ra từ nó, để giống hệt trên bo thật. */
-export const canMa = (ct?: ChuongTrinh) => [...moiKhoi(thanChuongTrinh(ct))].some((k) => /^ml_(wifi|web)/.test(k.type));
+/** Chương trình khối có dùng WiFi, Bluetooth thì được chạy qua mã C++ tạo ra từ nó, để giống hệt trên bo thật. */
+export const canMa = (ct?: ChuongTrinh) => [...moiKhoi(thanChuongTrinh(ct))].some((k) => /^ml_(wifi|web|bt)/.test(k.type));
 const html = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** Đổi khối lệnh sang mã C++ cho Arduino IDE, cùng ý nghĩa với phần mô phỏng. */
@@ -21,7 +21,7 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
   }
   const dung = new Set<string>(), tatCa = [...moiKhoi(goc)];
   const web = (loai: string) => [...new Set(tatCa.filter((k) => k.type === loai).map((k) => String(k.fields?.CHU)))];
-  const nutWeb = web('ml_web_nut'), soWeb = web('ml_web_so'), coWeb = nutWeb.length + soWeb.length > 0, coWifi = canMa(ct);
+  const nutWeb = web('ml_web_nut'), soWeb = web('ml_web_so'), coWeb = nutWeb.length + soWeb.length > 0, coWifi = tatCa.some((k) => /^ml_(wifi|web)/.test(k.type)), coBt = tatCa.some((k) => k.type.startsWith('ml_bt'));
   const phucVu = (l: string) => (coWeb ? `${l}mayChu.handleClient();\n` : '');
   const bien = (k: Khoi) => { const id = k.fields!.VAR.id; if (!ten.has(id)) ten.set(id, `bien_${ten.size + 1}`); dung.add(id); return ten.get(id)!; };
   const so = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -43,6 +43,7 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
       case 'ml_analog': return `(float)analogRead(${soChan(f.CHAN)})`;
       case 'ml_nhiet': return `dht${soChan(f.CHAN)}.${f.LOAI === 'AM' ? 'readHumidity' : 'readTemperature'}()`;
       case 'ml_web_nut': return `vuaBam(${nutWeb.indexOf(String(f.CHU))})`;
+      case 'ml_bt_nhan': return `nhanChu(${chu(f.CHU)})`;
       case 'ml_wifi_xong': return '(WiFi.status() == WL_CONNECTED)';
       case 'ml_cach': return `doKhoangCach(${soChan(f.TRIG)}, ${soChan(f.ECHO)})`;
       default: return `0.0 /* khối ${k.type} chưa hỗ trợ */`;
@@ -60,6 +61,9 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
       case 'ml_in_so': return `${l}Serial.print(${chu(`${f.CHU} `)});\n${l}Serial.println(${a('V')});\n`;
       case 'ml_wifi_noi': return `${l}noiWiFi(${chu(f.TEN)}, ${chu(f.MK)});\n`;
       case 'ml_wifi_phat': return `${l}phatWiFi(${chu(f.TEN)}, ${chu(f.MK)});\n`;
+      case 'ml_bt_mo': return `${l}if (!SerialBT.hasClient()) SerialBT.begin(${chu(f.TEN)});\n`;
+      case 'ml_bt_gui': return `${l}SerialBT.println(${chu(f.CHU)});\n`;
+      case 'ml_bt_gui_so': return `${l}SerialBT.print(${chu(`${f.CHU} `)});\n${l}SerialBT.println(${a('V')});\n`;
       case 'ml_web_so': return `${l}soWeb[${soWeb.indexOf(String(f.CHU))}] = ${a('V')};\n`;
       case 'variables_set': return `${l}${bien(k)} = ${a('VALUE')};\n`;
       case 'math_change': return `${l}${bien(k)} += ${a('DELTA')};\n`;
@@ -79,6 +83,7 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
   const phan = [`// Tạo bởi M-Lab, dùng cho ${bo === 'esp32' ? 'ESP32 DevKit V1' : 'Arduino Uno'}\n`];
   if (cd.nhiet.length) phan.push(`// Cần cài thư viện "DHT sensor library" của Adafruit\n#include <DHT.h>\n${cd.nhiet.map((c) => `DHT dht${soChan(c)}(${soChan(c)}, DHT22);\n`).join('')}`);
   if (coWifi) phan.push(`#include <WiFi.h>\n${coWeb ? '#include <WebServer.h>\nWebServer mayChu(80);\n' : ''}`);
+  if (coBt) phan.push(`#include <BluetoothSerial.h>\nBluetoothSerial SerialBT;\nString chuNhan = "";\n${tatCa.some((k) => k.type === 'ml_bt_nhan') ? '\n// Đúng một lần khi điện thoại vừa gửi đúng chữ này\nbool nhanChu(const char* chu) {\n  if (SerialBT.available()) {\n    chuNhan = SerialBT.readStringUntil(\'\\n\');\n    chuNhan.trim();\n  }\n  if (!chuNhan.equalsIgnoreCase(chu)) return false;\n  chuNhan = "";\n  return true;\n}\n' : ''}`);
   if (dung.size) phan.push([...dung].map((id) => `float ${ten.get(id)} = 0;\n`).join(''));
   if (cd.cach.length) phan.push('// Trả về khoảng cách theo cm, hoặc nan nếu không đọc được\nfloat doKhoangCach(int trig, int echo) {\n  digitalWrite(trig, LOW);\n  delayMicroseconds(2);\n  digitalWrite(trig, HIGH);\n  delayMicroseconds(10);\n  digitalWrite(trig, LOW);\n  unsigned long t = pulseIn(echo, HIGH, 30000);\n  return t == 0 ? NAN : t / 58.0;\n}\n');
   if (coWeb) {

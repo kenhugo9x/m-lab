@@ -5,7 +5,7 @@ import { PhepTinh, dinhDang, laChu, laSo, o, sangByte, tenKieu, tuByte, type O }
 import { LoiMa } from './tach-tu';
 
 /** Những gì một hàm có sẵn cần biết về chương trình đang chạy */
-export interface Canh { t: PhepTinh; wifi: boolean; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, number>; serial: { mo: boolean; cho: number }; goi(ham: O, ts: O[]): Gen<O> }
+export interface Canh { t: PhepTinh; wifi: boolean; bt: { mo: boolean; cho: number }; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, number>; serial: { mo: boolean; cho: number }; goi(ham: O, ts: O[]): Gen<O> }
 export type Gen<T> = Generator<LenhMay, T, any>;
 export interface HamCoSan { n: [number, number]; chay(c: Canh, ts: O[]): Gen<O> | O; bo?: 'esp32' | 'arduino-uno'; mau: string }
 
@@ -223,3 +223,13 @@ CACH.WebServer = {
   uri: { n: [0, 0], mau: 'uri()', chay: (_, g) => chuoi(sangByte(g.v.khach?.duong ?? '')) }, method: { n: [0, 0], mau: 'method()', chay: (_, g) => o('i32', g.v.khach?.cach === 'POST' ? 2 : 1) },
 };
 TAO.WebServer = { n: [0, 1], mau: 'WebServer server(80)', tao: (c, ts) => ({ cong: ts[0] ? so(c, ts[0]) : 80, duong: [], khong: null, khach: null, dau: {} }) };
+
+// ---- Bluetooth cổ điển của ESP32 ----
+const mot = (viec: string, mau: string): CachGoi => ({ n: [0, 0], mau, *chay() { return o('bool', yield song(viec)); } });
+CACH.BluetoothSerial = {
+  ...congChu('bt', (c) => c.bt),
+  begin: { n: [0, 2], mau: 'begin("tên Bluetooth")', *chay(c, _, ts) { c.bt.mo = true; return o('bool', yield song('bt-mo', utf(c, ts[0]) || 'ESP32')); } },
+  end: { n: [0, 0], mau: 'end()', *chay(c) { c.bt.mo = false; yield song('bt-tat'); return RONG; } },
+  hasClient: mot('bt-noi', 'hasClient()'), connected: { ...mot('bt-noi', 'connected()'), n: [0, 1] }, disconnect: mot('bt-ngat', 'disconnect()'),
+};
+TAO.BluetoothSerial = { n: [0, 0], mau: 'BluetoothSerial SerialBT', tao: () => 'bt' };

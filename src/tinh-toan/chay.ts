@@ -202,11 +202,11 @@ export class MayChay {
   private ten = (id: string) => this.ban.linhKien.find((l) => l.id === id)!.ten;
 
   /** Người dùng gửi một dòng chữ tới bo mạch */
-  guiChu(id: string, cong: Cong, chu: string) { const b = this.bo.find((x) => x.id === id); if (b?.may) b.den[cong] = (b.den[cong] + sangByte(chu)).slice(-1000); }
+  guiChu(id: string, cong: Cong, chu: string) { const b = this.bo.find((x) => x.id === id); if (b?.may && (cong === 'serial' || b.song.bt?.noi)) { if (cong === 'bt') b.song.dtGui(chu.trimEnd()); b.den[cong] = (b.den[cong] + sangByte(chu)).slice(-1000); } }
   /** Bo nào đang bật WiFi, để điện thoại ảo nhìn thấy */
   song: SongHien[] = [];
   private xemSong() {
-    const moi = this.bo.filter((b) => b.may && b.song.mo).map((b): SongHien => ({ id: b.id, ten: this.ten(b.id), ip: b.song.diaChi('router', b.id, this.thoiGian), ap: b.song.ap, web: b.song.coWeb(), noi: '' }));
+    const moi = this.bo.filter((b) => b.may && (b.song.mo || b.song.bt)).map((b): SongHien => ({ id: b.id, ten: this.ten(b.id), ip: b.song.diaChi('router', b.id, this.thoiGian), ap: b.song.ap, web: b.song.coWeb(), wifi: b.song.mo, bt: b.song.bt && { ...b.song.bt } }));
     for (const b of this.bo) b.song.troi(this.thoiGian);
     if (JSON.stringify(moi) !== JSON.stringify(this.song)) { this.song = moi; this.lan++; }
   }
@@ -225,6 +225,8 @@ export class MayChay {
     }
     throw new Error('Trang này chuyển hướng qua lại mãi không dừng.');
   }
+  /** Điện thoại ảo bấm kết nối hoặc ngắt Bluetooth */
+  noiBt(id: string, noi: boolean) { this.bo.find((b) => b.id === id)?.song.dtNoi(noi); }
   /** Tắt hẳn máy chạy: trả lời các yêu cầu còn chờ */
   tat() { this.bo.forEach((b) => b.song.tat()); }
   /** Bo nào đang chạy chương trình */
@@ -299,6 +301,7 @@ export class MayChay {
       try { l = b.may.next(b.tra).value as Lenh; } catch (e) { b.hong = e instanceof LoiMa ? `Dòng ${e.dong}: ${e.message}` : (e as Error).message; b.may = null; this.gpio = { ...this.gpio, [b.id]: {} }; this.ban_doi = true; return; }
       if ('nhip' in l) { if (++dem > toiDa) { b.luc = this.thoiGian + 0.001; return; } }
       else if ('cho' in l) b.luc += l.cho;
+      else if ('in' in l && l.cong === 'bt') b.song.guiBt(l.in);
       else if ('in' in l && l.noi) this.inTiep(b, l.in);
       else if ('in' in l) this.manHinh = [...this.manHinh.slice(-99), { bo: this.ten(b.id), chu: l.in }];
       else if ('ghi' in l) {

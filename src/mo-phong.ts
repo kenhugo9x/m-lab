@@ -85,6 +85,7 @@ dungKho.subscribe((s, cu) => {
 export const guiChu = (id: string, cong: Cong, chu: string) => may?.guiChu(id, cong, chu);
 /** Điện thoại ảo mở một trang web do ESP32 ảo phục vụ */
 export const moTrang: MayChay['mo'] = async (...a) => { if (!may) throw new Error('Mô phỏng đã dừng.'); return may.mo(...a); };
+export const noiBt = (id: string, noi: boolean) => may?.noiBt(id, noi);
 export const giuNut = (id: string, giu: boolean) => may?.giuNut(id, giu);
 
 /** Bấm vào một chân: khi dừng thì nối dây, khi chạy thì đo điện áp. */
