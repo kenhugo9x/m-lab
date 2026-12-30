@@ -1,0 +1,190 @@
+import type { Chan, LinhKien, LoaiChan, Xoay } from '../kieu';
+
+const c = (id: string, ten: string, x: number, y: number, loai: LoaiChan = 'thuong'): Chan => ({ id, ten, x, y, loai });
+
+/* Tọa độ chân của các hình wokwi lấy từ thuộc tính pinInfo của chính thư viện. */
+const phong = (tiLe: number, ds: Chan[]) => ds.map((p) => ({ ...p, x: p.x * tiLe, y: p.y * tiLe }));
+
+const LO = 14;
+export const SO_COT = 17;
+const HANG = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+export const toaDoLo = (hang: number, cot: number) => ({ x: 26 + (cot - 1) * LO, y: 24 + hang * LO + (hang > 4 ? LO : 0) });
+const loCam = HANG.flatMap((h, i) =>
+  Array.from({ length: SO_COT }, (_, k) => {
+    const { x, y } = toaDoLo(i, k + 1);
+    return c(`${h}${k + 1}`, `Lỗ ${h}${k + 1}`, x, y);
+  }),
+);
+
+const chanUno: Chan[] = [
+  c('AREF', 'AREF (điện áp chuẩn)', 106, 9),
+  c('GND1', 'GND (cực âm)', 115.5, 9, 'am'),
+  ...[13, 12, 11, 10, 9, 8].map((n, i) => c(`D${n}`, `Chân số ${n}`, 125 + i * 9.6, 9, 'tin-hieu')),
+  ...[7, 6, 5, 4, 3, 2, 1, 0].map((n, i) => c(`D${n}`, `Chân số ${n}`, 189 + i * 9.5, 9, 'tin-hieu')),
+  c('RESET', 'RESET (khởi động lại)', 140.5, 191.5),
+  c('3V3', '3.3V (nguồn ra)', 150, 191.5, 'duong'),
+  c('5V', '5V (nguồn ra)', 160, 191.5, 'duong'),
+  c('GND2', 'GND (cực âm)', 169.5, 191.5, 'am'),
+  c('GND3', 'GND (cực âm)', 179, 191.5, 'am'),
+  c('VIN', 'VIN (nguồn vào 7–12 V)', 188.5, 191.5, 'duong'),
+  ...[0, 1, 2, 3, 4, 5].map((n, i) => c(`A${n}`, `Chân đo A${n}`, 208 + i * 9.5, 191.5, 'tin-hieu')),
+];
+
+const esp = (id: string, x: number, y: number) =>
+  id === '3V3' ? c(id, '3V3 (nguồn ra 3,3 V)', x, y, 'duong')
+  : id === 'VIN' ? c(id, 'VIN (nguồn vào 5 V)', x, y, 'duong')
+  : id.startsWith('GND') ? c(id, 'GND (cực âm)', x, y, 'am')
+  : id === 'EN' ? c(id, 'EN (bật/tắt mạch)', x, y)
+  : c(id, `Chân ${id}`, x, y, 'tin-hieu');
+const yEsp = [24, 34, 44, 53.1, 62.9, 72.2, 81.7, 91.3, 101, 110.8, 120, 130.4, 139.5, 149, 158.5];
+const chanEsp = [
+  ...['EN', 'VP', 'VN', 'D34', 'D35', 'D32', 'D33', 'D25', 'D26', 'D27', 'D14', 'D12', 'D13', 'GND2', 'VIN'].map((n, i) => esp(n, 5, yEsp[i])),
+  ...['D23', 'D22', 'TX0', 'RX0', 'D21', 'D19', 'D18', 'D5', 'TX2', 'RX2', 'D4', 'D2', 'D15', 'GND1', '3V3'].map((n, i) => esp(n, 101.3, yEsp[i])),
+];
+
+export const NHOM = ['Nguồn điện', 'Linh kiện cơ bản', 'Công tắc và relay', 'Bảng cắm và đầu nối', 'Mạch điều khiển', 'Cảm biến', 'Động cơ'];
+
+export const DANH_MUC: LinhKien[] = [
+  {
+    loai: 'pin-9v', ten: 'Pin 9 V', kyHieu: 'PIN', nhom: 'Nguồn điện', mucDo: 'xem', rong: 90, cao: 110,
+    moTa: 'Cấp điện cho mạch. Dòng điện đi ra từ cực dương (+), qua mạch rồi về cực âm (−).',
+    luuY: 'Không nối thẳng cực dương với cực âm. Pin sẽ nóng và nhanh hỏng.',
+    chan: [c('duong', 'Cực dương (+)', 28, 4, 'duong'), c('am', 'Cực âm (−)', 62, 4, 'am')],
+    thongSo: [{ id: 'dienAp', ten: 'Điện áp', kieu: 'so', macDinh: 9, donVi: 'V', min: 0.1, max: 12, giaiThich: 'Điện áp giống như áp lực nước: càng cao thì đẩy dòng điện càng mạnh.' }],
+  },
+  {
+    loai: 'nguon-dc', ten: 'Nguồn điện chỉnh được', kyHieu: 'NG', nhom: 'Nguồn điện', mucDo: 'xem', rong: 130, cao: 90,
+    moTa: 'Bộ nguồn một chiều (DC), cho phép chọn điện áp từ 0 đến 30 V.',
+    chan: [c('duong', 'Cực dương (+)', 40, 86, 'duong'), c('am', 'Cực âm (−)', 90, 86, 'am')],
+    thongSo: [{ id: 'dienAp', ten: 'Điện áp', kieu: 'so', macDinh: 5, donVi: 'V', min: 0, max: 30 }],
+  },
+  {
+    loai: 'dien-tro', ten: 'Điện trở', kyHieu: 'R', nhom: 'Linh kiện cơ bản', mucDo: 'xem', rong: 88.2, cao: 17,
+    moTa: 'Cản bớt dòng điện. Thường đặt nối tiếp với LED để LED không bị cháy. Hai chân như nhau, nối chiều nào cũng được.',
+    chan: phong(1.5, [c('1', 'Chân 1', 0, 5.7), c('2', 'Chân 2', 58.8, 5.7)]),
+    thongSo: [{ id: 'giaTri', ten: 'Giá trị', kieu: 'so', macDinh: 220, donVi: 'Ω', min: 0.1, max: 10_000_000, giaiThich: 'Ω đọc là ôm. Số càng lớn, dòng điện qua càng ít. 1000 Ω = 1 kΩ.' }],
+  },
+  {
+    loai: 'tu-dien', ten: 'Tụ điện', kyHieu: 'C', nhom: 'Linh kiện cơ bản', mucDo: 'xem', rong: 50, cao: 84,
+    moTa: 'Tích điện rồi nhả ra, giúp điện áp ổn định hơn. Đây là tụ hóa, có phân biệt cực.',
+    luuY: 'Nối ngược cực tụ hóa có thể làm tụ phồng hoặc nổ.',
+    chan: [c('duong', 'Chân dương (+), chân dài', 16, 80, 'duong'), c('am', 'Chân âm (−), có vạch', 34, 80, 'am')],
+    thongSo: [{ id: 'giaTri', ten: 'Điện dung', kieu: 'so', macDinh: 100, donVi: 'µF', min: 0.000001, max: 100_000, giaiThich: 'Điện dung là sức chứa điện của tụ.' }],
+  },
+  {
+    loai: 'diode', ten: 'Diode (đi-ốt)', kyHieu: 'D', nhom: 'Linh kiện cơ bản', mucDo: 'xem', rong: 90, cao: 24,
+    moTa: 'Chỉ cho dòng điện đi một chiều, từ chân dương sang chân âm. Đầu có vạch trắng là chân âm.',
+    chan: [c('duong', 'Chân dương (A)', 2, 12, 'duong'), c('am', 'Chân âm (K), có vạch', 88, 12, 'am')],
+    thongSo: [{ id: 'ma', ten: 'Mã linh kiện', kieu: 'chon', macDinh: '1N4007', luaChon: [['1N4007', '1N4007 (thông dụng)'], ['1N4148', '1N4148 (tín hiệu nhỏ)'], ['1N5819', '1N5819 (sụt áp thấp)']] }],
+  },
+  {
+    loai: 'led', ten: 'Đèn LED', kyHieu: 'LED', nhom: 'Linh kiện cơ bản', mucDo: 'xem', rong: 60, cao: 75,
+    moTa: 'Đèn phát sáng khi dòng điện đi đúng chiều, từ chân dương (dài) sang chân âm (ngắn).',
+    luuY: 'Luôn mắc thêm điện trở nối tiếp, ví dụ 220 Ω với nguồn 5 V.',
+    chan: phong(1.5, [c('am', 'Chân âm (−), chân ngắn', 15, 42, 'am'), c('duong', 'Chân dương (+), chân dài', 25, 42, 'duong')]),
+    thongSo: [{ id: 'mau', ten: 'Màu', kieu: 'chon', macDinh: 'red', luaChon: [['red', 'Đỏ'], ['green', 'Xanh lá'], ['blue', 'Xanh dương'], ['yellow', 'Vàng'], ['white', 'Trắng']] }],
+  },
+  {
+    loai: 'cong-tac', ten: 'Công tắc gạt', kyHieu: 'CT', nhom: 'Công tắc và relay', mucDo: 'dieu-khien', rong: 90, cao: 46,
+    moTa: 'Đóng thì nối mạch, mở thì ngắt mạch.',
+    chan: [c('1', 'Chân 1', 3, 30), c('2', 'Chân 2', 87, 30)],
+    thongSo: [{ id: 'trangThai', ten: 'Trạng thái', kieu: 'chon', macDinh: 'mo', luaChon: [['mo', 'Mở (ngắt mạch)'], ['dong', 'Đóng (nối mạch)']] }],
+  },
+  {
+    loai: 'nut-nhan', ten: 'Nút nhấn', kyHieu: 'NN', nhom: 'Công tắc và relay', mucDo: 'xem', rong: 100.9, cao: 68,
+    moTa: 'Nhấn giữ thì nối mạch, thả ra thì ngắt. Hai chân 1 luôn thông nhau, hai chân 2 luôn thông nhau.',
+    chan: phong(1.5, [c('1t', 'Chân 1 bên trái', 0, 13), c('2t', 'Chân 2 bên trái', 0, 32), c('1p', 'Chân 1 bên phải', 67, 13), c('2p', 'Chân 2 bên phải', 67, 32)]),
+    thongSo: [{ id: 'mau', ten: 'Màu nút', kieu: 'chon', macDinh: 'green', luaChon: [['green', 'Xanh lá'], ['red', 'Đỏ'], ['blue', 'Xanh dương'], ['yellow', 'Vàng']] }],
+  },
+  {
+    loai: 'relay', ten: 'Relay 5 V (rơ-le)', kyHieu: 'RL', nhom: 'Công tắc và relay', mucDo: 'xem', rong: 110, cao: 90,
+    moTa: 'Công tắc điều khiển bằng điện. Khi cuộn dây có điện, chân COM chuyển từ NC sang NO.',
+    luuY: 'M-Lab không hướng dẫn đấu điện 220 V ngoài đời. Việc đó cần người có chuyên môn.',
+    chan: [c('cuon1', 'Cuộn dây 1', 3, 28), c('cuon2', 'Cuộn dây 2', 3, 62), c('no', 'NO (thường hở)', 107, 20), c('com', 'COM (chân chung)', 107, 45), c('nc', 'NC (thường đóng)', 107, 70)],
+    thongSo: [],
+  },
+  {
+    loai: 'breadboard', ten: 'Breadboard mini (bảng cắm mạch)', kyHieu: 'BB', nhom: 'Bảng cắm và đầu nối', mucDo: 'xem', rong: 276, cao: 188,
+    moTa: 'Bảng có 170 lỗ để nối linh kiện không cần hàn. Trong mỗi cột, 5 lỗ a–e thông nhau và 5 lỗ f–j thông nhau. Rãnh giữa ngăn hai nửa.',
+    chan: loCam, thongSo: [],
+  },
+  {
+    loai: 'dau-noi', ten: 'Đầu nối 2 cực', kyHieu: 'DN', nhom: 'Bảng cắm và đầu nối', mucDo: 'xem', rong: 74, cao: 64,
+    moTa: 'Cầu nối dây bằng vít. Dây vào và dây ra cùng số thì thông nhau.',
+    chan: [c('v1', 'Dây vào 1', 22, 3), c('v2', 'Dây vào 2', 52, 3), c('r1', 'Dây ra 1', 22, 61), c('r2', 'Dây ra 2', 52, 61)],
+    thongSo: [],
+  },
+  {
+    loai: 'arduino-uno', ten: 'Arduino Uno', kyHieu: 'UNO', nhom: 'Mạch điều khiển', mucDo: 'xem', rong: 274.3, cao: 201.6,
+    moTa: 'Mạch có vi điều khiển (máy tính tí hon) để đọc cảm biến và điều khiển đèn, động cơ. Chân tín hiệu dùng mức 5 V.',
+    luuY: 'Không nối động cơ trực tiếp vào chân số. Hãy dùng mạch điều khiển động cơ.',
+    chan: chanUno, thongSo: [],
+  },
+  {
+    loai: 'esp32', ten: 'ESP32 DevKit V1', kyHieu: 'ESP', nhom: 'Mạch điều khiển', mucDo: 'xem', rong: 106.6, cao: 204.3,
+    moTa: 'Mạch vi điều khiển có sẵn WiFi và Bluetooth. Chân tín hiệu dùng mức 3,3 V. Các chân D34, D35, VP, VN chỉ đọc vào.',
+    luuY: 'Không đưa 5 V vào chân tín hiệu, có thể làm hỏng mạch.',
+    chan: chanEsp, thongSo: [],
+  },
+  {
+    loai: 'cam-bien-nhiet', ten: 'Cảm biến nhiệt độ DHT22', kyHieu: 'NH', nhom: 'Cảm biến', mucDo: 'xem', rong: 74.2, cao: 151.7,
+    moTa: 'Đo nhiệt độ và độ ẩm không khí, gửi kết quả qua một dây tín hiệu.',
+    chan: phong(1.3, [c('vcc', 'VCC (nguồn 3,3–5 V)', 15, 114.9, 'duong'), c('sda', 'Tín hiệu', 24.5, 114.9, 'tin-hieu'), c('nc', 'Không dùng', 34.1, 114.9), c('gnd', 'GND (cực âm)', 43.8, 114.9, 'am')]),
+    thongSo: [],
+  },
+  {
+    loai: 'cam-bien-sang', ten: 'Cảm biến ánh sáng', kyHieu: 'AS', nhom: 'Cảm biến', mucDo: 'xem', rong: 173.7, cao: 61.5,
+    moTa: 'Dùng quang trở, tức điện trở thay đổi theo ánh sáng, để biết trời sáng hay tối.',
+    chan: [c('vcc', 'VCC (nguồn)', 172, 16, 'duong'), c('gnd', 'GND (cực âm)', 172, 26, 'am'), c('do', 'DO (báo sáng/tối)', 172, 35.8, 'tin-hieu'), c('ao', 'AO (mức sáng)', 172, 45.5, 'tin-hieu')],
+    thongSo: [],
+  },
+  {
+    loai: 'cam-bien-khoang-cach', ten: 'Cảm biến khoảng cách HC-SR04', kyHieu: 'KC', nhom: 'Cảm biến', mucDo: 'xem', rong: 170.1, cao: 94.5,
+    moTa: 'Phát sóng siêu âm và nghe tiếng dội lại để đo khoảng cách, khoảng 2 đến 400 cm.',
+    luuY: 'Chân ECHO trả về 5 V. Khi dùng với ESP32 cần mạch giảm xuống 3,3 V.',
+    chan: [c('vcc', 'VCC (nguồn 5 V)', 71.3, 92, 'duong'), c('trig', 'TRIG (ra lệnh đo)', 81.3, 92, 'tin-hieu'), c('echo', 'ECHO (trả kết quả)', 91.3, 92, 'tin-hieu'), c('gnd', 'GND (cực âm)', 101.3, 92, 'am')],
+    thongSo: [],
+  },
+  {
+    loai: 'l298n', ten: 'Mạch điều khiển động cơ L298N', kyHieu: 'DK', nhom: 'Động cơ', mucDo: 'xem', rong: 190, cao: 170,
+    moTa: 'Nhận lệnh từ Arduino hoặc ESP32 rồi cấp dòng điện lớn cho 2 động cơ, đổi được chiều quay.',
+    chan: [
+      c('out1', 'OUT1 (động cơ A)', 4, 50), c('out2', 'OUT2 (động cơ A)', 4, 74),
+      c('out3', 'OUT3 (động cơ B)', 186, 50), c('out4', 'OUT4 (động cơ B)', 186, 74),
+      c('12v', '12V (nguồn động cơ)', 26, 166, 'duong'), c('gnd', 'GND (cực âm)', 44, 166, 'am'), c('5v', '5V', 62, 166, 'duong'),
+      c('ena', 'ENA (tốc độ A)', 88, 166, 'tin-hieu'),
+      ...[1, 2, 3, 4].map((n) => c(`in${n}`, `IN${n} (lệnh ${n})`, 88 + n * 15, 166, 'tin-hieu')),
+      c('enb', 'ENB (tốc độ B)', 163, 166, 'tin-hieu'),
+    ],
+    thongSo: [],
+  },
+  {
+    loai: 'dong-co-dc', ten: 'Động cơ DC', kyHieu: 'DC', nhom: 'Động cơ', mucDo: 'xem', rong: 130, cao: 70,
+    moTa: 'Quay khi có điện. Đổi hai dây cho nhau thì động cơ quay ngược lại.',
+    chan: [c('1', 'Dây 1', 3, 22), c('2', 'Dây 2', 3, 48)],
+    thongSo: [{ id: 'dienAp', ten: 'Điện áp định mức', kieu: 'so', macDinh: 6, donVi: 'V', min: 1, max: 48, giaiThich: 'Mức điện áp nhà sản xuất khuyên dùng.' }],
+  },
+];
+
+const BANG = new Map(DANH_MUC.map((l) => [l.loai, l]));
+export const timLinhKien = (loai: string) => BANG.get(loai);
+export const thongSoMacDinh = (l: LinhKien) => Object.fromEntries(l.thongSo.map((t) => [t.id, t.macDinh]));
+
+export const kichThuoc = (l: LinhKien, xoay: Xoay) => (xoay % 180 ? { rong: l.cao, cao: l.rong } : { rong: l.rong, cao: l.cao });
+export function viTriChan(l: LinhKien, p: Chan, xoay: Xoay) {
+  if (xoay === 90) return { x: l.cao - p.y, y: p.x };
+  if (xoay === 180) return { x: l.rong - p.x, y: l.cao - p.y };
+  if (xoay === 270) return { x: p.y, y: l.rong - p.x };
+  return { x: p.x, y: p.y };
+}
+
+/** Các nhóm chân luôn thông nhau bên trong linh kiện. */
+export function chanThongNhau(loai: string): string[][] {
+  if (loai === 'breadboard')
+    return Array.from({ length: SO_COT }, (_, i) => i + 1).flatMap((k) => [HANG.slice(0, 5).map((h) => h + k), HANG.slice(5).map((h) => h + k)]);
+  if (loai === 'dau-noi') return [['v1', 'r1'], ['v2', 'r2']];
+  if (loai === 'nut-nhan') return [['1t', '1p'], ['2t', '2p']];
+  if (loai === 'arduino-uno') return [['GND1', 'GND2', 'GND3']];
+  if (loai === 'esp32') return [['GND1', 'GND2']];
+  return [];
+}

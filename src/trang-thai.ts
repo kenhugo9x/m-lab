@@ -1,0 +1,226 @@
+import type { EdgeChangeset, NodeChangeset } from '@xyflow/react';
+import { create } from 'zustand';
+import type { BanThietKe, DayLK, GiaTri, LoaiChan, NutLK, Xoay } from './kieu';
+import { kichThuoc, thongSoMacDinh, timLinhKien } from './linh-kien/danh-muc';
+import { docBai, dsBai, luuBai, xoaBai } from './luu-tru/csdl';
+import { BAN_TRONG } from './luu-tru/tep';
+
+const KHOA_MO = 'm-lab.bai-dang-mo';
+const ma = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+export const MAU_DAY = [['#c8372d', 'Đỏ'], ['#1f2a28', 'Đen'], ['#2f7d4f', 'Xanh lá'], ['#2563b8', 'Xanh dương'], ['#d98a00', 'Cam'], ['#7a45b0', 'Tím']] as const;
+
+export const thanhBan = (nut: NutLK[], day: DayLK[]): BanThietKe => ({
+  phienBan: 1,
+  linhKien: nut.map((n) => ({ id: n.id, ...n.data, x: n.position.x, y: n.position.y })),
+  day: day.map((d) => ({ id: d.id, tu: [d.source, d.sourceHandle!], den: [d.target, d.targetHandle!], mau: d.data!.mau })),
+});
+const tuBan = (b: BanThietKe): { nut: NutLK[]; day: DayLK[] } => ({
+  nut: b.linhKien.map(({ id, x, y, ...data }) => ({ id, type: 'lk', position: { x, y }, data })),
+  day: b.day.map((d) => ({ id: d.id, type: 'day', source: d.tu[0], sourceHandle: d.tu[1], target: d.den[0], targetHandle: d.den[1], data: { mau: d.mau } })),
+});
+
+export type DauDay = { lk: string; chan: string };
+type TrangThaiLuu = 'da-luu' | 'dang-luu' | 'loi';
+
+interface Kho {
+  sanSang: boolean;
+  id: string;
+  ten: string;
+  nut: NutLK[];
+  day: DayLK[];
+  /** Tăng lên mỗi khi nội dung bài thay đổi, dùng để tự lưu. */
+  lanSua: number;
+  luu: TrangThaiLuu;
+  truoc: BanThietKe[];
+  sau: BanThietKe[];
+  dangNoi: DauDay | null;
+  thongBao: string;
+  bao(chu: string): void;
+  khoiDong(): Promise<void>;
+  ghiNho(): void;
+  hoanTac(): void;
+  lamLai(): void;
+  doiNut(c: NodeChangeset<NutLK>): void;
+  doiDay(c: EdgeChangeset<DayLK>): void;
+  them(loai: string, x: number, y: number): void;
+  noi(a: DauDay, b: DauDay): void;
+  bamChan(d: DauDay): void;
+  huyNoi(): void;
+  suaNut(id: string, d: { ten?: string; thongSo?: Record<string, GiaTri> }): void;
+  doiMau(id: string, mau: string): void;
+  xoayChon(): void;
+  nhanDoi(): void;
+  xoaChon(): void;
+  chonMot(id: string): void;
+  doiTen(ten: string): void;
+  luuNgay(): Promise<void>;
+  moBai(id: string): Promise<void>;
+  taoBai(ten: string, ban?: BanThietKe): Promise<void>;
+  boBai(id: string): Promise<void>;
+}
+
+let henTat: ReturnType<typeof setTimeout> | undefined;
+
+export const dungKho = create<Kho>((set, get) => {
+  /** Lưu bản hiện tại vào lịch sử rồi áp dụng thay đổi. */
+  const sua = (f: (s: Kho) => Partial<Kho>) => {
+    get().ghiNho();
+    set((s) => ({ ...f(s), lanSua: s.lanSua + 1 }));
+  };
+  const nap = (id: string, ten: string, ban: BanThietKe) => {
+    localStorage.setItem(KHOA_MO, id);
+    set((s) => ({ id, ten, ...tuBan(ban), truoc: [], sau: [], dangNoi: null, luu: 'da-luu', sanSang: true, lanSua: s.lanSua }));
+  };
+  const loaiChan = (d: DauDay): LoaiChan | undefined => {
+    const n = get().nut.find((x) => x.id === d.lk);
+    return n && timLinhKien(n.data.loai)?.chan.find((p) => p.id === d.chan)?.loai;
+  };
+  const tenMoi = (loai: string, nut: NutLK[]) => {
+    const kh = timLinhKien(loai)!.kyHieu;
+    let i = 1;
+    while (nut.some((n) => n.data.ten === kh + i)) i++;
+    return kh + i;
+  };
+
+  return {
+    sanSang: false, id: '', ten: '', nut: [], day: [], lanSua: 0, luu: 'da-luu', truoc: [], sau: [], dangNoi: null, thongBao: '',
+    bao(chu) {
+      clearTimeout(henTat);
+      set({ thongBao: chu });
+      if (chu) henTat = setTimeout(() => set({ thongBao: '' }), 5000);
+    },
+    async khoiDong() {
+      try {
+        const cu = localStorage.getItem(KHOA_MO);
+        const b = (cu && (await docBai(cu))) || (await dsBai())[0];
+        if (b) nap(b.id, b.ten, b.ban);
+        else await get().taoBai('Bài đầu tiên');
+      } catch {
+        nap(ma(), 'Bài chưa lưu được', BAN_TRONG);
+        set({ luu: 'loi' });
+      }
+    },
+    ghiNho() {
+      const { nut, day, truoc } = get();
+      set({ truoc: [...truoc.slice(-49), thanhBan(nut, day)], sau: [] });
+    },
+    hoanTac() {
+      const { truoc, sau, nut, day, lanSua } = get();
+      if (!truoc.length) return;
+      set({ ...tuBan(truoc[truoc.length - 1]), truoc: truoc.slice(0, -1), sau: [...sau, thanhBan(nut, day)], lanSua: lanSua + 1, dangNoi: null });
+    },
+    lamLai() {
+      const { truoc, sau, nut, day, lanSua } = get();
+      if (!sau.length) return;
+      set({ ...tuBan(sau[sau.length - 1]), sau: sau.slice(0, -1), truoc: [...truoc, thanhBan(nut, day)], lanSua: lanSua + 1, dangNoi: null });
+    },
+    doiNut(c) {
+      const viTri = c.getByType('position').length > 0;
+      set((s) => ({ nut: c.applyTo(s.nut), lanSua: s.lanSua + (viTri ? 1 : 0) }));
+    },
+    doiDay: (c) => set((s) => ({ day: c.applyTo(s.day) })),
+    them(loai, x, y) {
+      const l = timLinhKien(loai);
+      if (!l) return;
+      sua((s) => {
+        // Tránh đặt chồng khít lên linh kiện khác
+        let [px, py] = [Math.round((x - l.rong / 2) / 10) * 10, Math.round((y - l.cao / 2) / 10) * 10];
+        while (s.nut.some((n) => Math.abs(n.position.x - px) < 10 && Math.abs(n.position.y - py) < 10)) { px += 30; py += 30; }
+        const moi: NutLK = { id: ma(), type: 'lk', position: { x: px, y: py }, selected: true, data: { loai, ten: tenMoi(loai, s.nut), xoay: 0, thongSo: thongSoMacDinh(l) } };
+        return { nut: [...s.nut.map((n) => ({ ...n, selected: false })), moi], day: s.day.map((d) => ({ ...d, selected: false })) };
+      });
+    },
+    noi(a, b) {
+      const { day, bao } = get();
+      set({ dangNoi: null });
+      if (a.lk === b.lk && a.chan === b.chan) return;
+      const khop = (d: DayLK, p: DauDay, q: DauDay) => d.source === p.lk && d.sourceHandle === p.chan && d.target === q.lk && d.targetHandle === q.chan;
+      if (day.some((d) => khop(d, a, b) || khop(d, b, a))) return bao('Hai chân này đã có dây nối rồi.');
+      const loai = [loaiChan(a), loaiChan(b)];
+      if (loai.includes(undefined)) return;
+      const mau = loai.includes('am') ? MAU_DAY[1][0] : loai.includes('duong') ? MAU_DAY[0][0] : MAU_DAY[2 + (day.length % 4)][0];
+      sua((s) => ({ day: [...s.day, { id: ma(), type: 'day', source: a.lk, sourceHandle: a.chan, target: b.lk, targetHandle: b.chan, data: { mau } }] }));
+    },
+    bamChan(d) {
+      const cu = get().dangNoi;
+      if (!cu) set({ dangNoi: d });
+      else if (cu.lk === d.lk && cu.chan === d.chan) set({ dangNoi: null });
+      else get().noi(cu, d);
+    },
+    huyNoi: () => set({ dangNoi: null }),
+    suaNut: (id, d) => sua((s) => ({ nut: s.nut.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...(d.ten !== undefined && { ten: d.ten }), thongSo: { ...n.data.thongSo, ...d.thongSo } } } : n)) })),
+    doiMau: (id, mau) => sua((s) => ({ day: s.day.map((d) => (d.id === id ? { ...d, data: { mau } } : d)) })),
+    xoayChon() {
+      if (!get().nut.some((n) => n.selected)) return;
+      sua((s) => ({
+        nut: s.nut.map((n) => {
+          if (!n.selected) return n;
+          const l = timLinhKien(n.data.loai)!;
+          const xoay = ((n.data.xoay + 90) % 360) as Xoay;
+          const [cu, moi] = [kichThuoc(l, n.data.xoay), kichThuoc(l, xoay)];
+          return { ...n, position: { x: n.position.x + (cu.rong - moi.rong) / 2, y: n.position.y + (cu.cao - moi.cao) / 2 }, data: { ...n.data, xoay } };
+        }),
+      }));
+    },
+    nhanDoi() {
+      if (!get().nut.some((n) => n.selected)) return;
+      sua((s) => {
+        const ds = s.nut.map((n) => ({ ...n, selected: false }));
+        for (const n of s.nut.filter((x) => x.selected))
+          ds.push({ id: ma(), type: 'lk', selected: true, position: { x: n.position.x + 40, y: n.position.y + 40 }, data: { ...n.data, thongSo: { ...n.data.thongSo }, ten: tenMoi(n.data.loai, ds) } });
+        return { nut: ds };
+      });
+    },
+    xoaChon() {
+      const { nut, day } = get();
+      const bo = new Set(nut.filter((n) => n.selected).map((n) => n.id));
+      if (!bo.size && !day.some((d) => d.selected)) return;
+      sua((s) => ({ nut: s.nut.filter((n) => !bo.has(n.id)), day: s.day.filter((d) => !d.selected && !bo.has(d.source) && !bo.has(d.target)), dangNoi: null }));
+    },
+    chonMot: (id) => set((s) => ({ nut: s.nut.map((n) => ({ ...n, selected: n.id === id })), day: s.day.map((d) => ({ ...d, selected: d.id === id })) })),
+    doiTen: (ten) => set((s) => ({ ten, lanSua: s.lanSua + 1 })),
+    async luuNgay() {
+      const { id, ten, nut, day, lanSua, sanSang } = get();
+      if (!sanSang || !id) return;
+      try {
+        await luuBai({ id, ten: ten.trim() || 'Bài chưa đặt tên', suaLuc: Date.now(), ban: thanhBan(nut, day) });
+        if (get().id === id && get().lanSua === lanSua) set({ luu: 'da-luu' });
+      } catch {
+        set({ luu: 'loi' });
+      }
+    },
+    async moBai(id) {
+      if (get().luu === 'dang-luu') await get().luuNgay();
+      const b = await docBai(id);
+      if (b) nap(b.id, b.ten, b.ban);
+    },
+    async taoBai(ten, ban = BAN_TRONG) {
+      if (get().luu === 'dang-luu') await get().luuNgay();
+      const b = { id: ma(), ten, suaLuc: Date.now(), ban };
+      await luuBai(b);
+      nap(b.id, b.ten, b.ban);
+    },
+    async boBai(id) {
+      await xoaBai(id);
+      if (id !== get().id) return;
+      set({ luu: 'da-luu' });
+      const con = (await dsBai())[0];
+      if (con) nap(con.id, con.ten, con.ban);
+      else await get().taoBai('Bài mới');
+    },
+  };
+});
+
+/** Tự lưu sau mỗi thay đổi, và lưu ngay khi rời ứng dụng. */
+export function batTuLuu() {
+  let hen: ReturnType<typeof setTimeout> | undefined;
+  dungKho.subscribe((s, cu) => {
+    if (s.lanSua === cu.lanSua) return;
+    if (s.luu !== 'dang-luu') dungKho.setState({ luu: 'dang-luu' });
+    clearTimeout(hen);
+    hen = setTimeout(() => void dungKho.getState().luuNgay(), 400);
+  });
+  const xa = () => { if (dungKho.getState().luu === 'dang-luu') { clearTimeout(hen); void dungKho.getState().luuNgay(); } };
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && xa());
+  addEventListener('pagehide', xa);
+}
