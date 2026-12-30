@@ -104,6 +104,42 @@ it('cầu chì đứt rồi thay mới khi đang chạy', async () => {
   m.doiBan(b(5, 'tot')); await troi(m, 100); expect(m.kq.bat.F).toBe(true);
 });
 
+it('cầu chì: vượt ít đứt chậm, vượt nhiều đứt nhanh, nguội lại thì phục hồi', async () => {
+  const b = (r: number) => ban([['P', 'nguon-dc', { dienAp: 12, dongMax: 30 }], ['F', 'cau-chi', { dongMax: 1 }], ['R', 'dien-tro', { giaTri: r, congSuat: '5' }]], 'P.duong F.1', 'F.2 R.1', 'R.2 P.am');
+  const dut = async (r: number, max: number) => { const m = new MayChay(b(r), tinh); for (let t = 0; t <= max; t += 20) { await m.buoc(20); if (m.kq.bat.F) return t / 1000; } return Infinity; };
+  expect(await dut(8.5, 120_000)).toBe(Infinity); // 1,4 lần
+  const hai = await dut(5.9, 200_000), ba = await dut(3.9, 5000), nhieu = await dut(2.4, 1000);
+  expect(hai).toBeGreaterThan(40); expect(hai).toBeLessThan(200);
+  expect(ba).toBeGreaterThan(0.03); expect(ba).toBeLessThan(0.5); expect(nhieu).toBeLessThanOrEqual(0.06);
+  const m = new MayChay(b(5.9), tinh); await troi(m, 40_000); expect(m.kq.bat.F).toBe(false); expect(m.bao.map((x) => x.chiTiet).join()).toMatch(/sẽ đứt sau khoảng [0-9]+ (giây|phút)/);
+  m.doiBan(b(100)); await troi(m, 60_000); m.doiBan(b(5.9)); await troi(m, 40_000); expect(m.kq.bat.F).toBe(false);
+});
+
+describe('Cảm biến chuyển động theo thời gian', () => {
+  const b = (t: object, nguon = 5) => ban([['P', 'nguon-dc', { dienAp: nguon }], ['S', 'cam-bien-chuyen-dong', t], ['R', 'dien-tro', { giaTri: 10_000 }]], 'P.duong S.vcc', 'P.am S.gnd', 'S.out R.1', 'R.2 P.am');
+  const cao = (m: MayChay) => m.kq.lk.R.u > 2.5;
+  it('chờ ổn định 5 giây (hoặc 60 giây như thật) rồi mới báo', async () => {
+    for (const [onDinh, s] of [['ngan', 5], ['that', 60]] as const) {
+      const m = new MayChay(b({ chuyenDong: 'co', onDinh }), tinh);
+      await troi(m, s * 1000 - 200); expect(cao(m)).toBe(false); expect(m.pir.S).toEqual({ viec: 'on-dinh', con: 1 });
+      await troi(m, 400); expect(cao(m)).toBe(true); expect(m.pir.S.viec).toBe('bao');
+    }
+  });
+  it('hết người vẫn giữ thêm, rồi nghỉ 2,5 giây mới nhận lại', async () => {
+    const m = new MayChay(b({}), tinh); await troi(m, 6000); expect(m.pir.S.viec).toBe('cho'); expect(cao(m)).toBe(false);
+    m.doiBan(b({ chuyenDong: 'co' })); await troi(m, 12_000); expect(cao(m)).toBe(true);
+    m.doiBan(b({})); await troi(m, 4800); expect(cao(m)).toBe(true); expect(m.pir.S).toEqual({ viec: 'giu', con: 1 });
+    await troi(m, 400); expect(cao(m)).toBe(false); expect(m.pir.S.viec).toBe('nghi');
+    m.doiBan(b({ chuyenDong: 'co' })); await troi(m, 1500); expect(cao(m)).toBe(false); await troi(m, 1200); expect(cao(m)).toBe(true);
+  });
+  it('chế độ L: báo đủ một lượt rồi nghỉ dù vẫn còn người; mất điện thì phải ổn định lại', async () => {
+    const t = { chuyenDong: 'co', cheDo: 'mot', giuTin: 3 }, m = new MayChay(b(t), tinh);
+    await troi(m, 5200); expect(cao(m)).toBe(true); await troi(m, 3000); expect(cao(m)).toBe(false); await troi(m, 2600); expect(cao(m)).toBe(true);
+    m.doiBan(b(t, 1)); await troi(m, 200); expect(cao(m)).toBe(false); expect(m.pir.S.viec).toBe('khong-dien');
+    m.doiBan(b(t)); await troi(m, 2000); expect(m.pir.S.viec).toBe('on-dinh');
+  });
+});
+
 export const CT_DAY_DU = ct(
   [k('variables_set', x, { VALUE: n(0) }), k('ml_in', { CHU: 'Bắt đầu "M-Lab"' })],
   [bat('D13'), cho(0.5), k('ml_manh', { CHAN: 'D9' }, { V: k('variables_get', x) }), k('ml_cho', {}, { S: k('math_arithmetic', { OP: 'DIVIDE' }, { A: n(1), B: n(4) }) }),

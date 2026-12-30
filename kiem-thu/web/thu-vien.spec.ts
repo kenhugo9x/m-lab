@@ -58,11 +58,17 @@ test('cầu chì đứt, chạy lại vẫn đứt, bấm thay thì có điện'
 test('cảm biến chuyển động: bấm để giả làm người đi qua', async ({ page }) => {
   await moBai(page, [['B', 'nguon-5v', 0, 0], ['S', 'cam-bien-chuyen-dong', 180, 0], ['R', 'dien-tro', 0, 180, { giaTri: 220 }], ['D', 'led', 180, 180]], ['B.duong S.vcc', 'B.am S.gnd', 'S.out R.1', 'R.2 D.duong', 'D.am B.am']);
   await chay(page);
-  await expect(nhan(page, 'S')).toHaveText('không có ai, bấm để thử');
+  await expect(nhan(page, 'S')).toHaveText(/đang ổn định, còn \d giây/);
+  await expect(nhan(page, 'S')).toHaveText('không có ai, bấm để thử', { timeout: 15_000 });
   await page.getByRole('switch', { name: /Giả làm người/ }).click();
   await expect(nhan(page, 'S')).toHaveText('có người đi qua');
   await expect(nhan(page, 'D')).toHaveText(/1,\d+ mA/);
   await anh(page, 'pir');
+  await page.getByRole('switch', { name: /Giả làm người/ }).click();
+  await expect(nhan(page, 'S')).toHaveText(/đang giữ tín hiệu, còn \d giây/);
+  await expect(nhan(page, 'D')).toHaveText(/1,\d+ mA/);
+  await expect(nhan(page, 'S')).toHaveText('không có ai, bấm để thử', { timeout: 15_000 });
+  await expect(nhan(page, 'D')).toHaveText('0 A');
 });
 
 test('tự hỏi bản mới khi quay lại ứng dụng', async ({ page }) => {

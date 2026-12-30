@@ -169,16 +169,16 @@ describe('Nguồn điện, cầu chì, cảm biến chuyển động', () => {
   it('cầu chì: đủ tải thì giữ, hơi quá thì cảnh báo, quá nhiều thì đứt và mạch hết dòng', async () => {
     const on = await chay(cc(100)); gan(on.lk.R.i, 0.12); expect(on.bat.F).toBe(false); expect(on.bao).toEqual([]);
     const hoi = await chay(cc(20, { dongMax: 0.5 })); expect(hoi.bat.F).toBe(false); expect(tieuDe(hoi, 'canh-bao')).toContain('F đang quá tải');
-    const dut = await chay(cc(5)); expect(dut.bat.F).toBe(true); expect(dut.lk.R.i).toBeLessThan(1e-5); expect(tieuDe(dut)).toEqual(['F đã đứt']);
+    const dut = await chay(cc(2)); expect(dut.bat.F).toBe(true); expect(dut.lk.R.i).toBeLessThan(1e-5); expect(tieuDe(dut)).toEqual(['F đã đứt']);
     expect((await chay(cc(100), {}, dut.nho)).bat.F).toBe(true); expect((await chay(cc(100, { trangThai: 'dut' }))).lk.R.i).toBeLessThan(1e-5);
   });
   it('cầu chì cứu mạch khi ngắn mạch', async () => expect(tieuDe(await chay(ban([['P', 'nguon-12v'], ['F', 'cau-chi']], 'P.duong F.1', 'F.2 P.am')))).toEqual(['F đã đứt']));
   it('PIR: có người thì OUT lên 3,3 V, thiếu điện thì không', async () => {
-    const m = (chuyenDong: string, chan = '5V') => ban([['U', 'arduino-uno'], ['S', 'cam-bien-chuyen-dong', { chuyenDong }]], `U.${chan} S.vcc`, 'U.GND1 S.gnd', 'S.out U.D2');
-    gan((await chay(m('co'))).ap['U/D2'], 3.3); expect((await chay(m('khong'))).ap['U/D2']).toBeLessThan(0.01);
-    const tai = await chay(ban([['P', 'nguon-5v'], ['S', 'cam-bien-chuyen-dong', { chuyenDong: 'co' }], ['R', 'dien-tro', { giaTri: 1000 }]], 'P.duong S.vcc', 'P.am S.gnd', 'S.out R.1', 'R.2 P.am'));
+    const ra = { 'S/ra': true }, m = (chuyenDong: string, chan = '5V') => ban([['U', 'arduino-uno'], ['S', 'cam-bien-chuyen-dong', { chuyenDong }]], `U.${chan} S.vcc`, 'U.GND1 S.gnd', 'S.out U.D2');
+    gan((await chay(m('co'), {}, ra)).ap['U/D2'], 3.3); expect((await chay(m('khong'))).ap['U/D2']).toBeLessThan(0.01);
+    const tai = await chay(ban([['P', 'nguon-5v'], ['S', 'cam-bien-chuyen-dong', { chuyenDong: 'co' }], ['R', 'dien-tro', { giaTri: 1000 }]], 'P.duong S.vcc', 'P.am S.gnd', 'S.out R.1', 'R.2 P.am'), {}, ra);
     gan(tai.lk.R.i, 0.00165); gan(tai.lk.P.i, 0.00165 + 5 / 77_000); // dòng ra lấy từ chính nguồn cấp
-    const yeu = await chay(m('co', '3V3')); expect(yeu.ap['U/D2']).toBeLessThan(0.01); expect(tieuDe(yeu, 'canh-bao')).toContain('S chưa đủ điện để hoạt động');
+    const yeu = await chay(m('co', '3V3'), {}, ra); expect(yeu.ap['U/D2']).toBeLessThan(0.01); expect(tieuDe(yeu, 'canh-bao')).toContain('S chưa đủ điện để hoạt động');
   });
 });
 

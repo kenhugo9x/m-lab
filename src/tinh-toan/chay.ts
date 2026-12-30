@@ -1,7 +1,7 @@
 import type { BanThietKe } from '../kieu';
 import { chayChuongTrinh, cheDoChan, type Chay, type CheDo, type Hoi, type Lenh } from '../khoi-lenh/thong-dich';
 import { kiemTra, type ThongDiep } from './kiem-tra';
-import { VI_DIEU_KHIEN, chuanBi, giaiMach, type BoNho, type BoTinh, type CheChan, type KetQua } from './mach';
+import { VI_DIEU_KHIEN, chuanBi, giaiMach, giayDut, type BoNho, type BoTinh, type CheChan, type KetQua } from './mach';
 
 /** Số lệnh tối đa mỗi nhịp, để chương trình lặp không nghỉ không làm đứng máy. */
 const TOI_DA_LENH = 400;
@@ -9,6 +9,13 @@ const TOI_DA_LENH = 400;
 const NGHI_TINH = 45;
 
 interface Bo { id: string; loai: string; cd: CheDo; ct: BanThietKe['linhKien'][number]['chuongTrinh']; may: Chay | null; tra: number; luc: number; hong: string }
+
+/** Cảm biến PIR HC-SR501: mất chừng này giây để ổn định sau khi có điện, và nghỉ sau mỗi lần báo. */
+const PIR_ON_DINH: Record<string, number> = { that: 60, ngan: 5 };
+const PIR_NGHI = 2.5;
+/** Cầu chì nguội dần khi hết quá tải (giây). */
+const NGUOI = 10;
+export interface TrangThaiPir { viec: 'khong-dien' | 'on-dinh' | 'cho' | 'bao' | 'giu' | 'nghi'; con: number }
 
 /** Máy chạy mô phỏng: cho thời gian trôi, chạy chương trình từng bo mạch và tính lại mạch khi có thay đổi. */
 export class MayChay {
@@ -42,11 +49,50 @@ export class MayChay {
   }
   giuNut(id: string, giu: boolean) { this.nhan = { ...this.nhan, [id]: giu }; this.ban_doi = true; }
 
+  /** Trạng thái từng cảm biến chuyển động, kèm số giây còn lại để hiện lên bàn */
+  pir: Record<string, TrangThaiPir> = {};
+  private pirNho: Record<string, { bat: number; ra: number | null; tat: number }> = {};
+  /** Phần "tuổi thọ" cầu chì đã dùng khi quá tải; tới 1 thì đứt */
+  private nong: Record<string, number> = {};
+  private datNho(khoa: string, v: boolean) { if (!!this.nho[khoa] !== v) { this.nho = { ...this.nho, [khoa]: v }; this.ban_doi = true; } }
+  /** Những thứ phụ thuộc thời gian: cầu chì nóng dần rồi đứt, cảm biến chuyển động chờ và giữ tín hiệu. */
+  private troi(giay: number) {
+    const t = this.thoiGian / 1000;
+    for (const l of this.ban.linhKien) {
+      if (l.loai === 'cau-chi' && !this.thay.has(l.id) && l.thongSo.trangThai !== 'dut' && !this.nho[l.id]) {
+        const lau = giayDut(this.kq.lk[l.id].iHd / Number(l.thongSo.dongMax)), cu = this.nong[l.id] ?? 0;
+        this.nong[l.id] = lau === Infinity ? cu * Math.exp(-giay / NGUOI) : cu + giay / lau;
+        if (this.nong[l.id] >= 1) { this.nong[l.id] = 0; this.datNho(l.id, true); }
+      }
+      if (l.loai !== 'cam-bien-chuyen-dong') continue;
+      const co = l.thongSo.chuyenDong === 'co', giu = Number(l.thongSo.giuTin), lap = l.thongSo.cheDo !== 'mot';
+      let viec: TrangThaiPir['viec'] = 'khong-dien', con = 0;
+      if (!this.nho[l.id]) delete this.pirNho[l.id];
+      else {
+        const p = (this.pirNho[l.id] ??= { bat: t, ra: null, tat: -1e9 });
+        const conOn = p.bat + PIR_ON_DINH[String(l.thongSo.onDinh)] - t;
+        if (conOn > 0) { viec = 'on-dinh'; con = conOn; }
+        else {
+          if (p.ra === null && co && t >= p.tat + PIR_NGHI) p.ra = t;
+          if (p.ra !== null && lap && co) p.ra = t; // chế độ lặp lại: còn chuyển động thì đếm lại từ đầu
+          if (p.ra !== null && t >= p.ra + giu) { p.ra = null; p.tat = t; }
+          if (p.ra !== null) { viec = lap && co ? 'bao' : 'giu'; con = p.ra + giu - t; }
+          else if (t < p.tat + PIR_NGHI) { viec = 'nghi'; con = p.tat + PIR_NGHI - t; }
+          else viec = 'cho';
+        }
+      }
+      this.datNho(`${l.id}/ra`, viec === 'bao' || viec === 'giu');
+      con = viec === 'bao' ? 0 : Math.ceil(con);
+      const cu = this.pir[l.id];
+      if (cu?.viec !== viec || cu.con !== con) { this.pir = { ...this.pir, [l.id]: { viec, con } }; this.lan++; }
+    }
+  }
+
   private vao = (echo?: Record<string, boolean>) => ({ nhan: this.nhan, gpio: this.gpio, echo });
   private async giai() {
     for (let i = 0; i < 4; i++) {
       this.ban_doi = false;
-      for (const id of this.thay) delete this.nho[id];
+      for (const id of this.thay) { delete this.nho[id]; delete this.nong[id]; }
       this.thay.clear();
       const { kq, nho } = await giaiMach(this.mach, this.vao(), this.tinh, this.nho);
       this.kq = kq; for (const id of this.thay) kq.bat[id] = false;
@@ -125,6 +171,7 @@ export class MayChay {
   async buoc(ms: number) {
     if (!this.kq) await this.giai();
     this.thoiGian += ms;
+    this.troi(ms / 1000);
     const cu = this.baoCamBien.size, giu = this.giuLoi.size;
     for (const [k, x] of this.giuLoi) if (this.thoiGian - x.luc > 1500 && this.lanTinh > x.luc) this.giuLoi.delete(k);
     for (const b of this.bo) await this.chayBo(b);

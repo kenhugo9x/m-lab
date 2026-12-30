@@ -155,7 +155,7 @@ export const DANH_MUC: LinhKien[] = [
   {
     loai: 'cau-chi', ten: 'Cầu chì', kyHieu: 'CC', nhom: 'Linh kiện cơ bản', mucDo: 'tinh-toan', rong: 100, cao: 26,
     moTa: 'Dây mỏng tự đứt khi dòng điện quá lớn, để bảo vệ phần còn lại của mạch. Đặt nối tiếp ngay sau cực dương của nguồn.',
-    luuY: 'Trong M-Lab, cầu chì đứt khi dòng vượt 1,35 lần mức ghi. Ngoài đời, vượt ít thì đứt chậm, vượt nhiều thì đứt nhanh. Đứt rồi phải thay mới.',
+    luuY: 'Vượt mức ghi càng nhiều thì đứt càng nhanh: gấp 1,5 lần chịu được hơn một giờ, gấp 2 lần khoảng vài phút, gấp 4 lần thì đứt trong chớp mắt. M-Lab tính theo cầu chì ống 5×20 mm loại đứt nhanh, mỗi hãng có thể khác. Đứt rồi phải thay mới.',
     chan: [c('1', 'Chân 1', 3, 13), c('2', 'Chân 2', 97, 13)],
     thongSo: [{ id: 'dongMax', ten: 'Mức dòng ghi trên cầu chì', kieu: 'so', macDinh: 0.5, donVi: 'A', min: 0.01, max: 100 },
       { id: 'trangThai', ten: 'Tình trạng', kieu: 'chon', macDinh: 'tot', luaChon: [['tot', 'Còn tốt'], ['dut', 'Đã đứt']] }],
@@ -205,9 +205,12 @@ export const DANH_MUC: LinhKien[] = [
   {
     loai: 'cam-bien-chuyen-dong', ten: 'Cảm biến chuyển động PIR', kyHieu: 'CD', nhom: 'Cảm biến', mucDo: 'dieu-khien', rong: 127, cao: 131,
     moTa: 'Nhận ra người hoặc con vật đang di chuyển nhờ nhiệt cơ thể. Khi thấy chuyển động, chân OUT có điện 3,3 V. Đây là loại HC-SR501.',
-    luuY: 'Ngoài đời, cảm biến cần khoảng 1 phút để ổn định sau khi có điện, và giữ tín hiệu thêm vài giây sau khi hết chuyển động. M-Lab chưa mô phỏng hai khoảng chờ này.',
+    luuY: 'Cảm biến thật cần khoảng 1 phút để ổn định sau khi có điện, trong lúc đó có thể báo nhầm vài lần. M-Lab rút ngắn còn 5 giây cho đỡ phải chờ, bạn đổi lại như thật được ở bên dưới.',
     chan: phong(1.4, [c('vcc', 'VCC (nguồn 5–20 V)', 36.2, 92, 'duong'), c('out', 'OUT (báo chuyển động)', 45.9, 92, 'tin-hieu'), c('gnd', 'GND (cực âm)', 55.6, 92, 'am')]),
-    thongSo: [{ id: 'chuyenDong', ten: 'Chuyển động giả định', kieu: 'chon', macDinh: 'khong', luaChon: [['khong', 'Không có ai'], ['co', 'Có người đi qua']] }],
+    thongSo: [{ id: 'chuyenDong', ten: 'Chuyển động giả định', kieu: 'chon', macDinh: 'khong', luaChon: [['khong', 'Không có ai'], ['co', 'Có người đi qua']] },
+      { id: 'onDinh', ten: 'Thời gian ổn định khi vừa có điện', kieu: 'chon', macDinh: 'ngan', luaChon: [['ngan', 'Rút ngắn: 5 giây'], ['that', 'Như thật: 60 giây']] },
+      { id: 'giuTin', ten: 'Giữ tín hiệu', kieu: 'so', macDinh: 5, donVi: 'giây', min: 0.5, max: 300, giaiThich: 'Trên cảm biến thật, chỉnh bằng núm xoay ghi TIME.' },
+      { id: 'cheDo', ten: 'Chế độ báo', kieu: 'chon', macDinh: 'lap', luaChon: [['lap', 'H: còn người thì báo tiếp'], ['mot', 'L: báo một lượt rồi nghỉ']] }],
   },
   {
     loai: 'l298n', ten: 'Mạch điều khiển động cơ L298N', kyHieu: 'DK', nhom: 'Bảng mạch', mucDo: 'tinh-toan', rong: 190, cao: 170,

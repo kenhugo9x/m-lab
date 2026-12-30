@@ -1,6 +1,6 @@
 import type { BanThietKe } from '../kieu';
 import type { KetQua } from './mach';
-import { LED, NGUON, ON_AP, VI_DIEU_KHIEN } from './mach';
+import { giayDut, LED, NGUON, ON_AP, VI_DIEU_KHIEN } from './mach';
 import { taoMangNoi } from './mang-noi';
 import { vietDo } from './so-do';
 
@@ -8,6 +8,10 @@ export interface ThongDiep { muc: 'loi' | 'canh-bao' | 'goi-y'; lk?: string; tie
 const TT = { loi: 0, 'canh-bao': 1, 'goi-y': 2 };
 const A = (n: number) => vietDo(n, 'A');
 const V = (n: number) => vietDo(n, 'V');
+
+/** Cầu chì còn chịu được bao lâu, nói bằng lời. */
+const cho = (giay: number) => giay === Infinity ? 'Mức vượt này chưa làm đứt ngay, cầu chì có thể chịu hơn một giờ, nhưng không nên dùng lâu.'
+  : `Nếu cứ như vậy, cầu chì sẽ đứt sau khoảng ${giay >= 90 ? `${Math.round(giay / 60)} phút` : giay >= 1 ? `${Math.round(giay)} giây` : 'chưa tới 1 giây'}.`;
 
 /** Đối chiếu số đo với giới hạn của từng linh kiện. Mỗi câu đều kèm con số gây ra lỗi. */
 export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
@@ -48,7 +52,7 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
       }
       case 'cau-chi':
         if (kq.bat[l.id]) them('loi', `${ten} đã đứt`, `Cầu chì ${A(Number(t.dongMax))} đã ngắt mạch vì dòng điện quá lớn. Tìm chỗ ngắn mạch hoặc thiết bị ăn quá nhiều điện, sửa xong thì bấm vào cầu chì để thay mới.`, l.id);
-        else if (Math.abs(s.i) > Number(t.dongMax)) them('canh-bao', `${ten} đang quá tải`, `Dòng điện ${A(Math.abs(s.i))} vượt mức ghi ${A(Number(t.dongMax))}. Cầu chì thật có thể đứt sau một lúc.`, l.id);
+        else if (s.iHd > Number(t.dongMax)) them('canh-bao', `${ten} đang quá tải`, `Dòng điện ${A(s.iHd)} vượt mức ghi ${A(Number(t.dongMax))}. ${cho(giayDut(s.iHd / Number(t.dongMax)))}`, l.id);
         break;
       case 'dien-tro': {
         const max = Number(t.congSuat);

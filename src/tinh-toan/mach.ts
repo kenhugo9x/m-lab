@@ -14,7 +14,7 @@ export interface DauVao {
   /** Cảm biến khoảng cách đang phát xung ở chân ECHO */
   echo?: Record<string, boolean>;
 }
-export interface SoDo { u: number; i: number; p: number; iMax: number }
+export interface SoDo { u: number; i: number; p: number; iMax: number; /** Dòng hiệu dụng: dòng đều tạo ra cùng lượng nhiệt */ iHd: number }
 export interface KetQua {
   lk: Record<string, SoDo>;
   /** Điện áp từng chân, khóa "mã linh kiện/chân", so với cực âm của cụm mạch */
@@ -59,7 +59,19 @@ export const NGUON: Record<string, { r: number; max: number }> = {
 };
 /** Ổn áp: phần điện áp tối thiểu phải mất đi, và điện áp vào tối đa. */
 export const ON_AP: Record<string, { sut: number; vaoMax: number; ten: string }> = { '5': { sut: 2, vaoMax: 35, ten: '7805' }, '3.3': { sut: 1.2, vaoMax: 15, ten: 'AMS1117' } };
-export const CAU_CHI_DUT = 1.35;
+/** Cầu chì ống 5×20 mm loại đứt nhanh: [số lần so với mức ghi, giây cho tới khi đứt]. Từ 2,75 lần trở lên lấy khoảng giữa
+ *  của giới hạn trong bảng nhà sản xuất (1,5 lần: trên 60 phút; 2,1 lần: dưới 30 phút; 2,75: 10 ms–2 s; 4: 3–300 ms; 10: dưới 20 ms). */
+const DUT: [number, number][] = [[1.5, 3600], [2.1, 60], [2.75, 0.14], [4, 0.03], [10, 0.005]];
+/** Số giây cầu chì chịu được dòng gấp `lan` lần mức ghi. */
+export function giayDut(lan: number) {
+  if (lan <= DUT[0][0]) return Infinity;
+  const i = DUT.findIndex(([x]) => lan <= x);
+  if (i < 0) return DUT[DUT.length - 1][1];
+  const [[x0, y0], [x1, y1]] = [DUT[i - 1], DUT[i]];
+  return y0 * (y1 / y0) ** (Math.log(lan / x0) / Math.log(x1 / x0));
+}
+/** Từ mức này cầu chì đứt trong chớp mắt, coi như ngay lập tức. */
+const DUT_NGAY = 10;
 const RELAY = { r: 70, hut: 3.75, nha: 0.5 };
 const quangTro = (lux: number) => 50_000 * (lux / 10) ** -0.7;
 
@@ -112,7 +124,7 @@ function vietMach(m: Mach, vao: DauVao, nho: BoNho, nguong: number, roLen = fals
         break;
       }
       case 'cau-chi': V('m', n('1'), `i${k}`, 0); R('m', `i${k}`, n('2'), daDut(l, nho) ? HO : 0.05 / Math.max(Number(t.dongMax), 0.05)); break;
-      case 'cam-bien-chuyen-dong': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 77_000); if (nho[l.id] && t.chuyenDong === 'co') { V('o', `o${k}`, n('gnd'), 3.3); d.push(`Fo_${k} i${k} ${n('gnd')} Vo_${k} -1`); R('o', `o${k}`, n('out'), 1000); } else R('o', n('out'), n('gnd'), 1000); break;
+      case 'cam-bien-chuyen-dong': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 77_000); if (nho[l.id] && nho[`${l.id}/ra`]) { V('o', `o${k}`, n('gnd'), 3.3); d.push(`Fo_${k} i${k} ${n('gnd')} Vo_${k} -1`); R('o', `o${k}`, n('out'), 1000); } else R('o', n('out'), n('gnd'), 1000); break;
       case 'dien-tro': V('m', n('1'), `i${k}`, 0); R('m', `i${k}`, n('2'), Number(t.giaTri)); break;
       case 'tu-dien': d.push(`Cm_${k} ${n('duong')} ${n('am')} ${Number(t.giaTri) * 1e-6}`); break;
       case 'diode': V('m', n('duong'), `i${k}`, 0); d.push(`Dm_${k} i${k} ${n('am')} D${t.ma}`); break;
@@ -187,7 +199,7 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
       if (LOAI_NHANH.has(l.loai) !== nhanh) continue;
       const u = (a: string, b: string) => ap(r, l.id, a) - ap(r, l.id, b);
       if (l.loai === 'relay') { const v = Math.abs(u('cuon1', 'cuon2')); moi[l.id] = nho[l.id] ? v > RELAY.nha : v >= RELAY.hut; }
-      if (l.loai === 'cau-chi') moi[l.id] = daDut(l, nho) || Math.abs(r[`i(vm_${m.ban.linhKien.indexOf(l)})`] ?? 0) > CAU_CHI_DUT * Number(l.thongSo.dongMax);
+      if (l.loai === 'cau-chi') moi[l.id] = daDut(l, nho) || Math.abs(r[`i(vm_${m.ban.linhKien.indexOf(l)})`] ?? 0) > DUT_NGAY * Number(l.thongSo.dongMax);
       if (l.loai === 'cam-bien-chuyen-dong') moi[l.id] = u('vcc', 'gnd') >= 4.5;
       const v = VI_DIEU_KHIEN[l.loai];
       if (v && l.thongSo.cap === 'vin') moi[l.id] = u('VIN', 'GND1') >= (nho[l.id] ? v.vinTat : v.vinBat);
@@ -242,11 +254,12 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
     const c = cap[l.loai];
     if (c) {
       const nguon = NGUON[l.loai] ? -1 : 1;
-      const s: SoDo = { u: 0, i: 0, p: 0, iMax: 0 };
+      const s: SoDo = { u: 0, i: 0, p: 0, iMax: 0, iHd: 0 };
       for (const { r, w } of doan) {
         const u = ap(r, l.id, c[0]) - ap(r, l.id, c[1]), i = nguon * (r[`i(vm_${k})`] ?? 0);
-        s.u += u * w; s.i += i * w; s.p += u * i * w; if (Math.abs(i) > Math.abs(s.iMax)) s.iMax = i;
+        s.u += u * w; s.i += i * w; s.p += u * i * w; s.iHd += i * i * w; if (Math.abs(i) > Math.abs(s.iMax)) s.iMax = i;
       }
+      s.iHd = Math.sqrt(s.iHd);
       kq.lk[l.id] = s;
     }
     kq.bat[l.id] = VI_DIEU_KHIEN[l.loai] && l.thongSo.cap !== 'vin' ? true : !!nho[l.id];
