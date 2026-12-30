@@ -18,6 +18,30 @@ const [DO, DEN, XANH, CAM] = ['#c8372d', '#1f2a28', '#2f7d4f', '#d98a00'];
 /** Bài làm sẵn để xem thử. Mở ra thành bài mới, không đụng tới bài đang làm. */
 export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [
   {
+    ten: 'Mẫu: Pin và LED, thiếu điện trở', moTa: 'Nối thẳng LED vào pin 9 V để xem vì sao LED cháy.',
+    tao: () => ban([['P1', 'pin-9v', 0, 40], ['LED1', 'led', 170, 20]], ['p1', 'duong', 'led1', 'duong', DO], ['led1', 'am', 'p1', 'am', DEN]),
+  },
+  {
+    ten: 'Mẫu: Ba LED nối tiếp', moTa: 'Cùng một dòng điện đi qua cả ba LED. Điện áp của pin chia cho ba LED và điện trở.',
+    tao: () => ban([['P1', 'pin-9v', 0, 150], ['R1', 'dien-tro', 50, 40, { giaTri: 220 }], ['LED1', 'led', 180, 0], ['LED2', 'led', 270, 90], ['LED3', 'led', 180, 180]],
+      ['p1', 'duong', 'r1', '1', DO], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'led2', 'duong', CAM], ['led2', 'am', 'led3', 'duong', CAM], ['led3', 'am', 'p1', 'am', DEN]),
+  },
+  {
+    ten: 'Mẫu: Hai LED song song', moTa: 'Mỗi LED có điện trở riêng. Bỏ một LED ra thì LED kia vẫn sáng.',
+    tao: () => ban([['P1', 'pin-9v', 0, 90], ['R1', 'dien-tro', 120, 30, { giaTri: 470 }], ['LED1', 'led', 250, 0], ['R2', 'dien-tro', 120, 170, { giaTri: 470 }], ['LED2', 'led', 250, 140, { mau: 'green' }]],
+      ['p1', 'duong', 'r1', '1', DO], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'p1', 'am', DEN], ['p1', 'duong', 'r2', '1', DO], ['r2', '2', 'led2', 'duong', XANH], ['led2', 'am', 'p1', 'am', DEN]),
+  },
+  {
+    ten: 'Mẫu: Công tắc bật tắt LED', moTa: 'Bấm Chạy rồi chạm vào công tắc để bật, chạm lần nữa để tắt.',
+    tao: () => ban([['P1', 'pin-9v', 0, 110], ['CT1', 'cong-tac', 60, 0], ['R1', 'dien-tro', 190, 30, { giaTri: 470 }], ['LED1', 'led', 210, 110]],
+      ['p1', 'duong', 'ct1', '1', DO], ['ct1', '2', 'r1', '1', DO], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'p1', 'am', DEN]),
+  },
+  {
+    ten: 'Mẫu: Nút nhấn bật đèn', moTa: 'Bấm Chạy rồi giữ nút: đèn sáng khi giữ, tắt khi thả.',
+    tao: () => ban([['P1', 'pin-9v', 0, 120], ['NN1', 'nut-nhan', 50, 0], ['R1', 'dien-tro', 190, 30, { giaTri: 470 }], ['LED1', 'led', 210, 110]],
+      ['p1', 'duong', 'nn1', '1t', DO], ['nn1', '2p', 'r1', '1', DO], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'p1', 'am', DEN]),
+  },
+  {
     ten: 'Mẫu: Arduino làm LED nhấp nháy', moTa: 'LED sáng nửa giây rồi tắt nửa giây.',
     tao: () => ban([
       ['U1', 'arduino-uno', 0, 140, {}, chuongTrinh(ghi('D13', 'BAT'), cho(0.5), ghi('D13', 'TAT'), cho(0.5))],

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { BanThietKe } from '../src/kieu';
 import { DANH_MUC, thongSoMacDinh } from '../src/linh-kien/danh-muc';
+import { BAI_MAU } from '../src/khoi-lenh/bai-mau';
 import { moNgspice } from '../src/tinh-toan/dong-co-tinh';
 import { kiemTra } from '../src/tinh-toan/kiem-tra';
 import { chuanBi, giaiMach, type BoNho, type BoTinh, type DauVao } from '../src/tinh-toan/mach';
@@ -133,6 +134,39 @@ describe('Vi điều khiển', () => {
     const toi = await chay(m(1)), sang = await chay(m(1000)); expect(toi.ap['U/A0']).toBeGreaterThan(4); expect(sang.ap['U/A0']).toBeLessThan(1); expect(toi.bao).toEqual([]);
     expect(sang.ap['S/do']).toBeLessThan(0.5); expect(toi.ap['S/do']).toBeGreaterThan(4);
   });
+});
+
+describe('Nhiều LED, công tắc, nút nhấn', () => {
+  const mau = (ten: string) => BAI_MAU.find((b) => b.ten.includes(ten))!.tao();
+  it('ba LED nối tiếp: cùng dòng, điện áp cộng lại bằng nguồn', async () => {
+    const r = await chay(mau('nối tiếp')), [a, b, c] = ['led1', 'led2', 'led3'].map((x) => r.lk[x]);
+    gan(b.i, a.i); gan(c.i, a.i); gan(r.lk.r1.i, a.i); gan(a.u + b.u + c.u + r.lk.r1.u, r.lk.p1.u);
+    expect(a.i).toBeGreaterThan(0.012); expect(a.i).toBeLessThan(0.02); expect(r.bao).toEqual([]);
+  });
+  it('nối tiếp mà một LED ngược thì cả ba tắt, báo đúng LED ngược', async () => {
+    const m = mau('nối tiếp'); m.day = m.day.map((d) => { const doi = ([l, c]: [string, string]): [string, string] => (l === 'led2' ? [l, c === 'am' ? 'duong' : 'am'] : [l, c]); return { ...d, tu: doi(d.tu), den: doi(d.den) }; });
+    const r = await chay(m); for (const x of ['led1', 'led2', 'led3']) expect(Math.abs(r.lk[x].i)).toBeLessThan(1e-5);
+    expect(r.bao.filter((x) => x.tieuDe.includes('bị nối ngược')).map((x) => x.lk)).toEqual(['led2']);
+  });
+  it('bốn LED xanh dương nối tiếp với pin 9 V thì không đủ điện áp', async () => {
+    const r = await chay(ban([['P', 'pin-9v'], ['R', 'dien-tro'], ...['A', 'B', 'C', 'D'].map((x): LK => [x, 'led', { mau: 'blue' }])], 'P.duong R.1', 'R.2 A.duong', 'A.am B.duong', 'B.am C.duong', 'C.am D.duong', 'D.am P.am'));
+    expect(r.lk.A.i).toBeLessThan(5e-4); expect(tieuDe(r, 'goi-y').join()).toMatch(/chưa đủ điện để sáng/);
+  });
+  it('hai LED song song: dòng nguồn bằng tổng, bỏ một LED thì LED kia không đổi', async () => {
+    const m = mau('song song'), r = await chay(m); gan(r.lk.p1.i, r.lk.led1.i + r.lk.led2.i); expect(r.lk.led2.i).toBeGreaterThan(0.012); expect(r.bao).toEqual([]);
+    const mot = await chay({ ...m, day: m.day.filter((d) => ![...d.tu, ...d.den].includes('led1')) });
+    expect(mot.lk.led1.i).toBeLessThan(1e-6); gan(mot.lk.led2.i, r.lk.led2.i, 0.02);
+  });
+  it('song song chung một điện trở: LED đỏ giành gần hết dòng của LED trắng', async () => {
+    const r = await chay(ban([['P', 'pin-9v'], ['R', 'dien-tro', { giaTri: 470 }], ['A', 'led'], ['B', 'led', { mau: 'white' }]], 'P.duong R.1', 'R.2 A.duong', 'R.2 B.duong', 'A.am P.am', 'B.am P.am'));
+    expect(r.lk.A.i).toBeGreaterThan(0.013); expect(r.lk.B.i).toBeLessThan(1e-4);
+  });
+  it('công tắc và nút nhấn: ngắt thì tắt, nối thì sáng', async () => {
+    const ct = mau('Công tắc'); expect((await chay(ct)).lk.led1.i).toBeLessThan(1e-6);
+    ct.linhKien.find((l) => l.id === 'ct1')!.thongSo.trangThai = 'dong'; const bat = await chay(ct); expect(bat.lk.led1.i).toBeGreaterThan(0.012); expect(bat.bao).toEqual([]);
+    const nn = mau('Nút nhấn'); expect((await chay(nn)).lk.led1.i).toBeLessThan(1e-6); gan((await chay(nn, { nhan: { nn1: true } })).lk.led1.i, bat.lk.led1.i);
+  });
+  it('pin nối thẳng LED: báo có nguy cơ cháy', async () => expect(tieuDe(await chay(mau('thiếu điện trở')))).toContain('LED1 có nguy cơ cháy'));
 });
 
 describe('Nguồn điện, cầu chì, cảm biến chuyển động', () => {
