@@ -1,6 +1,6 @@
 import type { BanThietKe } from '../kieu';
 import type { KetQua } from './mach';
-import { LED, VI_DIEU_KHIEN } from './mach';
+import { LED, NGUON, ON_AP, VI_DIEU_KHIEN } from './mach';
 import { taoMangNoi } from './mang-noi';
 import { vietDo } from './so-do';
 
@@ -15,11 +15,11 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
   const them = (muc: ThongDiep['muc'], tieuDe: string, chiTiet: string, lk?: string) => ds.push({ muc, tieuDe, chiTiet, lk });
   const m = taoMangNoi(ban);
   const daNoi = new Set(ban.day.flatMap((d) => [d.tu[0], d.den[0]]));
-  const nguon = ban.linhKien.filter((l) => ['pin-9v', 'nguon-dc'].includes(l.loai) || (VI_DIEU_KHIEN[l.loai] && l.thongSo.cap !== 'vin'));
+  const nguon = ban.linhKien.filter((l) => NGUON[l.loai] || (VI_DIEU_KHIEN[l.loai] && l.thongSo.cap !== 'vin'));
   /** Điện áp các nguồn, để phân biệt LED thiếu điện áp với mạch bị hở */
   const nguonAp = nguon.map((l) => VI_DIEU_KHIEN[l.loai]?.ap ?? Number(l.thongSo.dienAp));
   if (!ban.linhKien.length) return ds;
-  if (!nguon.length) them('loi', 'Mạch chưa có nguồn điện', 'Hãy đặt thêm Pin 9 V hoặc Nguồn điện chỉnh được, rồi nối vào mạch.');
+  if (!nguon.length) them('loi', 'Mạch chưa có nguồn điện', 'Hãy đặt thêm pin hoặc nguồn điện trong nhóm Nguồn điện, rồi nối vào mạch.');
   if (kq.daoDong) them('loi', 'Mạch bật tắt liên tục', 'Có relay hoặc mạch điều khiển cứ đóng rồi lại ngắt chính nguồn của nó. Số đo bên dưới chỉ là một thời điểm. Hãy kiểm tra lại cách nối.');
 
   for (const l of ban.linhKien) {
@@ -28,14 +28,28 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
     const uMax = (a: string, b: string) => kq.apMax[`${l.id}/${a}`] - kq.apMin[`${l.id}/${b}`];
     if (!daNoi.has(l.id)) continue;
     switch (l.loai) {
-      case 'pin-9v': case 'nguon-dc': {
-        const max = l.loai === 'pin-9v' ? 0.5 : Number(t.dongMax);
+      case 'pin-1v5': case 'pin-3v7': case 'pin-9v': case 'nguon-5v': case 'nguon-12v': case 'bo-doi-nguon': case 'nguon-dc': {
+        const max = Number(t.dongMax ?? NGUON[l.loai].max);
         if (m.cungDiem([l.id, 'duong'], [l.id, 'am'])) them('loi', `${ten} bị ngắn mạch`, `Cực dương và cực âm của ${ten} đang nối thẳng với nhau. Ngoài đời, nguồn sẽ rất nóng và có thể cháy. Hãy bỏ dây nối tắt này.`, l.id);
         else if (s.i < -1e-3) them('loi', `${ten} đang bị nguồn khác đẩy điện ngược vào`, `Có ${A(-s.i)} chạy ngược vào ${ten}. Hai nguồn khác điện áp đang nối song song. Hãy bỏ bớt một nguồn.`, l.id);
         else if (s.iMax > max * 4) them('loi', `${ten} gần như bị ngắn mạch`, `Dòng điện lên tới ${A(s.iMax)}, vượt xa mức ${A(max)} mà nguồn chịu được. Tìm chỗ điện đi từ cực dương về cực âm mà không qua điện trở hay thiết bị nào.`, l.id);
         else if (s.iMax > max) them('canh-bao', `${ten} phải cấp quá nhiều điện`, `Mạch cần ${A(s.iMax)}, trong khi nguồn này chỉ nên cấp tối đa ${A(max)}. Điện áp thật sẽ tụt xuống.`, l.id);
         break;
       }
+      case 'on-ap': {
+        const o = ON_AP[String(t.dienAp)], vao = u('vao', 'gnd'), ra = Number(t.dienAp), nong = Math.max(0, vao - s.u) * Math.max(0, s.i);
+        if (vao < -0.3) them('loi', `${ten} bị nối ngược nguồn`, 'Chân IN đang thấp hơn GND. Hãy đổi lại hai dây nguồn vào.', l.id);
+        else if (vao > o.vaoMax) them('loi', `${ten} nhận điện áp vào quá cao`, `Chân IN đang có ${V(vao)}, loại ${o.ten} chỉ chịu được ${V(o.vaoMax)}.`, l.id);
+        else if (s.i < -1e-3) them('loi', `${ten} đang bị nguồn khác đẩy điện ngược vào`, `Có ${A(-s.i)} chạy ngược vào chân OUT. Không nối thêm nguồn khác vào đầu ra.`, l.id);
+        else if (vao < ra + o.sut) them('canh-bao', `${ten} chưa đủ điện áp vào`, `Chân IN chỉ có ${V(vao)}. Muốn ra đủ ${V(ra)} cần ít nhất ${V(ra + o.sut)}. Hiện đầu ra có ${V(s.u)}.`, l.id);
+        if (s.iMax > 1) them('loi', `${ten} bị quá dòng`, `Đang cấp ${A(s.iMax)}, loại này chỉ chịu khoảng 1 A.`, l.id);
+        else if (nong > 1) them('canh-bao', `${ten} sẽ rất nóng`, `Đang biến ${vietDo(nong, 'W')} thành nhiệt. Hãy gắn miếng tản nhiệt, hoặc dùng nguồn vào có điện áp thấp hơn.`, l.id);
+        break;
+      }
+      case 'cau-chi':
+        if (kq.bat[l.id]) them('loi', `${ten} đã đứt`, `Cầu chì ${A(Number(t.dongMax))} đã ngắt mạch vì dòng điện quá lớn. Tìm chỗ ngắn mạch hoặc thiết bị ăn quá nhiều điện, sửa xong thì bấm vào cầu chì để thay mới.`, l.id);
+        else if (Math.abs(s.i) > Number(t.dongMax)) them('canh-bao', `${ten} đang quá tải`, `Dòng điện ${A(Math.abs(s.i))} vượt mức ghi ${A(Number(t.dongMax))}. Cầu chì thật có thể đứt sau một lúc.`, l.id);
+        break;
       case 'dien-tro': {
         const max = Number(t.congSuat);
         if (s.p > max) them('loi', `${ten} bị quá tải`, `Điện trở đang tỏa nhiệt ${vietDo(s.p, 'W')}, nhưng chỉ chịu được ${vietDo(max, 'W')}. Hãy dùng giá trị lớn hơn, hoặc loại chịu công suất cao hơn.`, l.id);
@@ -73,11 +87,11 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
         else if (v > 0.5 && !kq.bat[l.id]) them('canh-bao', `${ten} chưa đủ điện để hút`, `Cuộn dây cần ít nhất khoảng 3,75 V, hiện có ${V(v)}.`, l.id);
         break;
       }
-      case 'cam-bien-nhiet': case 'cam-bien-sang': case 'cam-bien-khoang-cach': {
-        const [min, max] = l.loai === 'cam-bien-khoang-cach' ? [4.5, 5.5] : [3, 5.5];
+      case 'cam-bien-nhiet': case 'cam-bien-sang': case 'cam-bien-khoang-cach': case 'cam-bien-chuyen-dong': {
+        const [min, max] = l.loai === 'cam-bien-khoang-cach' ? [4.5, 5.5] : l.loai === 'cam-bien-chuyen-dong' ? [4.5, 20] : [3, 5.5];
         const v = u('vcc', 'gnd');
         if (v < -0.3) them('loi', `${ten} bị nối ngược nguồn`, 'Chân GND đang cao hơn chân VCC. Cảm biến thật sẽ hỏng. Hãy đổi lại hai dây này.', l.id);
-        else if (v > max + 0.05) them('loi', `${ten} nhận điện áp quá cao`, `Chân VCC đang có ${V(v)}, chỉ nên từ ${V(min)} đến 5 V.`, l.id);
+        else if (v > max + 0.05) them('loi', `${ten} nhận điện áp quá cao`, `Chân VCC đang có ${V(v)}, chỉ nên từ ${V(min)} đến ${V(max === 20 ? 20 : 5)}.`, l.id);
         else if (v < min) them('canh-bao', `${ten} chưa đủ điện để hoạt động`, `Giữa VCC và GND có ${V(v)}, cần ít nhất ${V(min)}.`, l.id);
         if (l.loai === 'cam-bien-khoang-cach')
           for (const e of ban.linhKien) if (e.loai === 'esp32') for (const d of ban.day) for (const [lk, c] of [d.tu, d.den])

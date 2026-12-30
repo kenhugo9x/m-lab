@@ -71,6 +71,7 @@ input, select { width: 100%; border: 1px solid #a9b7b0; border-radius: 8px; back
 .noi-dung { padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 15px; }
 .noi-dung h2 { font-size: 18px; line-height: 1.25; } .noi-dung h3 { font-size: 15px; }
 .muc { padding: 8px 12px; border-radius: 8px; background: #e6eae7; font-size: 14px; } .muc b { display: block; } .muc.dieu-khien { background: #d9ebe4; } .muc.tinh-toan { background: #fdeac3; }
+.ky-hieu { display: flex; align-items: center; gap: 12px; } .ky-hieu svg { flex: none; background: #fff; border: 1px solid var(--vien); border-radius: 8px; } .ky-hieu small { display: block; color: var(--mo); }
 .luu-y { background: #fdf0d3; border-radius: 8px; padding: 8px 12px; font-size: 14px; }
 .o { display: flex; flex-direction: column; gap: 4px; } .o > span:first-child { font-weight: 600; font-size: 14px; } .o small { color: var(--mo); } .o small.loi { color: var(--do); }
 .so { display: flex; align-items: center; gap: 8px; } .so em { font-style: normal; min-width: 24px; } input[aria-invalid=true] { border-color: var(--do); }

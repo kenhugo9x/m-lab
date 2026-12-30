@@ -7,7 +7,7 @@ import { vietSo } from './chu';
 export function ThanhCamBien() {
   const chay = dungMay((s) => s.trangThai === 'chay');
   const chon = dungKho((s) => { const c = s.nut.filter((n) => n.selected); return c.length === 1 ? c[0] : null; });
-  if (!chay || !chon?.data.loai.startsWith('cam-bien')) return null;
+  if (!chay || !chon?.data.loai.startsWith('cam-bien') || chon.data.loai === 'cam-bien-chuyen-dong') return null;
   const { ghiNho, chinhNhanh } = dungKho.getState();
   return (
     <div className="thanh-cam-bien" role="group" aria-label={`Điều chỉnh ${chon.data.ten}`}>

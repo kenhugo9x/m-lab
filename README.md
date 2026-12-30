@@ -6,13 +6,13 @@
 
 ## Đang có (Giai đoạn 2)
 
-- 18 loại linh kiện, kéo thả, nối dây, xoay, đổi thông số.
+- 26 loại linh kiện, kéo thả, nối dây, xoay, đổi thông số.
 - Tự lưu bài trên máy, sao lưu và mở lại bằng tệp.
 - Cài lên điện thoại, máy tính như một ứng dụng.
 
 - Bấm Chạy để tính điện áp, dòng điện, công suất (ngspice) và báo lỗi đấu nối bằng tiếng Việt.
 - Lập trình Arduino Uno, ESP32 bằng khối lệnh, xuất mã cho Arduino IDE.
-- 3 cảm biến có thanh kéo: DHT22, quang trở, HC-SR04.
+- Cảm biến giả lập được: DHT22, quang trở, HC-SR04, PIR.
 
 Giới hạn: chỉ tính trạng thái đã ổn định (chưa mô phỏng lúc tụ nạp, xả), chưa mô phỏng WiFi, Bluetooth và mã C++ tự viết.
 

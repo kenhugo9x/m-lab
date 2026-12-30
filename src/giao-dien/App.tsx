@@ -21,13 +21,26 @@ const PHONG = [
 type Bang = 'linh-kien' | 'thong-so' | 'ket-qua' | 'tro-ly' | 'bai';
 const TAB: [Bang, string][] = [['linh-kien', 'Linh kiện'], ['thong-so', 'Thông số'], ['ket-qua', 'Kết quả'], ['tro-ly', 'Trợ lý'], ['bai', 'Bài làm']];
 
+/** Ứng dụng cài trên điện thoại thường được mở lại từ bộ nhớ, trình duyệt không tự hỏi bản mới. Hỏi khi quay lại, và mỗi giờ. */
+function tuTimBanMoi(r: ServiceWorkerRegistration) {
+  let lan = Date.now();
+  const hoi = () => {
+    if (document.visibilityState !== 'visible' || !navigator.onLine || r.installing || Date.now() - lan < 60_000) return;
+    lan = Date.now();
+    void r.update().catch(() => {}); // mất mạng thì lần sau hỏi lại
+  };
+  document.addEventListener('visibilitychange', hoi);
+  addEventListener('online', hoi);
+  setInterval(hoi, 3_600_000);
+}
+
 export function App() {
   const [phong, datPhong] = useState('dien-tu');
   const [mo, datMo] = useState<Bang | null>(null);
   const [phai, datPhai] = useState<'thong-so' | 'tro-ly'>('tro-ly');
   const [soan, datSoan] = useState('');
   const { ten, luu, thongBao, bao, sanSang } = dungKho();
-  const { needRefresh: [coMoi], updateServiceWorker } = useRegisterSW();
+  const { needRefresh: [coMoi], updateServiceWorker } = useRegisterSW({ onRegisteredSW: (_, r) => r && tuTimBanMoi(r) });
   const p = PHONG.find((x) => x.id === phong)!;
   const dong = () => datMo(null);
 

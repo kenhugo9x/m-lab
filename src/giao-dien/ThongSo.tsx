@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { MucDo, NutLK, ThongSo as TS } from '../kieu';
+import { KyHieu } from '../linh-kien/ky-hieu';
 import { timLinhKien } from '../linh-kien/danh-muc';
 import { bamChan, dung, dungMay, laViDieuKhien } from '../mo-phong';
 import { vietDo } from '../tinh-toan/so-do';
@@ -49,6 +50,7 @@ function MotLinhKien({ n, lapTrinh }: { n: NutLK; lapTrinh(id: string): void }) 
       <h2>{l.ten}</h2>
       <p className={`muc ${l.mucDo}`}><b>{MUC[l.mucDo][0]}</b> {MUC[l.mucDo][1]}</p>
       <p>{l.moTa}</p>
+      <div className="ky-hieu"><KyHieu loai={l.loai} /><span>Ký hiệu: <b>{l.kyHieu}</b><small>Hình bên là cách vẽ món này trong sơ đồ mạch.</small></span></div>
       {l.luuY && <p className="luu-y"><b>Lưu ý:</b> {l.luuY}</p>}
       {laViDieuKhien(n.data.loai) && <button className="chinh" onClick={() => { dung(); lapTrinh(n.id); }}>Lập trình bằng khối lệnh</button>}
       <label className="o"><span>Tên trên bàn</span><input value={ten} maxLength={40} onChange={(e) => datTen(e.target.value)} onBlur={xongTen} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>

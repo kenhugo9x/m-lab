@@ -42,9 +42,32 @@ const chanEsp = [
   ...['D23', 'D22', 'TX0', 'RX0', 'D21', 'D19', 'D18', 'D5', 'TX2', 'RX2', 'D4', 'D2', 'D15', 'GND1', '3V3'].map((n, i) => esp(n, 101.3, yEsp[i])),
 ];
 
-export const NHOM = ['Nguồn điện', 'Linh kiện cơ bản', 'Công tắc và relay', 'Bảng cắm và đầu nối', 'Mạch điều khiển', 'Cảm biến', 'Động cơ'];
+export const NHOM = ['Nguồn điện', 'Linh kiện cơ bản', 'Bảng mạch', 'Cảm biến', 'Động cơ'];
 
 export const DANH_MUC: LinhKien[] = [
+  {
+    loai: 'pin-1v5', ten: 'Pin 1,5 V (AA)', kyHieu: 'PIN', nhom: 'Nguồn điện', mucDo: 'tinh-toan', rong: 44, cao: 120,
+    moTa: 'Pin tiểu thông dụng. Một viên không đủ điện áp để LED sáng, nối tiếp 2 đến 4 viên thì được 3 đến 6 V.',
+    luuY: 'Nối tiếp nghĩa là cực dương viên này nối cực âm viên kia.',
+    chan: [c('duong', 'Cực dương (+)', 22, 4, 'duong'), c('am', 'Cực âm (−)', 22, 116, 'am')],
+    thongSo: [{ id: 'dienAp', ten: 'Điện áp', kieu: 'so', macDinh: 1.5, donVi: 'V', min: 0.1, max: 1.7 }],
+  },
+  {
+    loai: 'pin-3v7', ten: 'Pin sạc 3,7 V (lithium)', kyHieu: 'PIN', nhom: 'Nguồn điện', mucDo: 'tinh-toan', rong: 50, cao: 126,
+    moTa: 'Pin sạc thường gặp trong robot và đèn pin, ví dụ loại 18650. Khi đầy khoảng 4,2 V, khi cạn khoảng 3 V.',
+    luuY: 'Pin lithium bị ngắn mạch có thể bốc cháy. Ngoài đời nên dùng loại có mạch bảo vệ và gắn thêm cầu chì.',
+    chan: [c('duong', 'Cực dương (+)', 25, 4, 'duong'), c('am', 'Cực âm (−)', 25, 122, 'am')],
+    thongSo: [{ id: 'dienAp', ten: 'Điện áp', kieu: 'so', macDinh: 3.7, donVi: 'V', min: 2.5, max: 4.2 },
+      { id: 'dongMax', ten: 'Dòng tối đa', kieu: 'so', macDinh: 3, donVi: 'A', min: 0.1, max: 30, giaiThich: 'Xem trên nhãn. Đây là mức dòng điện lớn nhất nguồn này nên cấp.' }],
+  },
+  {
+    loai: 'nguon-5v', ten: 'Nguồn 5 V USB', kyHieu: 'NG', nhom: 'Nguồn điện', mucDo: 'tinh-toan', rong: 130, cao: 84,
+    moTa: 'Sạc dự phòng hoặc cục sạc điện thoại, cho ra 5 V. Hợp với Arduino, ESP32 và các cảm biến.',
+    luuY: 'Dùng dây USB có tách riêng hai đầu dương và âm.',
+    chan: [c('duong', 'Cực dương (+)', 45, 80, 'duong'), c('am', 'Cực âm (−)', 85, 80, 'am')],
+    thongSo: [{ id: 'dienAp', ten: 'Điện áp', kieu: 'so', macDinh: 5, donVi: 'V', min: 4.5, max: 5.25 },
+      { id: 'dongMax', ten: 'Dòng tối đa', kieu: 'so', macDinh: 2, donVi: 'A', min: 0.1, max: 5, giaiThich: 'Xem trên nhãn. Đây là mức dòng điện lớn nhất nguồn này nên cấp.' }],
+  },
   {
     loai: 'pin-9v', ten: 'Pin 9 V', kyHieu: 'PIN', nhom: 'Nguồn điện', mucDo: 'tinh-toan', rong: 90, cao: 110,
     moTa: 'Cấp điện cho mạch. Dòng điện đi ra từ cực dương (+), qua mạch rồi về cực âm (−).',
@@ -53,11 +76,34 @@ export const DANH_MUC: LinhKien[] = [
     thongSo: [{ id: 'dienAp', ten: 'Điện áp', kieu: 'so', macDinh: 9, donVi: 'V', min: 0.1, max: 12, giaiThich: 'Điện áp giống như áp lực nước: càng cao thì đẩy dòng điện càng mạnh.' }],
   },
   {
+    loai: 'nguon-12v', ten: 'Ắc quy 12 V', kyHieu: 'AQ', nhom: 'Nguồn điện', mucDo: 'tinh-toan', rong: 130, cao: 104,
+    moTa: 'Nguồn mạnh cho động cơ và robot lớn. Ắc quy đầy có thể lên khoảng 12,7 V.',
+    luuY: 'Ắc quy cấp dòng rất lớn. Luôn gắn cầu chì ngay sau cực dương.',
+    chan: [c('duong', 'Cực dương (+)', 28, 4, 'duong'), c('am', 'Cực âm (−)', 102, 4, 'am')],
+    thongSo: [{ id: 'dienAp', ten: 'Điện áp', kieu: 'so', macDinh: 12, donVi: 'V', min: 9, max: 14.4 },
+      { id: 'dongMax', ten: 'Dòng tối đa', kieu: 'so', macDinh: 7, donVi: 'A', min: 0.1, max: 100, giaiThich: 'Xem trên nhãn. Đây là mức dòng điện lớn nhất nguồn này nên cấp.' }],
+  },
+  {
+    loai: 'bo-doi-nguon', ten: 'Bộ đổi nguồn (adapter)', kyHieu: 'NG', nhom: 'Nguồn điện', mucDo: 'tinh-toan', rong: 120, cao: 96,
+    moTa: 'Cục cắm tường đổi điện nhà thành điện một chiều điện áp thấp. Chọn đúng mức ghi trên nhãn.',
+    luuY: 'Chỉ dùng loại có vỏ kín mua sẵn. Không tự mở ra hoặc tự đấu phần điện 220 V.',
+    chan: [c('duong', 'Cực dương (+)', 40, 92, 'duong'), c('am', 'Cực âm (−)', 80, 92, 'am')],
+    thongSo: [{ id: 'dienAp', ten: 'Điện áp ra', kieu: 'chon', macDinh: '12', luaChon: [['5', '5 V'], ['9', '9 V'], ['12', '12 V']] },
+      { id: 'dongMax', ten: 'Dòng tối đa', kieu: 'so', macDinh: 1, donVi: 'A', min: 0.1, max: 10, giaiThich: 'Xem trên nhãn. Đây là mức dòng điện lớn nhất nguồn này nên cấp.' }],
+  },
+  {
     loai: 'nguon-dc', ten: 'Nguồn điện chỉnh được', kyHieu: 'NG', nhom: 'Nguồn điện', mucDo: 'tinh-toan', rong: 130, cao: 90,
     moTa: 'Bộ nguồn một chiều (DC), cho phép chọn điện áp từ 0 đến 30 V.',
     chan: [c('duong', 'Cực dương (+)', 40, 86, 'duong'), c('am', 'Cực âm (−)', 90, 86, 'am')],
     thongSo: [{ id: 'dienAp', ten: 'Điện áp', kieu: 'so', macDinh: 5, donVi: 'V', min: 0, max: 30 },
       { id: 'dongMax', ten: 'Dòng tối đa', kieu: 'so', macDinh: 2, donVi: 'A', min: 0.1, max: 30, giaiThich: 'Mức dòng điện lớn nhất bộ nguồn cấp được.' }],
+  },
+  {
+    loai: 'on-ap', ten: 'Bộ ổn áp', kyHieu: 'OA', nhom: 'Nguồn điện', mucDo: 'tinh-toan', rong: 84, cao: 112,
+    moTa: 'Hạ điện áp cao xuống mức cố định và giữ ổn định, ví dụ từ pin 9 V xuống 5 V. Phần điện áp thừa biến thành nhiệt.',
+    luuY: 'Đầu vào phải cao hơn đầu ra: loại 5 V cần từ 7 V, loại 3,3 V cần từ 4,5 V. Thứ tự chân ở đây chỉ để dễ nối, hãy xem hình trên bao bì khi lắp thật.',
+    chan: [c('vao', 'IN (điện vào)', 18, 108, 'duong'), c('gnd', 'GND (cực âm chung)', 42, 108, 'am'), c('ra', 'OUT (điện ra)', 66, 108, 'duong')],
+    thongSo: [{ id: 'dienAp', ten: 'Điện áp ra', kieu: 'chon', macDinh: '5', luaChon: [['5', '5 V (loại 7805)'], ['3.3', '3,3 V (loại AMS1117)']] }],
   },
   {
     loai: 'dien-tro', ten: 'Điện trở', kyHieu: 'R', nhom: 'Linh kiện cơ bản', mucDo: 'tinh-toan', rong: 88.2, cao: 17,
@@ -88,43 +134,51 @@ export const DANH_MUC: LinhKien[] = [
     thongSo: [{ id: 'mau', ten: 'Màu', kieu: 'chon', macDinh: 'red', luaChon: [['red', 'Đỏ'], ['green', 'Xanh lá'], ['blue', 'Xanh dương'], ['yellow', 'Vàng'], ['white', 'Trắng']] }],
   },
   {
-    loai: 'cong-tac', ten: 'Công tắc gạt', kyHieu: 'CT', nhom: 'Công tắc và relay', mucDo: 'tinh-toan', rong: 90, cao: 46,
+    loai: 'cong-tac', ten: 'Công tắc gạt', kyHieu: 'CT', nhom: 'Linh kiện cơ bản', mucDo: 'tinh-toan', rong: 90, cao: 46,
     moTa: 'Đóng thì nối mạch, mở thì ngắt mạch.',
     chan: [c('1', 'Chân 1', 3, 30), c('2', 'Chân 2', 87, 30)],
     thongSo: [{ id: 'trangThai', ten: 'Trạng thái', kieu: 'chon', macDinh: 'mo', luaChon: [['mo', 'Mở (ngắt mạch)'], ['dong', 'Đóng (nối mạch)']] }],
   },
   {
-    loai: 'nut-nhan', ten: 'Nút nhấn', kyHieu: 'NN', nhom: 'Công tắc và relay', mucDo: 'tinh-toan', rong: 100.9, cao: 68,
+    loai: 'nut-nhan', ten: 'Nút nhấn', kyHieu: 'NN', nhom: 'Linh kiện cơ bản', mucDo: 'tinh-toan', rong: 100.9, cao: 68,
     moTa: 'Nhấn giữ thì nối mạch, thả ra thì ngắt. Hai chân 1 luôn thông nhau, hai chân 2 luôn thông nhau.',
     chan: phong(1.5, [c('1t', 'Chân 1 bên trái', 0, 13), c('2t', 'Chân 2 bên trái', 0, 32), c('1p', 'Chân 1 bên phải', 67, 13), c('2p', 'Chân 2 bên phải', 67, 32)]),
     thongSo: [{ id: 'mau', ten: 'Màu nút', kieu: 'chon', macDinh: 'green', luaChon: [['green', 'Xanh lá'], ['red', 'Đỏ'], ['blue', 'Xanh dương'], ['yellow', 'Vàng']] }],
   },
   {
-    loai: 'relay', ten: 'Relay 5 V (rơ-le)', kyHieu: 'RL', nhom: 'Công tắc và relay', mucDo: 'tinh-toan', rong: 110, cao: 90,
+    loai: 'relay', ten: 'Relay 5 V (rơ-le)', kyHieu: 'RL', nhom: 'Linh kiện cơ bản', mucDo: 'tinh-toan', rong: 110, cao: 90,
     moTa: 'Công tắc điều khiển bằng điện. Khi cuộn dây có điện, chân COM chuyển từ NC sang NO.',
     luuY: 'M-Lab không hướng dẫn đấu điện 220 V ngoài đời. Việc đó cần người có chuyên môn.',
     chan: [c('cuon1', 'Cuộn dây 1', 3, 28), c('cuon2', 'Cuộn dây 2', 3, 62), c('no', 'NO (thường hở)', 107, 20), c('com', 'COM (chân chung)', 107, 45), c('nc', 'NC (thường đóng)', 107, 70)],
     thongSo: [],
   },
   {
-    loai: 'breadboard', ten: 'Breadboard mini (bảng cắm mạch)', kyHieu: 'BB', nhom: 'Bảng cắm và đầu nối', mucDo: 'tinh-toan', rong: 276, cao: 188,
+    loai: 'cau-chi', ten: 'Cầu chì', kyHieu: 'CC', nhom: 'Linh kiện cơ bản', mucDo: 'tinh-toan', rong: 100, cao: 26,
+    moTa: 'Dây mỏng tự đứt khi dòng điện quá lớn, để bảo vệ phần còn lại của mạch. Đặt nối tiếp ngay sau cực dương của nguồn.',
+    luuY: 'Trong M-Lab, cầu chì đứt khi dòng vượt 1,35 lần mức ghi. Ngoài đời, vượt ít thì đứt chậm, vượt nhiều thì đứt nhanh. Đứt rồi phải thay mới.',
+    chan: [c('1', 'Chân 1', 3, 13), c('2', 'Chân 2', 97, 13)],
+    thongSo: [{ id: 'dongMax', ten: 'Mức dòng ghi trên cầu chì', kieu: 'so', macDinh: 0.5, donVi: 'A', min: 0.01, max: 100 },
+      { id: 'trangThai', ten: 'Tình trạng', kieu: 'chon', macDinh: 'tot', luaChon: [['tot', 'Còn tốt'], ['dut', 'Đã đứt']] }],
+  },
+  {
+    loai: 'breadboard', ten: 'Breadboard mini (bảng cắm mạch)', kyHieu: 'BB', nhom: 'Bảng mạch', mucDo: 'tinh-toan', rong: 276, cao: 188,
     moTa: 'Bảng có 170 lỗ để nối linh kiện không cần hàn. Trong mỗi cột, 5 lỗ a–e thông nhau và 5 lỗ f–j thông nhau. Rãnh giữa ngăn hai nửa.',
     chan: loCam, thongSo: [],
   },
   {
-    loai: 'dau-noi', ten: 'Đầu nối 2 cực', kyHieu: 'DN', nhom: 'Bảng cắm và đầu nối', mucDo: 'tinh-toan', rong: 74, cao: 64,
+    loai: 'dau-noi', ten: 'Đầu nối 2 cực', kyHieu: 'DN', nhom: 'Bảng mạch', mucDo: 'tinh-toan', rong: 74, cao: 64,
     moTa: 'Cầu nối dây bằng vít. Dây vào và dây ra cùng số thì thông nhau.',
     chan: [c('v1', 'Dây vào 1', 22, 3), c('v2', 'Dây vào 2', 52, 3), c('r1', 'Dây ra 1', 22, 61), c('r2', 'Dây ra 2', 52, 61)],
     thongSo: [],
   },
   {
-    loai: 'arduino-uno', ten: 'Arduino Uno', kyHieu: 'UNO', nhom: 'Mạch điều khiển', mucDo: 'dieu-khien', rong: 274.3, cao: 201.6,
+    loai: 'arduino-uno', ten: 'Arduino Uno', kyHieu: 'UNO', nhom: 'Bảng mạch', mucDo: 'dieu-khien', rong: 274.3, cao: 201.6,
     moTa: 'Mạch có vi điều khiển (máy tính tí hon) để đọc cảm biến và điều khiển đèn, động cơ. Chân tín hiệu dùng mức 5 V.',
     luuY: 'Không nối động cơ trực tiếp vào chân số. Hãy dùng mạch điều khiển động cơ.',
     chan: chanUno, thongSo: [{ id: 'cap', ten: 'Cấp điện bằng', kieu: 'chon', macDinh: 'usb', luaChon: [['usb', 'Dây USB'], ['vin', 'Chân VIN']] }],
   },
   {
-    loai: 'esp32', ten: 'ESP32 DevKit V1', kyHieu: 'ESP', nhom: 'Mạch điều khiển', mucDo: 'dieu-khien', rong: 106.6, cao: 204.3,
+    loai: 'esp32', ten: 'ESP32 DevKit V1', kyHieu: 'ESP', nhom: 'Bảng mạch', mucDo: 'dieu-khien', rong: 106.6, cao: 204.3,
     moTa: 'Mạch vi điều khiển có sẵn WiFi và Bluetooth. Chân tín hiệu dùng mức 3,3 V. Các chân D34, D35, VP, VN chỉ đọc vào.',
     luuY: 'Không đưa 5 V vào chân tín hiệu, có thể làm hỏng mạch.',
     chan: chanEsp, thongSo: [{ id: 'cap', ten: 'Cấp điện bằng', kieu: 'chon', macDinh: 'usb', luaChon: [['usb', 'Dây USB'], ['vin', 'Chân VIN']] }],
@@ -149,7 +203,14 @@ export const DANH_MUC: LinhKien[] = [
     thongSo: [{ id: 'khoangCach', ten: 'Vật cản cách', kieu: 'so', macDinh: 50, donVi: 'cm', min: 2, max: 400 }],
   },
   {
-    loai: 'l298n', ten: 'Mạch điều khiển động cơ L298N', kyHieu: 'DK', nhom: 'Động cơ', mucDo: 'tinh-toan', rong: 190, cao: 170,
+    loai: 'cam-bien-chuyen-dong', ten: 'Cảm biến chuyển động PIR', kyHieu: 'CD', nhom: 'Cảm biến', mucDo: 'dieu-khien', rong: 127, cao: 131,
+    moTa: 'Nhận ra người hoặc con vật đang di chuyển nhờ nhiệt cơ thể. Khi thấy chuyển động, chân OUT có điện 3,3 V. Đây là loại HC-SR501.',
+    luuY: 'Ngoài đời, cảm biến cần khoảng 1 phút để ổn định sau khi có điện, và giữ tín hiệu thêm vài giây sau khi hết chuyển động. M-Lab chưa mô phỏng hai khoảng chờ này.',
+    chan: phong(1.4, [c('vcc', 'VCC (nguồn 5–20 V)', 36.2, 92, 'duong'), c('out', 'OUT (báo chuyển động)', 45.9, 92, 'tin-hieu'), c('gnd', 'GND (cực âm)', 55.6, 92, 'am')]),
+    thongSo: [{ id: 'chuyenDong', ten: 'Chuyển động giả định', kieu: 'chon', macDinh: 'khong', luaChon: [['khong', 'Không có ai'], ['co', 'Có người đi qua']] }],
+  },
+  {
+    loai: 'l298n', ten: 'Mạch điều khiển động cơ L298N', kyHieu: 'DK', nhom: 'Bảng mạch', mucDo: 'tinh-toan', rong: 190, cao: 170,
     moTa: 'Nhận lệnh từ Arduino hoặc ESP32 rồi cấp dòng điện lớn cho 2 động cơ, đổi được chiều quay.',
     chan: [
       c('out1', 'OUT1 (động cơ A)', 4, 50), c('out2', 'OUT2 (động cơ A)', 4, 74),

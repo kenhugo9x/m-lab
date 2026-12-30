@@ -33,16 +33,24 @@ export class MayChay {
     this.mach = chuanBi(ban);
     this.bo = ban.linhKien.filter((l) => VI_DIEU_KHIEN[l.loai]).map((l) => ({ id: l.id, loai: l.loai, ct: l.chuongTrinh, cd: cheDoChan(l.chuongTrinh), may: null, tra: 0, luc: 0, hong: '' }));
   }
+  /** Cầu chì vừa được thay: quên việc nó đã đứt, kể cả khi đang tính dở */
+  private thay = new Set<string>();
   /** Đổi thông số (gạt công tắc, kéo thanh cảm biến) mà không khởi động lại. */
-  doiBan(ban: BanThietKe) { this.ban = ban; this.mach = chuanBi(ban); this.ban_doi = true; }
+  doiBan(ban: BanThietKe) {
+    ban.linhKien.forEach((l, i) => { if (l.loai === 'cau-chi' && l.thongSo.trangThai === 'tot' && this.ban.linhKien[i]?.thongSo.trangThai === 'dut') this.thay.add(l.id); });
+    this.ban = ban; this.mach = chuanBi(ban); this.ban_doi = true;
+  }
   giuNut(id: string, giu: boolean) { this.nhan = { ...this.nhan, [id]: giu }; this.ban_doi = true; }
 
   private vao = (echo?: Record<string, boolean>) => ({ nhan: this.nhan, gpio: this.gpio, echo });
   private async giai() {
     for (let i = 0; i < 4; i++) {
       this.ban_doi = false;
+      for (const id of this.thay) delete this.nho[id];
+      this.thay.clear();
       const { kq, nho } = await giaiMach(this.mach, this.vao(), this.tinh, this.nho);
-      this.kq = kq; this.nho = nho; this.lanTinh = this.thoiGian; this.lan++;
+      this.kq = kq; for (const id of this.thay) kq.bat[id] = false;
+      this.nho = nho; this.lanTinh = this.thoiGian; this.lan++;
       // Bo mạch vừa có điện thì chạy lại từ đầu, mất điện thì dừng
       let doi = false;
       for (const b of this.bo) {

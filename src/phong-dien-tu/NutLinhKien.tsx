@@ -26,6 +26,11 @@ export const NutLinhKien = memo(({ id, data, selected }: NodeProps<NutLK>) => {
     role: 'button', 'aria-label': `Giữ để nhấn ${data.ten}`,
     onPointerDown: (e: React.PointerEvent) => { e.currentTarget.setPointerCapture(e.pointerId); giuNut(id, true); },
     onPointerUp: () => giuNut(id, false), onPointerCancel: () => giuNut(id, false), onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  } : data.loai === 'cam-bien-chuyen-dong' ? {
+    role: 'switch', 'aria-checked': data.thongSo.chuyenDong === 'co', 'aria-label': `Giả làm người đi qua ${data.ten}`,
+    onClick: () => dungKho.getState().chinhNhanh(id, { chuyenDong: data.thongSo.chuyenDong === 'co' ? 'khong' : 'co' }),
+  } : data.loai === 'cau-chi' && data.thongSo.trangThai === 'dut' ? {
+    role: 'button', 'aria-label': `Thay ${data.ten} mới`, onClick: () => dungKho.getState().suaNut(id, { thongSo: { trangThai: 'tot' } }),
   } : {};
   const batDuoc = 'role' in dieuKhien;
   useEffect(() => capNhat(id), [id, data.xoay, capNhat]);

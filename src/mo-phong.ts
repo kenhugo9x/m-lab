@@ -60,7 +60,11 @@ export async function chay() {
     truoc = nay;
     try { await m.buoc(dt); } catch { if (cua === luot) dung('Bộ tính không giải được mạch này. Hãy kiểm tra xem có hai nguồn hoặc hai chân xuất nối thẳng vào nhau không.'); return; }
     if (cua !== luot) return;
-    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh }); }
+    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh });
+      // Cầu chì đứt thì ghi vào bài, để dừng rồi chạy lại vẫn đứt cho tới khi thay mới
+      const { nut, chinhNhanh } = dungKho.getState();
+      for (const n of nut) if (n.data.loai === 'cau-chi' && n.data.thongSo.trangThai !== 'dut' && m.kq.bat[n.id]) chinhNhanh(n.id, { trangThai: 'dut' });
+    }
     requestAnimationFrame(() => void nhip());
   };
   await nhip();
@@ -102,6 +106,9 @@ export function hienThi(id: string, loai: string, ts: Record<string, string | nu
     case 'arduino-uno': h.thuocTinh = { ledPower: kq.bat[id], led13: ap('D13') - ap('GND1') > 1.5 }; h.chu = kq.bat[id] ? 'có điện' : 'chưa có điện'; break;
     case 'esp32': h.thuocTinh = { ledPower: kq.bat[id], led1: ap('D2') - ap('GND1') > 1.2 }; h.chu = kq.bat[id] ? 'có điện' : 'chưa có điện'; break;
     case 'cam-bien-sang': h.thuocTinh = { ledPower: coDien, ledDO: coDien && kq.bat[id] }; h.chu = `${ts.anhSang} lux`; break;
+    case 'on-ap': h.chu = `ra ${vietDo(s.u, 'V')}`; break;
+    case 'cau-chi': if (ts.trangThai === 'dut' || kq.bat[id]) h.chu = 'đã đứt, bấm để thay'; break;
+    case 'cam-bien-chuyen-dong': h.chu = ts.chuyenDong === 'co' ? 'có người đi qua' : 'không có ai, bấm để thử'; break;
     case 'cam-bien-nhiet': h.chu = `${ts.nhietDo} °C, ${ts.doAm}%`; break;
     case 'cam-bien-khoang-cach': h.chu = `${ts.khoangCach} cm`; break;
   }

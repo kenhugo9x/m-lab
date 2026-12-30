@@ -52,13 +52,21 @@ export const VI_DIEU_KHIEN: Record<string, { ap: number; rRa: number; vinBat: nu
   'arduino-uno': { ap: 5, rRa: 25, vinBat: 7, vinTat: 6, ray: [['5V', 5, 0.1], ['3V3', 3.3, 0.5]], iNen: 0.045 },
   esp32: { ap: 3.3, rRa: 30, vinBat: 4.5, vinTat: 4, ray: [['3V3', 3.3, 0.2]], iNen: 0.08 },
 };
+/** Nguồn điện: nội trở (Ω) và dòng nên cấp tối đa (A) khi thông số không ghi. */
+export const NGUON: Record<string, { r: number; max: number }> = {
+  'pin-1v5': { r: 0.3, max: 1 }, 'pin-3v7': { r: 0.05, max: 3 }, 'pin-9v': { r: 1.5, max: 0.5 }, 'nguon-5v': { r: 0.05, max: 2 },
+  'nguon-12v': { r: 0.03, max: 7 }, 'bo-doi-nguon': { r: 0.05, max: 1 }, 'nguon-dc': { r: 0.01, max: 2 },
+};
+/** Ổn áp: phần điện áp tối thiểu phải mất đi, và điện áp vào tối đa. */
+export const ON_AP: Record<string, { sut: number; vaoMax: number; ten: string }> = { '5': { sut: 2, vaoMax: 35, ten: '7805' }, '3.3': { sut: 1.2, vaoMax: 15, ten: 'AMS1117' } };
+export const CAU_CHI_DUT = 1.35;
 const RELAY = { r: 70, hut: 3.75, nha: 0.5 };
 const quangTro = (lux: number) => 50_000 * (lux / 10) ** -0.7;
 
 /** Nhóm chân có liên hệ điện với nhau bên trong linh kiện. */
 const nhomChan = (loai: string): string[][] =>
   loai === 'relay' ? [['cuon1', 'cuon2'], ['no', 'com', 'nc']] : loai === 'breadboard' || loai === 'dau-noi' ? [] : [timLinhKien(loai)!.chan.map((c) => c.id)];
-const DIEM_CHUAN: [string, string][] = [['arduino-uno', 'GND1'], ['esp32', 'GND1'], ['pin-9v', 'am'], ['nguon-dc', 'am']];
+const DIEM_CHUAN: [string, string][] = [['arduino-uno', 'GND1'], ['esp32', 'GND1'], ...Object.keys(NGUON).map((l): [string, string] => [l, 'am'])];
 
 export function chuanBi(ban: BanThietKe) {
   const mang = taoMangNoi(ban);
@@ -84,6 +92,8 @@ export function chuanBi(ban: BanThietKe) {
 }
 type Mach = ReturnType<typeof chuanBi>;
 
+const daDut = (l: BanThietKe['linhKien'][number], nho: BoNho) => l.thongSo.trangThai === 'dut' || !!nho[l.id];
+
 function vietMach(m: Mach, vao: DauVao, nho: BoNho, nguong: number, roLen = false) {
   const d: string[] = [];
   m.ban.linhKien.forEach((l, k) => {
@@ -91,9 +101,18 @@ function vietMach(m: Mach, vao: DauVao, nho: BoNho, nguong: number, roLen = fals
     const t = l.thongSo;
     const R = (ten: string, a: string, b: string, r: number) => d.push(`R${ten}_${k} ${a} ${b} ${Math.max(r, 1e-3)}`);
     const V = (ten: string, a: string, b: string, v: number) => d.push(`V${ten}_${k} ${a} ${b} DC ${v}`);
+    if (NGUON[l.loai]) { V('m', `i${k}`, n('am'), Number(t.dienAp)); R('m', `i${k}`, n('duong'), NGUON[l.loai].r); }
     switch (l.loai) {
-      case 'pin-9v': V('m', `i${k}`, n('am'), Number(t.dienAp)); R('m', `i${k}`, n('duong'), 1.5); break;
-      case 'nguon-dc': V('m', `i${k}`, n('am'), Number(t.dienAp)); R('m', `i${k}`, n('duong'), 0.01); break;
+      case 'on-ap': {
+        const vao = n('vao'), gnd = n('gnd'), ra = Number(t.dienAp);
+        d.push(`Bm_${k} b${k} 0 V=v(${gnd})+max(0,min(${ra},v(${vao})-v(${gnd})-${ON_AP[String(t.dienAp)].sut}))`);
+        V('m', `b${k}`, `i${k}`, 0); R('m', `i${k}`, n('ra'), 0.05); R('q', vao, gnd, 2000);
+        // Dòng lấy ra ở OUT đi vào từ IN. Nhánh B ở trên nối về điểm 0, nên trả lại dòng đó cho GND
+        d.push(`Fm_${k} ${vao} 0 Vm_${k} 1`);
+        break;
+      }
+      case 'cau-chi': V('m', n('1'), `i${k}`, 0); R('m', `i${k}`, n('2'), daDut(l, nho) ? HO : 0.05 / Math.max(Number(t.dongMax), 0.05)); break;
+      case 'cam-bien-chuyen-dong': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 77_000); if (nho[l.id] && t.chuyenDong === 'co') { V('o', `o${k}`, n('gnd'), 3.3); d.push(`Fo_${k} i${k} ${n('gnd')} Vo_${k} -1`); R('o', `o${k}`, n('out'), 1000); } else R('o', n('out'), n('gnd'), 1000); break;
       case 'dien-tro': V('m', n('1'), `i${k}`, 0); R('m', `i${k}`, n('2'), Number(t.giaTri)); break;
       case 'tu-dien': d.push(`Cm_${k} ${n('duong')} ${n('am')} ${Number(t.giaTri) * 1e-6}`); break;
       case 'diode': V('m', n('duong'), `i${k}`, 0); d.push(`Dm_${k} i${k} ${n('am')} D${t.ma}`); break;
@@ -168,6 +187,8 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
       if (LOAI_NHANH.has(l.loai) !== nhanh) continue;
       const u = (a: string, b: string) => ap(r, l.id, a) - ap(r, l.id, b);
       if (l.loai === 'relay') { const v = Math.abs(u('cuon1', 'cuon2')); moi[l.id] = nho[l.id] ? v > RELAY.nha : v >= RELAY.hut; }
+      if (l.loai === 'cau-chi') moi[l.id] = daDut(l, nho) || Math.abs(r[`i(vm_${m.ban.linhKien.indexOf(l)})`] ?? 0) > CAU_CHI_DUT * Number(l.thongSo.dongMax);
+      if (l.loai === 'cam-bien-chuyen-dong') moi[l.id] = u('vcc', 'gnd') >= 4.5;
       const v = VI_DIEU_KHIEN[l.loai];
       if (v && l.thongSo.cap === 'vin') moi[l.id] = u('VIN', 'GND1') >= (nho[l.id] ? v.vinTat : v.vinBat);
       if (l.loai === 'cam-bien-sang') moi[l.id] = u('ao', 'gnd') < u('vcc', 'gnd') / 2 && u('vcc', 'gnd') > 2;
@@ -217,10 +238,10 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
       const g = /^i\(v([a-z0-9]+)_(\d+)\)$/.exec(ten);
       if (g && Number(g[2]) === k) kq.dong[`${l.id}/${g[1]}`] = chuoi;
     }
-    const cap: Record<string, [string, string]> = { 'pin-9v': ['duong', 'am'], 'nguon-dc': ['duong', 'am'], 'dien-tro': ['1', '2'], 'tu-dien': ['duong', 'am'], diode: ['duong', 'am'], led: ['duong', 'am'], 'cong-tac': ['1', '2'], 'nut-nhan': ['1t', '2t'], 'dong-co-dc': ['1', '2'], relay: ['cuon1', 'cuon2'], 'cam-bien-nhiet': ['vcc', 'gnd'], 'cam-bien-sang': ['vcc', 'gnd'], 'cam-bien-khoang-cach': ['vcc', 'gnd'], l298n: ['12v', 'gnd'] };
+    const cap: Record<string, [string, string]> = { ...Object.fromEntries(Object.keys(NGUON).map((x) => [x, ['duong', 'am'] as [string, string]])), 'on-ap': ['ra', 'gnd'], 'cau-chi': ['1', '2'], 'cam-bien-chuyen-dong': ['vcc', 'gnd'], 'dien-tro': ['1', '2'], 'tu-dien': ['duong', 'am'], diode: ['duong', 'am'], led: ['duong', 'am'], 'cong-tac': ['1', '2'], 'nut-nhan': ['1t', '2t'], 'dong-co-dc': ['1', '2'], relay: ['cuon1', 'cuon2'], 'cam-bien-nhiet': ['vcc', 'gnd'], 'cam-bien-sang': ['vcc', 'gnd'], 'cam-bien-khoang-cach': ['vcc', 'gnd'], l298n: ['12v', 'gnd'] };
     const c = cap[l.loai];
     if (c) {
-      const nguon = l.loai === 'pin-9v' || l.loai === 'nguon-dc' ? -1 : 1;
+      const nguon = NGUON[l.loai] ? -1 : 1;
       const s: SoDo = { u: 0, i: 0, p: 0, iMax: 0 };
       for (const { r, w } of doan) {
         const u = ap(r, l.id, c[0]) - ap(r, l.id, c[1]), i = nguon * (r[`i(vm_${k})`] ?? 0);

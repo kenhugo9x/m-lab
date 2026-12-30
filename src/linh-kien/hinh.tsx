@@ -4,6 +4,7 @@ import '@wokwi/elements/dist/esm/esp32-devkit-v1-element.js';
 import '@wokwi/elements/dist/esm/hc-sr04-element.js';
 import '@wokwi/elements/dist/esm/led-element.js';
 import '@wokwi/elements/dist/esm/photoresistor-sensor-element.js';
+import '@wokwi/elements/dist/esm/pir-motion-sensor-element.js';
 import '@wokwi/elements/dist/esm/pushbutton-element.js';
 import '@wokwi/elements/dist/esm/resistor-element.js';
 import { createElement, memo, type ReactNode } from 'react';
@@ -21,6 +22,7 @@ const WOKWI: Record<string, [string, number, ((t: Record<string, GiaTri>) => obj
   'cam-bien-nhiet': ['wokwi-dht22', 1.3],
   'cam-bien-sang': ['wokwi-photoresistor-sensor', 1],
   'cam-bien-khoang-cach': ['wokwi-hc-sr04', 1],
+  'cam-bien-chuyen-dong': ['wokwi-pir-motion-sensor', 1.4],
 };
 
 const Chu = (p: { x: number; y: number; children: ReactNode; co?: number; mau?: string; giua?: boolean }) => (
@@ -28,19 +30,57 @@ const Chu = (p: { x: number; y: number; children: ReactNode; co?: number; mau?: 
 );
 const kim = { stroke: '#9aa3a0', strokeWidth: 3, fill: 'none', strokeLinecap: 'round' as const };
 
+const soVN = (v: GiaTri) => String(v).replace('.', ',');
+
 const VE: Record<string, (t: Record<string, GiaTri>, h?: HienThi | null) => ReactNode> = {
   'pin-9v': (t) => (<>
     <path d="M28 4v12M62 4v12" {...kim} strokeWidth={8} />
     <rect x="8" y="14" width="74" height="92" rx="6" fill="#23302d" />
     <path d="M8 44h74v56a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z" fill="#e0a02f" />
     <Chu x={28} y={34} co={18}>+</Chu><Chu x={62} y={34} co={18}>−</Chu>
-    <Chu x={45} y={82} co={18} mau="#23302d">{t.dienAp} V</Chu>
+    <Chu x={45} y={82} co={18} mau="#23302d">{soVN(t.dienAp)} V</Chu>
+  </>),
+  'pin-1v5': (t) => (<>
+    <path d="M22 3v10M22 108v10" {...kim} />
+    <rect x="15" y="10" width="14" height="8" rx="2" fill="#aeb8b4" /><rect x="5" y="16" width="34" height="93" rx="5" fill="#2c3a37" /><path d="M5 16h34v26H5z" fill="#c98a3a" />
+    <Chu x={22} y={35} co={18}>+</Chu><Chu x={22} y={74} co={13}>{soVN(t.dienAp)} V</Chu><Chu x={22} y={102} co={18}>−</Chu>
+  </>),
+  'pin-3v7': (t) => (<>
+    <path d="M25 3v10M25 114v10" {...kim} />
+    <rect x="16" y="10" width="18" height="7" rx="2" fill="#aeb8b4" /><rect x="4" y="15" width="42" height="100" rx="5" fill="#1f7a8c" /><rect x="4" y="106" width="42" height="9" rx="4" fill="#aeb8b4" />
+    <Chu x={25} y={35} co={18}>+</Chu><Chu x={25} y={66} co={13}>{soVN(t.dienAp)} V</Chu><Chu x={25} y={80} co={9}>Li-ion</Chu><Chu x={25} y={101} co={18}>−</Chu>
+  </>),
+  'nguon-5v': (t) => (<>
+    <path d="M45 66v14" {...kim} stroke="#c8372d" /><path d="M85 66v14" {...kim} stroke="#1f2a28" />
+    <rect x="3" y="4" width="124" height="66" rx="12" fill="#f4f6f5" stroke="#8d9a95" /><rect x="50" y="12" width="30" height="13" rx="2" fill="#59645f" /><rect x="54" y="18" width="22" height="4" fill="#2563b8" />
+    {[14, 21, 28].map((x) => <circle key={x} cx={x} cy="18" r="2.2" fill="#2f7d4f" />)}
+    <Chu x={65} y={44} co={16} mau="#1b2624">{soVN(t.dienAp)} V</Chu><Chu x={45} y={63} co={14} mau="#c8372d">+</Chu><Chu x={85} y={63} co={14} mau="#1b2624">−</Chu>
+  </>),
+  'nguon-12v': (t) => (<>
+    <rect x="20" y="3" width="16" height="16" rx="2" fill="#c8372d" /><rect x="94" y="3" width="16" height="16" rx="2" fill="#59645f" />
+    <rect x="3" y="15" width="124" height="86" rx="6" fill="#2b3f66" /><rect x="3" y="15" width="124" height="14" rx="5" fill="#1d2c4a" />
+    <Chu x={28} y={46} co={18}>+</Chu><Chu x={102} y={46} co={18}>−</Chu><Chu x={65} y={70} co={20}>{soVN(t.dienAp)} V</Chu><Chu x={65} y={88} co={10}>Ắc quy</Chu>
+  </>),
+  'bo-doi-nguon': (t) => (<>
+    <path d="M40 78v14" {...kim} stroke="#c8372d" /><path d="M80 78v14" {...kim} stroke="#1f2a28" />
+    <path d="M46 2v14M74 2v14" {...kim} strokeWidth={6} /><rect x="6" y="13" width="108" height="68" rx="9" fill="#262b2a" /><rect x="16" y="26" width="88" height="32" rx="3" fill="#dfe5e2" />
+    <Chu x={60} y={48} co={17} mau="#1b2624">{soVN(t.dienAp)} V</Chu><Chu x={40} y={75} co={14}>+</Chu><Chu x={80} y={75} co={14}>−</Chu>
+  </>),
+  'on-ap': (t) => (<>
+    <path d="M18 74v34M42 74v34M66 74v34" {...kim} strokeWidth={5} />
+    <path d="M8 4h68v30H8z" fill="#aeb8b4" /><circle cx="42" cy="17" r="7" fill="#eef2ee" stroke="#7f8a86" /><rect x="4" y="28" width="76" height="50" rx="3" fill="#262b2a" />
+    <Chu x={42} y={50} co={14}>{soVN(t.dienAp)} V</Chu><Chu x={18} y={71} co={9}>IN</Chu><Chu x={42} y={71} co={9}>GND</Chu><Chu x={67} y={71} co={9}>OUT</Chu>
+  </>),
+  'cau-chi': (t) => (<>
+    <path d="M3 13h94" {...kim} />
+    <rect x="16" y="3" width="68" height="20" rx="4" fill="#e6f0f2" stroke="#8d9a95" /><rect x="14" y="2" width="14" height="22" rx="3" fill="#aeb8b4" /><rect x="72" y="2" width="14" height="22" rx="3" fill="#aeb8b4" />
+    {t.trangThai === 'dut' ? <><path d="M28 13l10 1M72 13l-10-2" stroke="#59645f" strokeWidth="2" /><ellipse cx="50" cy="13" rx="13" ry="6" fill="#262b2a" opacity="0.55" /></> : <path d="M28 13q6-5 11 0t11 0t11 0t11 0" fill="none" stroke="#59645f" strokeWidth="2" />}
   </>),
   'nguon-dc': (t) => (<>
     <path d="M40 76v10" {...kim} stroke="#c8372d" /><path d="M90 76v10" {...kim} stroke="#1f2a28" />
     <rect x="2" y="2" width="126" height="76" rx="7" fill="#dfe5e2" stroke="#8d9a95" />
     <rect x="14" y="12" width="102" height="32" rx="3" fill="#152320" />
-    <Chu x={65} y={35} co={19} mau="#7ee0a8">{t.dienAp} V</Chu>
+    <Chu x={65} y={35} co={19} mau="#7ee0a8">{soVN(t.dienAp)} V</Chu>
     <circle cx="40" cy="62" r="8" fill="#c8372d" /><circle cx="90" cy="62" r="8" fill="#1f2a28" />
     <Chu x={40} y={66} co={12}>+</Chu><Chu x={90} y={66} co={12}>−</Chu>
   </>),

@@ -96,6 +96,14 @@ describe('Cảm biến', () => {
   });
 });
 
+it('cầu chì đứt rồi thay mới khi đang chạy', async () => {
+  const b = (r: number, trangThai: string) => ban([['P', 'nguon-12v'], ['F', 'cau-chi', { trangThai }], ['R', 'dien-tro', { giaTri: r, congSuat: '5' }]], 'P.duong F.1', 'F.2 R.1', 'R.2 P.am');
+  const m = new MayChay(b(5, 'tot'), tinh); await troi(m, 60); expect(m.kq.bat.F).toBe(true);
+  m.doiBan(b(5, 'dut')); await troi(m, 100); m.doiBan(b(100, 'dut')); await troi(m, 100); expect(m.kq.lk.R.i).toBeLessThan(1e-5);
+  m.doiBan(b(100, 'tot')); await troi(m, 100); expect(m.kq.bat.F).toBe(false); expect(m.kq.lk.R.i).toBeGreaterThan(0.1);
+  m.doiBan(b(5, 'tot')); await troi(m, 100); expect(m.kq.bat.F).toBe(true);
+});
+
 export const CT_DAY_DU = ct(
   [k('variables_set', x, { VALUE: n(0) }), k('ml_in', { CHU: 'Bắt đầu "M-Lab"' })],
   [bat('D13'), cho(0.5), k('ml_manh', { CHAN: 'D9' }, { V: k('variables_get', x) }), k('ml_cho', {}, { S: k('math_arithmetic', { OP: 'DIVIDE' }, { A: n(1), B: n(4) }) }),
