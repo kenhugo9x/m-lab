@@ -1,6 +1,7 @@
 import type { EdgeChangeset, NodeChangeset } from '@xyflow/react';
 import { create } from 'zustand';
 import type { BanThietKe, ChuongTrinh, DayLK, GiaTri, LoaiChan, NutLK, Xoay } from './kieu';
+import { camVao, xoayTheo } from './linh-kien/cam-bang';
 import { kichThuoc, thongSoMacDinh, timLinhKien } from './linh-kien/danh-muc';
 import { docBai, dsBai, luuBai, xoaBai } from './luu-tru/csdl';
 import { BAN_TRONG, nangCap } from './luu-tru/tep';
@@ -10,12 +11,14 @@ const ma = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(3
 export const MAU_DAY = [['#c8372d', 'Đỏ'], ['#1f2a28', 'Đen'], ['#2f7d4f', 'Xanh lá'], ['#2563b8', 'Xanh dương'], ['#d98a00', 'Cam'], ['#7a45b0', 'Tím']] as const;
 
 export const thanhBan = (nut: NutLK[], day: DayLK[]): BanThietKe => ({
-  phienBan: 2,
+  phienBan: 3,
   linhKien: nut.map((n) => ({ id: n.id, ...n.data, x: n.position.x, y: n.position.y })),
   day: day.map((d) => ({ id: d.id, tu: [d.source, d.sourceHandle!], den: [d.target, d.targetHandle!], mau: d.data!.mau })),
 });
+/** Breadboard nằm dưới cùng, để dây và linh kiện cắm trên đó luôn nhìn thấy. */
+const tang = (loai: string) => (loai === 'breadboard' ? -1 : 0);
 const tuBan = (b: BanThietKe): { nut: NutLK[]; day: DayLK[] } => ({
-  nut: b.linhKien.map(({ id, x, y, ...data }) => ({ id, type: 'lk', position: { x, y }, data })),
+  nut: b.linhKien.map(({ id, x, y, ...data }) => ({ id, type: 'lk', position: { x, y }, zIndex: tang(data.loai), data })),
   day: b.day.map((d) => ({ id: d.id, type: 'day', source: d.tu[0], sourceHandle: d.tu[1], target: d.den[0], targetHandle: d.den[1], data: { mau: d.mau } })),
 });
 
@@ -44,6 +47,8 @@ interface Kho {
   hoanTac(): void;
   lamLai(): void;
   doiNut(c: NodeChangeset<NutLK>): void;
+  /** Vừa thả linh kiện xuống: nằm trên breadboard thì cắm vào lỗ. */
+  thaNut(ids: string[]): void;
   doiDay(c: EdgeChangeset<DayLK>): void;
   them(loai: string, x: number, y: number): void;
   noi(a: DauDay, b: DauDay, thayDay?: string): void;
@@ -126,7 +131,20 @@ export const dungKho = create<Kho>((set, get) => {
     },
     doiNut(c) {
       const viTri = c.getByType('position').length > 0;
-      set((s) => ({ nut: c.applyTo(s.nut), lanSua: s.lanSua + (viTri ? 1 : 0) }));
+      set((s) => {
+        let nut = c.applyTo(s.nut);
+        // Dời breadboard thì các món đang cắm đi theo
+        if (viTri) for (const b of nut) if (b.data.loai === 'breadboard') {
+          const cu = s.nut.find((x) => x.id === b.id), dx = b.position.x - (cu?.position.x ?? b.position.x), dy = b.position.y - (cu?.position.y ?? b.position.y);
+          if (dx || dy) nut = nut.map((n) => (n.data.cam?.bang === b.id && n.position === s.nut.find((x) => x.id === n.id)?.position ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n));
+        }
+        return { nut, lanSua: s.lanSua + (viTri ? 1 : 0) };
+      });
+    },
+    thaNut(ids) {
+      const { nut, nhan } = camVao(get().nut, new Set(ids));
+      set((s) => ({ nut, lanSua: s.lanSua + 1 }));
+      if (nhan) get().bao(nhan);
     },
     doiDay: (c) => set((s) => ({ day: c.applyTo(s.day) })),
     them(loai, x, y) {
@@ -136,8 +154,8 @@ export const dungKho = create<Kho>((set, get) => {
         // Tránh đặt chồng khít lên linh kiện khác
         let [px, py] = [Math.round((x - l.rong / 2) / 10) * 10, Math.round((y - l.cao / 2) / 10) * 10];
         while (s.nut.some((n) => Math.abs(n.position.x - px) < 10 && Math.abs(n.position.y - py) < 10)) { px += 30; py += 30; }
-        const moi: NutLK = { id: ma(), type: 'lk', position: { x: px, y: py }, selected: true, data: { loai, ten: tenMoi(loai, s.nut), xoay: 0, thongSo: thongSoMacDinh(l) } };
-        return { nut: [...s.nut.map((n) => ({ ...n, selected: false })), moi], day: s.day.map((d) => ({ ...d, selected: false })) };
+        const moi: NutLK = { id: ma(), type: 'lk', position: { x: px, y: py }, zIndex: tang(loai), selected: true, data: { loai, ten: tenMoi(loai, s.nut), xoay: 0, thongSo: thongSoMacDinh(l) } };
+        return { nut: camVao([...s.nut.map((n) => ({ ...n, selected: false })), moi], new Set([moi.id])).nut, day: s.day.map((d) => ({ ...d, selected: false })) };
       });
     },
     noi(a, b, thayDay) {
@@ -171,30 +189,36 @@ export const dungKho = create<Kho>((set, get) => {
     doiMau: (id, mau) => sua((s) => ({ day: s.day.map((d) => (d.id === id ? { ...d, data: { mau } } : d)) })),
     xoayChon() {
       if (!get().nut.some((n) => n.selected) || biKhoa()) return;
-      sua((s) => ({
-        nut: s.nut.map((n) => {
-          if (!n.selected) return n;
+      sua((s) => {
+        const xoay1 = (n: NutLK): NutLK => {
           const l = timLinhKien(n.data.loai)!;
           const xoay = ((n.data.xoay + 90) % 360) as Xoay;
           const [cu, moi] = [kichThuoc(l, n.data.xoay), kichThuoc(l, xoay)];
           return { ...n, position: { x: n.position.x + (cu.rong - moi.rong) / 2, y: n.position.y + (cu.cao - moi.cao) / 2 }, data: { ...n.data, xoay } };
-        }),
-      }));
+        };
+        const theo = (n: NutLK) => { const b = n.data.cam && s.nut.find((x) => x.id === n.data.cam!.bang && x.selected); return b ? xoayTheo(n, b, xoay1(b)) : null; };
+        const nut = s.nut.map((n) => theo(n) ?? (n.selected ? xoay1(n) : n));
+        return { nut: camVao(nut, new Set(s.nut.filter((n) => n.selected && !theo(n)).map((n) => n.id))).nut };
+      });
     },
     nhanDoi() {
       if (!get().nut.some((n) => n.selected) || biKhoa()) return;
       sua((s) => {
         const ds = s.nut.map((n) => ({ ...n, selected: false }));
-        for (const n of s.nut.filter((x) => x.selected))
-          ds.push({ id: ma(), type: 'lk', selected: true, position: { x: n.position.x + 40, y: n.position.y + 40 }, data: { ...n.data, thongSo: { ...n.data.thongSo }, ten: tenMoi(n.data.loai, ds) } });
-        return { nut: ds };
+        const moi = new Set<string>();
+        for (const n of s.nut.filter((x) => x.selected)) {
+          const { cam: _, ...data } = n.data, id = ma(); moi.add(id);
+          ds.push({ id, type: 'lk', zIndex: n.zIndex, selected: true, position: { x: n.position.x + 40, y: n.position.y + 40 }, data: { ...data, thongSo: { ...n.data.thongSo }, ten: tenMoi(n.data.loai, ds) } });
+        }
+        return { nut: camVao(ds, moi).nut };
       });
     },
     xoaChon() {
       const { nut, day } = get();
       const bo = new Set(nut.filter((n) => n.selected).map((n) => n.id));
       if ((!bo.size && !day.some((d) => d.selected)) || biKhoa()) return;
-      sua((s) => ({ nut: s.nut.filter((n) => !bo.has(n.id)), day: s.day.filter((d) => !d.selected && !bo.has(d.source) && !bo.has(d.target)), dangNoi: null }));
+      const roi = ({ cam: _, ...data }: NutLK['data']) => data;
+      sua((s) => ({ nut: s.nut.filter((n) => !bo.has(n.id)).map((n) => (n.data.cam && bo.has(n.data.cam.bang) ? { ...n, data: roi(n.data) } : n)), day: s.day.filter((d) => !d.selected && !bo.has(d.source) && !bo.has(d.target)), dangNoi: null }));
     },
     chonMot: (id) => set((s) => ({ nut: s.nut.map((n) => ({ ...n, selected: n.id === id })), day: s.day.map((d) => ({ ...d, selected: d.id === id })) })),
     doiTen: (ten) => set((s) => ({ ten, lanSua: s.lanSua + 1 })),

@@ -1,6 +1,6 @@
 import type { BanThietKe } from '../kieu';
 import { timLinhKien } from '../linh-kien/danh-muc';
-import { taoMangNoi } from './mang-noi';
+import { moiNoi, taoMangNoi } from './mang-noi';
 
 /** Bộ tính nhận một bản mô tả mạch kiểu SPICE, trả về điện áp từng điểm v(...) và dòng qua nguồn i(...). */
 export type BoTinh = (moTa: string) => Promise<Record<string, number>>;
@@ -89,7 +89,7 @@ const DIEM_CHUAN: [string, string][] = [['arduino-uno', 'GND1'], ['esp32', 'GND1
 export function chuanBi(ban: BanThietKe) {
   const mang = taoMangNoi(ban);
   const so = new Map<string, number>();
-  const coDay = new Set(ban.day.flatMap((d) => [mang.diem(...d.tu), mang.diem(...d.den)]));
+  const coDay = new Set(moiNoi(ban).flatMap(([a, b]) => [mang.diem(...a), mang.diem(...b)]));
   // Gom thành từng cụm mạch rời, mỗi cụm chọn một điểm chuẩn 0 V
   const cha = new Map<string, string>();
   const goc = (k: string): string => { while (cha.has(k)) k = cha.get(k)!; return k; };

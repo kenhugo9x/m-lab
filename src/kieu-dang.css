@@ -107,6 +107,10 @@ input, select { width: 100%; border: 1px solid #a9b7b0; border-radius: 8px; back
 .bieu-do { margin: 0; } .bieu-do figcaption { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; } .bieu-do figcaption span { font-weight: 400; color: var(--mo); font-variant-numeric: tabular-nums; }
 .bieu-do svg { display: block; width: 100%; height: auto; touch-action: pan-y; } .bieu-do text { font-size: 10px; fill: var(--mo); }
 
+/* Món cắm trên breadboard: nhãn nằm bên phải thân để không che lỗ */
+.nut-lk.da-cam .nhan { top: 0; left: calc(100% + 3px); right: auto; transform: none; margin: 0; align-items: flex-start; text-align: left; font-size: 11px; line-height: 1.15; padding: 1px 3px; }
+.chan-cam { position: absolute; inset: 0; overflow: visible; pointer-events: none; } .chan-cam path { stroke: #9aa3a0; stroke-width: 3; stroke-linecap: round; }
+
 /* Chọn chân, sửa dây */
 .cho-noi .react-flow__handle.chan { box-shadow: 0 0 0 2px #f6b73caa; }
 .chon-chan, .thanh-day { position: absolute; z-index: 7; left: 10px; bottom: 22px; width: min(420px, calc(100% - 80px)); background: var(--giay); border: 1px solid var(--vien); border-radius: 10px; box-shadow: 0 4px 18px #12352f2e; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }

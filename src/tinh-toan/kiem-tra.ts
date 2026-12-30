@@ -1,7 +1,7 @@
 import type { BanThietKe } from '../kieu';
 import type { KetQua } from './mach';
 import { giayDut, LED, NGUON, ON_AP, VI_DIEU_KHIEN } from './mach';
-import { taoMangNoi } from './mang-noi';
+import { moiNoi, taoMangNoi } from './mang-noi';
 import { vietDo, vietOm } from './so-do';
 import { thieuDienTro, troChuan, xetNoi } from './xet-noi';
 
@@ -19,7 +19,7 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
   const ds: ThongDiep[] = [];
   const them = (muc: ThongDiep['muc'], tieuDe: string, chiTiet: string, lk?: string) => ds.push({ muc, tieuDe, chiTiet, lk });
   const m = taoMangNoi(ban);
-  const daNoi = new Set(ban.day.flatMap((d) => [d.tu[0], d.den[0]]));
+  const noiVao = moiNoi(ban), daNoi = new Set(noiVao.flatMap(([a, b]) => [a[0], b[0]]));
   const nguon = ban.linhKien.filter((l) => NGUON[l.loai] || (VI_DIEU_KHIEN[l.loai] && l.thongSo.cap !== 'vin'));
   /** Điện áp các nguồn, để phân biệt LED thiếu điện áp với mạch bị hở */
   const nguonAp = nguon.map((l) => VI_DIEU_KHIEN[l.loai]?.ap ?? Number(l.thongSo.dienAp));
@@ -104,7 +104,7 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
         else if (v > max + 0.05) them('loi', `${ten} nhận điện áp quá cao`, `Chân VCC đang có ${V(v)}, chỉ nên từ ${V(min)} đến ${V(max === 20 ? 20 : 5)}.`, l.id);
         else if (v < min) them('canh-bao', `${ten} chưa đủ điện để hoạt động`, `Giữa VCC và GND có ${V(v)}, cần ít nhất ${V(min)}.`, l.id);
         if (l.loai === 'cam-bien-khoang-cach')
-          for (const e of ban.linhKien) if (e.loai === 'esp32') for (const d of ban.day) for (const [lk, c] of [d.tu, d.den])
+          for (const e of ban.linhKien) if (e.loai === 'esp32') for (const d of noiVao) for (const [lk, c] of d)
             if (lk === e.id && /^(D|TX|RX|V[PN])/.test(c) && m.cungDiem([lk, c], [l.id, 'echo'])) { them('loi', `${ten}: chân ECHO nối thẳng vào ${e.ten}`, 'ECHO phát ra 5 V, nhưng chân ESP32 chỉ chịu 3,3 V. Cần hai điện trở chia áp: 1 kΩ từ ECHO tới chân ESP32, và 2 kΩ từ chân đó xuống GND.', l.id); break; }
         break;
       }
@@ -148,9 +148,9 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
   const hoMach = nguon.length > 0 && ban.linhKien.length > 1 && coTai && !ban.linhKien.some((l) => l.loai === 'tu-dien' && Math.abs(kq.lk[l.id].u) > 0.05) && !ban.linhKien.some((l) => l.chuongTrinh && kq.bat[l.id]) && !coDien && !ds.some((d) => d.muc === 'loi' || d.tieuDe.endsWith('chưa đủ điện để sáng'));
   const noi = xetNoi(ban, m);
   for (const l of noi.tat) if (daNoi.has(l.id)) them('canh-bao', `${l.ten} nối sai vị trí`, `Hai chân của ${l.ten} đang thông nhau qua dây hoặc cùng một hàng lỗ, nên dòng điện đi tắt, không qua ${l.ten}. Hãy cắm hai chân vào hai điểm khác nhau của mạch.`, l.id);
-  for (const l of ban.linhKien) if (l.loai === 'nut-nhan') {
-    const c = [1, 2].map((n) => ['t', 'p'].every((b) => ban.day.some((d) => [d.tu, d.den].some(([lk, x]) => lk === l.id && x === n + b))));
-    const kia = (n: number) => ban.day.some((d) => [d.tu, d.den].some(([lk, x]) => lk === l.id && x[0] === String(n)));
+  for (const l of ban.linhKien) if (l.loai === 'nut-nhan' && !l.cam) {
+    const c = [1, 2].map((n) => ['t', 'p'].every((b) => noiVao.some((d) => d.some(([lk, x]) => lk === l.id && x === n + b))));
+    const kia = (n: number) => noiVao.some((d) => d.some(([lk, x]) => lk === l.id && x[0] === String(n)));
     if ((c[0] && !kia(2)) || (c[1] && !kia(1))) them('canh-bao', `${l.ten} nối sai vị trí`, `Hai dây đang nối vào hai chân ${c[0] ? 1 : 2}, là hai chân luôn thông nhau, nên nhấn nút không có tác dụng. Hãy chuyển một dây sang chân ${c[0] ? 2 : 1}.`, l.id);
   }
   const ho = noi.ho.filter((h) => daNoi.has(h.lk.id));

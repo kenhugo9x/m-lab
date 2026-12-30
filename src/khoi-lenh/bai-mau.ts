@@ -1,5 +1,6 @@
-import type { BanThietKe, ChuongTrinh, Khoi } from '../kieu';
-import { thongSoMacDinh, timLinhKien } from '../linh-kien/danh-muc';
+import type { BanThietKe, ChuongTrinh, Khoi, NutLK } from '../kieu';
+import { camVao, viTriLo } from '../linh-kien/cam-bang';
+import { thongSoMacDinh, timLinhKien, viTriChan } from '../linh-kien/danh-muc';
 
 const so = (NUM: number) => ({ shadow: { type: 'math_number', fields: { NUM } } });
 const noi = (...ds: Khoi[]): { block: Khoi } => ({ block: ds.reduceRight((sau, k) => (sau ? { ...k, next: { block: sau } } : k), undefined as unknown as Khoi) });
@@ -8,8 +9,18 @@ const cho = (s: number): Khoi => ({ type: 'ml_cho', inputs: { S: so(s) } });
 const chuongTrinh = (...lap: Khoi[]): ChuongTrinh => ({ blocks: { languageVersion: 0, blocks: [{ type: 'ml_chinh', x: 20, y: 20, inputs: { LAP: noi(...lap) } }] } });
 
 type LK = [ten: string, loai: string, x: number, y: number, thongSo?: Record<string, string | number>, ct?: ChuongTrinh];
+/** Cắm sẵn vào bảng: [mã linh kiện, lỗ của chân thứ nhất] */
+const camSan = (b: BanThietKe, bang: string, ds: [string, string][]): BanThietKe => {
+  let nut = b.linhKien.map(({ id, x, y, ...data }): NutLK => ({ id, type: 'lk', position: { x, y }, data }));
+  for (const [id, lo] of ds) {
+    const p = viTriLo(nut.find((n) => n.id === bang)!, lo);
+    nut = nut.map((n) => { if (n.id !== id) return n; const l = timLinhKien(n.data.loai)!, c = viTriChan(l, l.chan[0], n.data.xoay); return { ...n, position: { x: p.x - c.x, y: p.y - c.y } }; });
+    nut = camVao(nut, new Set([id])).nut;
+  }
+  return { ...b, linhKien: nut.map((n) => ({ id: n.id, ...n.data, x: n.position.x, y: n.position.y })) };
+};
 const ban = (lk: LK[], ...day: [string, string, string, string, string][]): BanThietKe => ({
-  phienBan: 2,
+  phienBan: 3,
   linhKien: lk.map(([ten, loai, x, y, t, ct]) => ({ id: ten.toLowerCase(), loai, ten, x, y, xoay: 0, thongSo: { ...thongSoMacDinh(timLinhKien(loai)!), ...t }, ...(ct && { chuongTrinh: ct }) })),
   day: day.map(([a, b, c, d, mau], i) => ({ id: `day${i + 1}`, tu: [a, b], den: [c, d], mau })),
 });
@@ -40,6 +51,11 @@ export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [
     ten: 'Mẫu: Nút nhấn bật đèn', moTa: 'Bấm Chạy rồi giữ nút: đèn sáng khi giữ, tắt khi thả.',
     tao: () => ban([['P1', 'pin-9v', 0, 120], ['NN1', 'nut-nhan', 50, 0], ['R1', 'dien-tro', 190, 30, { giaTri: 470 }], ['LED1', 'led', 210, 110]],
       ['p1', 'duong', 'nn1', '1t', DO], ['nn1', '2p', 'r1', '1', DO], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'p1', 'am', DEN]),
+  },
+  {
+    ten: 'Mẫu: LED cắm trên breadboard', moTa: 'Chân điện trở và LED cắm thẳng vào lỗ. Kéo thử LED sang cột khác để xem mạch hở.',
+    tao: () => camSan(ban([['BB1', 'breadboard', 0, 0], ['P1', 'pin-9v', 20, 230], ['R1', 'dien-tro', 0, 0, { giaTri: 470 }], ['LED1', 'led', 0, 0]],
+      ['p1', 'duong', 'bb1', 'd3', DO], ['p1', 'am', 'bb1', 'c8', DEN]), 'bb1', [['r1', 'e3'], ['led1', 'b8']]),
   },
   {
     ten: 'Mẫu: Tụ điện nạp từ từ', moTa: 'Bấm Chạy, mở Kết quả để xem điện áp tụ tăng nhanh lúc đầu rồi chậm dần.',

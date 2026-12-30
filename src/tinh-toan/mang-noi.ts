@@ -1,6 +1,10 @@
 import type { BanThietKe } from '../kieu';
 import { chanThongNhau } from '../linh-kien/danh-muc';
 
+type Dau = [string, string];
+/** Mọi chỗ hai chân chạm nhau: dây nối, và chân cắm vào lỗ breadboard. */
+export const moiNoi = (ban: BanThietKe): [Dau, Dau][] => [...ban.day.map((d): [Dau, Dau] => [d.tu, d.den]), ...ban.linhKien.flatMap((l) => (l.cam ? Object.entries(l.cam.lo).map(([c, lo]): [Dau, Dau] => [[l.id, c], [l.cam!.bang, lo]]) : []))];
+
 /** Gom các chân nối thông với nhau thành từng "điểm nối" (một mạng điện). */
 export function taoMangNoi(ban: BanThietKe) {
   const cha = new Map<string, string>();
@@ -13,7 +17,7 @@ export function taoMangNoi(ban: BanThietKe) {
   const gop = (a: string, b: string) => void cha.set(goc(a), goc(b));
   const khoa = (lk: string, chan: string) => `${lk}/${chan}`;
   for (const l of ban.linhKien) for (const nhom of chanThongNhau(l.loai)) for (const p of nhom.slice(1)) gop(khoa(l.id, nhom[0]), khoa(l.id, p));
-  for (const d of ban.day) gop(khoa(...d.tu), khoa(...d.den));
+  for (const [a, b] of moiNoi(ban)) gop(khoa(...a), khoa(...b));
   return { diem: (lk: string, chan: string) => goc(khoa(lk, chan)), cungDiem: (a: [string, string], b: [string, string]) => goc(khoa(...a)) === goc(khoa(...b)) };
 }
 

@@ -7,11 +7,14 @@ export interface ChanGan { lk: string; chan: string; ten: string; loai: string; 
 export function chanGan(nut: NutLK[], raManHinh: (p: { x: number; y: number }) => { x: number; y: number }, x: number, y: number, tam: number): ChanGan[] {
   const goc = raManHinh({ x: 0, y: 0 }), tiLe = raManHinh({ x: 1000, y: 0 }).x / 1000 - goc.x / 1000;
   const ds: ChanGan[] = [];
+  // Lỗ đã có chân cắm vào thì chỉ tính chân đó, vì hai thứ là một
+  const kin = new Set(nut.flatMap((n) => (n.data.cam ? Object.values(n.data.cam.lo).map((lo) => `${n.data.cam!.bang}/${lo}`) : [])));
   for (const n of nut) {
     const l = timLinhKien(n.data.loai)!, k = kichThuoc(l, n.data.xoay), le = tam / tiLe;
     const [px, py] = [(x - goc.x) / tiLe - n.position.x, (y - goc.y) / tiLe - n.position.y];
     if (px < -le || py < -le || px > k.rong + le || py > k.cao + le) continue;
     for (const c of l.chan) {
+      if (kin.has(`${n.id}/${c.id}`)) continue;
       const v = viTriChan(l, c, n.data.xoay), xa = Math.hypot(v.x - px, v.y - py) * tiLe;
       if (xa <= tam) ds.push({ lk: n.id, chan: c.id, ten: `${n.data.ten}: ${c.ten}`, loai: c.loai, xa });
     }

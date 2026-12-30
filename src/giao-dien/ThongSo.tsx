@@ -63,7 +63,7 @@ function MotLinhKien({ n, lapTrinh }: { n: NutLK; lapTrinh(id: string): void }) 
       {l.chan.length <= 40 && <p className="mo">Chân quá nhỏ để bấm trên bàn? Bấm “Nối” ở đây, rồi chọn chân thứ hai.</p>}
       <ul className="ds-chan">
         {ds.map((p) => (
-          <li key={p.id}><i className={`cham ${p.loai}`} /><span>{p.ten}<small>{kq ? vietDo(kq.ap[`${n.id}/${p.id}`] ?? 0, 'V') : daNoi(p.id) ? `Đã nối ${daNoi(p.id)} dây` : 'Chưa nối'}</small></span>
+          <li key={p.id}><i className={`cham ${p.loai}`} /><span>{p.ten}<small>{kq ? vietDo(kq.ap[`${n.id}/${p.id}`] ?? 0, 'V') : [n.data.cam && `Cắm ở lỗ ${n.data.cam.lo[p.id]}`, daNoi(p.id) && `Đã nối ${daNoi(p.id)} dây`].filter(Boolean).join(', ') || 'Chưa nối'}</small></span>
             <button disabled={s.khoa} aria-label={`Nối ${p.ten}`} onClick={() => bamChan({ lk: n.id, chan: p.id })}>{s.dangNoi?.lk === n.id && s.dangNoi.chan === p.id ? 'Hủy' : 'Nối'}</button></li>
         ))}
       </ul>

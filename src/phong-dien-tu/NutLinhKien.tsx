@@ -1,6 +1,7 @@
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { memo, useEffect, useMemo } from 'react';
 import type { NutLK } from '../kieu';
+import { viTriLo } from '../linh-kien/cam-bang';
 import { kichThuoc, timLinhKien, viTriChan } from '../linh-kien/danh-muc';
 import { HinhLinhKien } from '../linh-kien/hinh';
 import { bamChan, dungMay, giuNut, hienThi, type HienThi } from '../mo-phong';
@@ -11,9 +12,12 @@ const huong = (x: number, y: number, r: number, c: number) => {
   return d.sort((a, b) => a[0] - b[0])[0][1];
 };
 
-export const NutLinhKien = memo(({ id, data, selected }: NodeProps<NutLK>) => {
+export const NutLinhKien = memo(({ id, data, selected, dragging, positionAbsoluteX: gx, positionAbsoluteY: gy }: NodeProps<NutLK>) => {
   const l = timLinhKien(data.loai)!;
   const { rong, cao } = kichThuoc(l, data.xoay);
+  // Đang cắm trên breadboard: đầu chân nằm đúng tâm lỗ, có đoạn dây nối từ thân ra
+  const bang = dungKho((s) => (data.cam ? s.nut.find((n) => n.id === data.cam!.bang) : undefined));
+  const oLo = (c: string, x: number, y: number) => { if (!bang || dragging) return { x, y }; const p = viTriLo(bang, data.cam!.lo[c]); return { x: p.x - gx, y: p.y - gy }; };
   const capNhat = useUpdateNodeInternals();
   const dangNoi = dungKho((s) => (s.dangNoi?.lk === id ? s.dangNoi.chan : null));
   // Đổi thành chữ để chỉ vẽ lại linh kiện này khi thứ nhìn thấy thật sự đổi
@@ -33,17 +37,18 @@ export const NutLinhKien = memo(({ id, data, selected }: NodeProps<NutLK>) => {
     role: 'button', 'aria-label': `Thay ${data.ten} mới`, onClick: () => dungKho.getState().suaNut(id, { thongSo: { trangThai: 'tot' } }),
   } : {};
   const batDuoc = 'role' in dieuKhien;
-  useEffect(() => capNhat(id), [id, data.xoay, capNhat]);
+  useEffect(() => capNhat(id), [id, data.xoay, data.cam, dragging, capNhat]);
   return (
-    <div className={`nut-lk${selected ? ' chon' : ''}${chay?.muc ? ` co-${chay.muc}` : ''}${batDuoc ? ' bam-duoc nopan nodrag' : ''}`} style={{ width: rong, height: cao }} {...dieuKhien}>
+    <div className={`nut-lk${selected ? ' chon' : ''}${data.cam ? ' da-cam' : ''}${chay?.muc ? ` co-${chay.muc}` : ''}${batDuoc ? ' bam-duoc nopan nodrag' : ''}`} style={{ width: rong, height: cao }} {...dieuKhien}>
       <div className="hinh" style={{ width: l.rong, height: l.cao, transform: `translate(-50%,-50%) rotate(${data.xoay}deg)` }}>
         <HinhLinhKien loai={data.loai} thongSo={data.thongSo} chay={chay} />
       </div>
+      {bang && !dragging && <svg className="chan-cam" width={rong} height={cao} aria-hidden="true">{l.chan.map((p) => { const a = viTriChan(l, p, data.xoay), b = oLo(p.id, a.x, a.y); return <path key={p.id} d={`M${a.x} ${a.y}L${b.x} ${b.y}`} />; })}</svg>}
       {l.chan.map((p) => {
-        const { x, y } = viTriChan(l, p, data.xoay);
+        const goc = viTriChan(l, p, data.xoay), { x, y } = oLo(p.id, goc.x, goc.y);
         return (
           <Handle
-            key={p.id} id={p.id} type="source" position={huong(x, y, rong, cao)}
+            key={p.id} id={p.id} type="source" position={huong(goc.x, goc.y, rong, cao)}
             className={`chan ${p.loai}${dangNoi === p.id ? ' dang-noi' : ''}`}
             style={{ left: x, top: y }} title={`${data.ten}: ${p.ten}`} aria-label={`${data.ten}, ${p.ten}`}
             onClick={(e) => { e.stopPropagation(); bamChan({ lk: id, chan: p.id }); }}

@@ -162,7 +162,7 @@ export const DANH_MUC: LinhKien[] = [
   },
   {
     loai: 'breadboard', ten: 'Breadboard mini (bảng cắm mạch)', kyHieu: 'BB', nhom: 'Bảng mạch', mucDo: 'tinh-toan', rong: 276, cao: 188,
-    moTa: 'Bảng có 170 lỗ để nối linh kiện không cần hàn. Trong mỗi cột, 5 lỗ a–e thông nhau và 5 lỗ f–j thông nhau. Rãnh giữa ngăn hai nửa.',
+    moTa: 'Bảng có 170 lỗ để nối linh kiện không cần hàn. Trong mỗi cột, 5 lỗ a–e thông nhau và 5 lỗ f–j thông nhau. Rãnh giữa ngăn hai nửa. Kéo linh kiện thả lên bảng là chân tự cắm vào lỗ gần nhất.',
     chan: loCam, thongSo: [],
   },
   {

@@ -100,10 +100,10 @@ export function BanThietKe({ moKetQua, bangMo }: { moKetQua(): void; bangMo: boo
       <ReactFlow
         nodes={s.nut} edges={s.day} nodeTypes={LOAI_NUT} edgeTypes={LOAI_DAY}
         onNodesChange={s.doiNut} onEdgesChange={s.doiDay}
-        onNodeDragStart={s.ghiNho}
+        onNodeDragStart={s.ghiNho} onNodeDragStop={(_, n, ds) => s.thaNut([n.id, ...ds.map((x) => x.id)])}
         onConnect={(c) => c.sourceHandle && c.targetHandle && s.noi({ lk: c.source, chan: c.sourceHandle }, { lk: c.target, chan: c.targetHandle })}
         nodesDraggable={!dangChay} nodesConnectable={!dangChay}
-        elevateEdgesOnSelect={false} connectionMode={ConnectionMode.Loose} connectOnClick={false} connectionRadius={24}
+        elevateEdgesOnSelect={false} elevateNodesOnSelect={false} connectionMode={ConnectionMode.Loose} connectOnClick={false} connectionRadius={24}
         deleteKeyCode={null} minZoom={0.2} maxZoom={4} snapToGrid snapGrid={[10, 10]}
         zoomOnDoubleClick={false} ariaLabelConfig={NHAN}
         forceColorMode="light"

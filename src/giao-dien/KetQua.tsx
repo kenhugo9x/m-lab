@@ -14,7 +14,7 @@ export function KetQua() {
   useEffect(() => { const o = cuoi.current; if (o) o.scrollTop = o.scrollHeight; }, [manHinh]);
 
   if (!kq) {
-    const daNoi = new Set(day.flatMap((d) => [d.source, d.target]));
+    const daNoi = new Set(day.flatMap((d) => [d.source, d.target]).concat(nut.flatMap((n) => (n.data.cam ? [n.id, n.data.cam.bang] : []))));
     const chua = nut.filter((n) => !daNoi.has(n.id));
     return (
       <div className="noi-dung ket-qua">
@@ -22,7 +22,7 @@ export function KetQua() {
           <h3>Thông tin bài</h3>
           <p><b>{nut.length}</b> linh kiện, <b>{day.length}</b> dây nối.</p>
           {chua.length > 0 && <p>Chưa nối dây: {chua.map((n) => <button key={n.id} className="the" onClick={() => chonMot(n.id)}>{n.data.ten}</button>)}</p>}
-          {nut.length > 0 && !chua.length && <p>Linh kiện nào cũng đã có ít nhất một dây nối.</p>}
+          {nut.length > 0 && !chua.length && <p>Linh kiện nào cũng đã được nối hoặc cắm vào bảng.</p>}
         </div>
         <div>
           <h3>Kết quả mô phỏng</h3>
