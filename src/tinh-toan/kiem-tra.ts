@@ -1,0 +1,125 @@
+import type { BanThietKe } from '../kieu';
+import type { KetQua } from './mach';
+import { LED, VI_DIEU_KHIEN } from './mach';
+import { taoMangNoi } from './mang-noi';
+import { vietDo } from './so-do';
+
+export interface ThongDiep { muc: 'loi' | 'canh-bao' | 'goi-y'; lk?: string; tieuDe: string; chiTiet: string }
+const TT = { loi: 0, 'canh-bao': 1, 'goi-y': 2 };
+const A = (n: number) => vietDo(n, 'A');
+const V = (n: number) => vietDo(n, 'V');
+
+/** Đối chiếu số đo với giới hạn của từng linh kiện. Mỗi câu đều kèm con số gây ra lỗi. */
+export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
+  const ds: ThongDiep[] = [];
+  const them = (muc: ThongDiep['muc'], tieuDe: string, chiTiet: string, lk?: string) => ds.push({ muc, tieuDe, chiTiet, lk });
+  const m = taoMangNoi(ban);
+  const daNoi = new Set(ban.day.flatMap((d) => [d.tu[0], d.den[0]]));
+  const nguon = ban.linhKien.filter((l) => ['pin-9v', 'nguon-dc'].includes(l.loai) || (VI_DIEU_KHIEN[l.loai] && l.thongSo.cap !== 'vin'));
+  /** Điện áp các nguồn, để phân biệt LED thiếu điện áp với mạch bị hở */
+  const nguonAp = nguon.map((l) => VI_DIEU_KHIEN[l.loai]?.ap ?? Number(l.thongSo.dienAp));
+  if (!ban.linhKien.length) return ds;
+  if (!nguon.length) them('loi', 'Mạch chưa có nguồn điện', 'Hãy đặt thêm Pin 9 V hoặc Nguồn điện chỉnh được, rồi nối vào mạch.');
+  if (kq.daoDong) them('loi', 'Mạch bật tắt liên tục', 'Có relay hoặc mạch điều khiển cứ đóng rồi lại ngắt chính nguồn của nó. Số đo bên dưới chỉ là một thời điểm. Hãy kiểm tra lại cách nối.');
+
+  for (const l of ban.linhKien) {
+    const s = kq.lk[l.id], ten = l.ten, t = l.thongSo;
+    const u = (a: string, b: string) => kq.ap[`${l.id}/${a}`] - kq.ap[`${l.id}/${b}`];
+    const uMax = (a: string, b: string) => kq.apMax[`${l.id}/${a}`] - kq.apMin[`${l.id}/${b}`];
+    if (!daNoi.has(l.id)) continue;
+    switch (l.loai) {
+      case 'pin-9v': case 'nguon-dc': {
+        const max = l.loai === 'pin-9v' ? 0.5 : Number(t.dongMax);
+        if (m.cungDiem([l.id, 'duong'], [l.id, 'am'])) them('loi', `${ten} bị ngắn mạch`, `Cực dương và cực âm của ${ten} đang nối thẳng với nhau. Ngoài đời, nguồn sẽ rất nóng và có thể cháy. Hãy bỏ dây nối tắt này.`, l.id);
+        else if (s.i < -1e-3) them('loi', `${ten} đang bị nguồn khác đẩy điện ngược vào`, `Có ${A(-s.i)} chạy ngược vào ${ten}. Hai nguồn khác điện áp đang nối song song. Hãy bỏ bớt một nguồn.`, l.id);
+        else if (s.iMax > max * 4) them('loi', `${ten} gần như bị ngắn mạch`, `Dòng điện lên tới ${A(s.iMax)}, vượt xa mức ${A(max)} mà nguồn chịu được. Tìm chỗ điện đi từ cực dương về cực âm mà không qua điện trở hay thiết bị nào.`, l.id);
+        else if (s.iMax > max) them('canh-bao', `${ten} phải cấp quá nhiều điện`, `Mạch cần ${A(s.iMax)}, trong khi nguồn này chỉ nên cấp tối đa ${A(max)}. Điện áp thật sẽ tụt xuống.`, l.id);
+        break;
+      }
+      case 'dien-tro': {
+        const max = Number(t.congSuat);
+        if (s.p > max) them('loi', `${ten} bị quá tải`, `Điện trở đang tỏa nhiệt ${vietDo(s.p, 'W')}, nhưng chỉ chịu được ${vietDo(max, 'W')}. Hãy dùng giá trị lớn hơn, hoặc loại chịu công suất cao hơn.`, l.id);
+        break;
+      }
+      case 'led': {
+        const vf = LED[String(t.mau)].vf;
+        if (s.iMax > 0.03) them('loi', `${ten} có nguy cơ cháy`, `Dòng qua LED là ${A(s.iMax)}, trong khi mức an toàn khoảng 20 mA. Hãy mắc thêm điện trở nối tiếp, hoặc tăng giá trị điện trở.`, l.id);
+        else if (s.iMax > 0.021) them('canh-bao', `${ten} hơi quá dòng`, `Dòng qua LED là ${A(s.iMax)}, nên giữ dưới 20 mA để LED bền.`, l.id);
+        else if (u('am', 'duong') > 5) them('loi', `${ten} bị nối ngược`, `LED đang chịu ${V(u('am', 'duong'))} ngược chiều, quá mức 5 V thường cho phép. Hãy đổi hai chân cho nhau.`, l.id);
+        else if (u('am', 'duong') > 0.3) them('canh-bao', `${ten} bị nối ngược nên không sáng`, 'Chân dương (dài) phải ở phía cực dương của nguồn. Hãy đổi hai chân cho nhau.', l.id);
+        else if (s.i < 5e-4 && s.u > 0.3 && (s.i > 5e-8 || nguonAp.some((v) => s.u > v * 0.9))) them('goi-y', `${ten} chưa đủ điện để sáng`, `LED ${LED[String(t.mau)].ten} cần khoảng ${V(vf)}. Hiện hai chân LED có ${V(s.u)} và dòng chỉ ${A(Math.max(s.i, 0))}.`, l.id);
+        break;
+      }
+      case 'diode': {
+        const [iMax, uNguoc] = { '1N4007': [1, 1000], '1N4148': [0.2, 100], '1N5819': [1, 40] }[String(t.ma)]!;
+        if (s.iMax > iMax) them('loi', `${ten} bị quá dòng`, `Dòng qua diode là ${A(s.iMax)}, loại ${t.ma} chỉ chịu ${A(iMax)}.`, l.id);
+        if (-s.u > uNguoc * 0.95) them('loi', `${ten} chịu điện áp ngược quá lớn`, `Điện áp ngược ${V(-s.u)}, giới hạn của ${t.ma} là ${V(uNguoc)}.`, l.id);
+        break;
+      }
+      case 'tu-dien':
+        if (s.u < -0.5) them('loi', `${ten} bị nối ngược cực`, `Chân âm đang cao hơn chân dương ${V(-s.u)}. Tụ hóa nối ngược có thể phồng hoặc nổ. Hãy đổi hai chân.`, l.id);
+        else if (s.u > Number(t.dienApMax)) them('loi', `${ten} chịu điện áp quá cao`, `Tụ đang có ${V(s.u)}, chỉ chịu được ${V(Number(t.dienApMax))}.`, l.id);
+        them('goi-y', `${ten}: chỉ tính khi đã nạp đầy`, 'Mô phỏng hiện cho biết kết quả sau khi mạch ổn định, chưa mô phỏng lúc tụ đang nạp hoặc xả.', l.id);
+        break;
+      case 'dong-co-dc': {
+        const r = Math.abs(s.u) / Number(t.dienAp);
+        if (r > 1.2) them('loi', `${ten} bị quá điện áp`, `Động cơ đang nhận ${V(Math.abs(s.u))}, mức định mức là ${V(Number(t.dienAp))}.`, l.id);
+        else if (r > 0.02 && r < 0.4) them('canh-bao', `${ten} có thể không quay nổi`, `Động cơ chỉ nhận ${V(Math.abs(s.u))}, thấp hơn nhiều so với ${V(Number(t.dienAp))} định mức.`, l.id);
+        break;
+      }
+      case 'relay': {
+        const v = Math.abs(s.u);
+        if (v > 6.5) them('loi', `${ten}: cuộn dây bị quá điện áp`, `Cuộn dây loại 5 V đang nhận ${V(v)}.`, l.id);
+        else if (v > 0.5 && !kq.bat[l.id]) them('canh-bao', `${ten} chưa đủ điện để hút`, `Cuộn dây cần ít nhất khoảng 3,75 V, hiện có ${V(v)}.`, l.id);
+        break;
+      }
+      case 'cam-bien-nhiet': case 'cam-bien-sang': case 'cam-bien-khoang-cach': {
+        const [min, max] = l.loai === 'cam-bien-khoang-cach' ? [4.5, 5.5] : [3, 5.5];
+        const v = u('vcc', 'gnd');
+        if (v < -0.3) them('loi', `${ten} bị nối ngược nguồn`, 'Chân GND đang cao hơn chân VCC. Cảm biến thật sẽ hỏng. Hãy đổi lại hai dây này.', l.id);
+        else if (v > max + 0.05) them('loi', `${ten} nhận điện áp quá cao`, `Chân VCC đang có ${V(v)}, chỉ nên từ ${V(min)} đến 5 V.`, l.id);
+        else if (v < min) them('canh-bao', `${ten} chưa đủ điện để hoạt động`, `Giữa VCC và GND có ${V(v)}, cần ít nhất ${V(min)}.`, l.id);
+        if (l.loai === 'cam-bien-khoang-cach')
+          for (const e of ban.linhKien) if (e.loai === 'esp32') for (const d of ban.day) for (const [lk, c] of [d.tu, d.den])
+            if (lk === e.id && /^(D|TX|RX|V[PN])/.test(c) && m.cungDiem([lk, c], [l.id, 'echo'])) { them('loi', `${ten}: chân ECHO nối thẳng vào ${e.ten}`, 'ECHO phát ra 5 V, nhưng chân ESP32 chỉ chịu 3,3 V. Cần hai điện trở chia áp: 1 kΩ từ ECHO tới chân ESP32, và 2 kΩ từ chân đó xuống GND.', l.id); break; }
+        break;
+      }
+      case 'l298n': {
+        const v = u('12v', 'gnd');
+        if (v < -0.3) them('loi', `${ten} bị nối ngược nguồn`, 'Chân 12V đang thấp hơn GND. Hãy đổi lại hai dây nguồn.', l.id);
+        else if (v > 12.6) them('canh-bao', `${ten}: điện áp nguồn trên 12 V`, `Đang có ${V(v)}. Khi trên 12 V phải tháo cầu nối 5 V trên mạch thật và cấp 5 V riêng.`, l.id);
+        else if (!kq.bat[l.id]) them('canh-bao', `${ten} chưa có điện`, `Cần nguồn động cơ từ 6 V vào chân 12V và GND, hiện có ${V(v)}.`, l.id);
+        for (const [k, c] of [['A', ['q1', 'q2']], ['B', ['q3', 'q4']]] as const) { const i = Math.max(...c.map((x) => Math.abs(kq.dong[`${l.id}/${x}`] ?? 0))); if (i > 2) them('loi', `${ten}: ngõ ${k} bị quá dòng`, `Đang cấp ${A(i)}, mỗi ngõ chỉ chịu được 2 A.`, l.id); }
+        break;
+      }
+      case 'arduino-uno': case 'esp32': {
+        const v = VI_DIEU_KHIEN[l.loai], esp = l.loai === 'esp32';
+        if (!kq.bat[l.id]) { them('loi', `${ten} chưa có điện`, `Bạn chọn cấp điện qua chân VIN, nhưng VIN chỉ có ${V(u('VIN', 'GND1'))}. Cần ít nhất ${V(v.vinBat)}.`, l.id); break; }
+        if (t.cap === 'vin' && u('VIN', 'GND1') > (esp ? 6 : 12.6)) them(esp ? 'loi' : 'canh-bao', `${ten}: điện áp chân VIN quá cao`, `VIN đang có ${V(u('VIN', 'GND1'))}, nên dùng ${esp ? '5 V' : '7 đến 12 V'}.`, l.id);
+        for (const k of kq.tha) if (k.startsWith(`${l.id}/`)) { const c = k.split('/')[1]; them('canh-bao', `${ten}: chân ${c} đang bị thả nổi`, `Chương trình đọc chân ${c} nhưng lúc này không có gì giữ mức điện, nên số đọc ngoài đời sẽ nhảy lung tung. Với nút nhấn, hãy nối nút giữa chân ${c} và GND rồi dùng khối “nút ở chân … đang nhấn”.`, l.id); }
+        for (const [k, i] of Object.entries(kq.dong)) {
+          const [id, c] = k.split('/');
+          if (id !== l.id) continue;
+          if (c.startsWith('g')) {
+            const chan = c.slice(1).toUpperCase(), a = Math.abs(i);
+            const cao = uMax(chan, 'GND1'), thap = kq.apMin[`${id}/${chan}`] - kq.ap[`${id}/GND1`];
+            if (cao > v.ap + 0.35) them('loi', `${ten}: chân ${chan} nhận điện áp quá cao`, `Chân này đang có ${V(cao)}, chỉ chịu được ${V(v.ap)}. Mạch thật sẽ hỏng.`, l.id);
+            else if (thap < -0.4) them('loi', `${ten}: chân ${chan} nhận điện áp âm`, `Chân này đang có ${V(thap)}. Kiểm tra lại chiều nối nguồn.`, l.id);
+            if (a > 0.04) them('loi', `${ten}: chân ${chan} bị quá dòng`, `Chân này đang tải ${A(a)}, giới hạn hỏng là 40 mA. Dùng relay hoặc mạch điều khiển động cơ cho thiết bị lớn, và luôn có điện trở cho LED.`, l.id);
+            else if (a > 0.021) them('canh-bao', `${ten}: chân ${chan} tải hơi nặng`, `Đang tải ${A(a)}, nên giữ dưới 20 mA.`, l.id);
+          } else if (c.startsWith('r')) {
+            const chan = c.slice(1).toUpperCase(), max = !esp && chan === '3V3' ? 0.05 : 0.5;
+            if (-i > max) them('loi', `${ten}: chân ${chan} cấp quá nhiều điện`, `Đang cấp ${A(-i)}, chỉ nên tối đa ${A(max)}. Động cơ cần nguồn riêng.`, l.id);
+            else if (i > 5e-3) them('loi', `${ten}: có nguồn khác đẩy điện vào chân ${chan}`, `Đang có ${A(i)} chạy ngược vào. Khi đã cấp điện bằng USB, không nối thêm nguồn vào chân này.`, l.id);
+          }
+        }
+        break;
+      }
+    }
+  }
+  const coDien = ban.linhKien.some((l) => Math.abs(kq.lk[l.id]?.i ?? 0) > 1e-5);
+  const chua = ban.linhKien.filter((l) => !daNoi.has(l.id));
+  if (nguon.length && ban.linhKien.length > 1 && !ban.linhKien.some((l) => l.chuongTrinh && kq.bat[l.id]) && !coDien && !ds.some((d) => d.muc === 'loi' || d.tieuDe.endsWith('chưa đủ điện để sáng'))) them('goi-y', 'Chưa có dòng điện chạy', 'Mạch đang hở. Dòng điện cần một vòng kín từ cực dương, qua thiết bị, rồi về cực âm. Kiểm tra công tắc và các dây còn thiếu.');
+  if (chua.length) them('goi-y', `Chưa nối dây: ${chua.map((l) => l.ten).join(', ')}`, 'Những linh kiện này không tham gia vào mạch.');
+  return ds.sort((a, b) => TT[a.muc] - TT[b.muc]);
+}

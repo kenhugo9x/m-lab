@@ -8,6 +8,7 @@ import '@wokwi/elements/dist/esm/pushbutton-element.js';
 import '@wokwi/elements/dist/esm/resistor-element.js';
 import { createElement, memo, type ReactNode } from 'react';
 import type { GiaTri } from '../kieu';
+import type { HienThi } from '../mo-phong';
 import { DANH_MUC, SO_COT, timLinhKien, toaDoLo } from './danh-muc';
 
 /** Linh kiện vẽ bằng thư viện wokwi-elements: [thẻ, tỉ lệ, thông số → thuộc tính] */
@@ -27,7 +28,7 @@ const Chu = (p: { x: number; y: number; children: ReactNode; co?: number; mau?: 
 );
 const kim = { stroke: '#9aa3a0', strokeWidth: 3, fill: 'none', strokeLinecap: 'round' as const };
 
-const VE: Record<string, (t: Record<string, GiaTri>) => ReactNode> = {
+const VE: Record<string, (t: Record<string, GiaTri>, h?: HienThi | null) => ReactNode> = {
   'pin-9v': (t) => (<>
     <path d="M28 4v12M62 4v12" {...kim} strokeWidth={8} />
     <rect x="8" y="14" width="74" height="92" rx="6" fill="#23302d" />
@@ -61,10 +62,11 @@ const VE: Record<string, (t: Record<string, GiaTri>) => ReactNode> = {
       <circle cx="26" cy="30" r="4" fill="#9aa3a0" /><circle cx="64" cy="30" r="4" fill="#9aa3a0" />
     </>);
   },
-  relay: () => (<>
+  relay: (_, h) => (<>
     <path d="M3 28h12M3 62h12M95 20h12M95 45h12M95 70h12" {...kim} />
     <rect x="12" y="4" width="86" height="82" rx="5" fill="#2464a8" />
     <path d="M24 28h10v34H24M30 34h8M30 42h8M30 50h8" stroke="#cfe0f3" strokeWidth="2" fill="none" />
+    <path d={`M68 45L92 ${h?.hut ? 24 : 66}`} stroke={h?.hut ? '#f6b73c' : '#cfe0f3'} strokeWidth="3" strokeLinecap="round" />
     <Chu x={56} y={42} co={9}>Rơ-le</Chu><Chu x={56} y={54} co={9}>5 V</Chu>
     <Chu x={85} y={24}>NO</Chu><Chu x={83} y={49}>COM</Chu><Chu x={85} y={74}>NC</Chu>
   </>),
@@ -90,18 +92,21 @@ const VE: Record<string, (t: Record<string, GiaTri>) => ReactNode> = {
     <Chu x={26} y={125} co={8}>12V</Chu><Chu x={45} y={125} co={8}>GND</Chu><Chu x={63} y={125} co={8}>5V</Chu>
     {['ENA', 'IN1', 'IN2', 'IN3', 'IN4', 'ENB'].map((n, i) => <Chu key={n} x={88 + i * 15} y={141} co={7}>{n}</Chu>)}
   </>),
-  'dong-co-dc': () => (<>
+  'dong-co-dc': (_, h) => (<>
     <path d="M3 22h16M3 48h16" {...kim} />
     <rect x="16" y="6" width="82" height="58" rx="8" fill="#aeb8b4" /><rect x="16" y="6" width="14" height="58" rx="5" fill="#2c3a37" /><rect x="98" y="24" width="8" height="22" fill="#7f8a86" /><rect x="106" y="31" width="22" height="8" fill="#59645f" />
-    <Chu x={64} y={43} co={20} mau="#2c3a37">M</Chu>
+    {h?.quay ? <g className="canh-quat" style={{ animationDuration: `${Math.min(4, 40 / Math.abs(h.quay))}s`, animationDirection: h.quay < 0 ? 'reverse' : 'normal' }}><circle cx="64" cy="35" r="21" fill="#dfe5e2" /><path d="M64 35C54 28 56 16 64 16S70 28 64 35C72 27 83 34 82 41S71 43 64 35C67 46 56 53 50 49S53 36 64 35Z" fill="#1f6f5c" /></g> : <Chu x={64} y={43} co={20} mau="#2c3a37">M</Chu>}
   </>),
 };
 
-export const HinhLinhKien = memo(({ loai, thongSo }: { loai: string; thongSo: Record<string, GiaTri> }) => {
+/** Trạng thái đèn khi không chạy. Phải đặt rõ để đèn tắt lại sau khi bấm Dừng. */
+const TAT: Record<string, object> = { led: { value: false, brightness: 1 }, 'arduino-uno': { ledPower: false, led13: false }, esp32: { ledPower: false, led1: false }, 'cam-bien-sang': { ledPower: false, ledDO: false } };
+
+export const HinhLinhKien = memo(({ loai, thongSo, chay }: { loai: string; thongSo: Record<string, GiaTri>; chay?: HienThi | null }) => {
   const l = timLinhKien(loai)!;
   const w = WOKWI[loai];
-  if (w) return <div style={{ width: l.rong / w[1], height: l.cao / w[1], transform: `scale(${w[1]})`, transformOrigin: '0 0', lineHeight: 0 }}>{createElement(w[0], w[2]?.(thongSo) ?? {})}</div>;
-  return <svg width={l.rong} height={l.cao} viewBox={`0 0 ${l.rong} ${l.cao}`} aria-hidden="true">{VE[loai](thongSo)}</svg>;
+  if (w) return <div style={{ width: l.rong / w[1], height: l.cao / w[1], transform: `scale(${w[1]})`, transformOrigin: '0 0', lineHeight: 0 }}>{createElement(w[0], { ...w[2]?.(thongSo), ...(TAT[loai] && { ...TAT[loai], ...chay?.thuocTinh }) })}</div>;
+  return <svg width={l.rong} height={l.cao} viewBox={`0 0 ${l.rong} ${l.cao}`} aria-hidden="true">{VE[loai](thongSo, chay)}</svg>;
 });
 
 /** Dùng trong kiểm thử: mọi linh kiện phải có hình. */

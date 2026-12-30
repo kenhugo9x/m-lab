@@ -4,13 +4,19 @@
 
 **Mở ứng dụng:** https://kenhugo9x.github.io/m-lab/
 
-## Đang có (Giai đoạn 1)
+## Đang có (Giai đoạn 2)
 
 - 18 loại linh kiện, kéo thả, nối dây, xoay, đổi thông số.
 - Tự lưu bài trên máy, sao lưu và mở lại bằng tệp.
 - Cài lên điện thoại, máy tính như một ứng dụng.
 
-Chưa có: tính điện áp, dòng điện và cảnh báo đấu sai (Giai đoạn 2), robot 3D, cơ khí, tự động hóa, danh sách vật tư.
+- Bấm Chạy để tính điện áp, dòng điện, công suất (ngspice) và báo lỗi đấu nối bằng tiếng Việt.
+- Lập trình Arduino Uno, ESP32 bằng khối lệnh, xuất mã cho Arduino IDE.
+- 3 cảm biến có thanh kéo: DHT22, quang trở, HC-SR04.
+
+Giới hạn: chỉ tính trạng thái đã ổn định (chưa mô phỏng lúc tụ nạp, xả), chưa mô phỏng WiFi, Bluetooth và mã C++ tự viết.
+
+Chưa có: robot 3D, cơ khí, tự động hóa, danh sách vật tư.
 
 ## Dành cho người lập trình
 
@@ -24,6 +30,7 @@ npm run build && npm run test:web   # kiểm tra trên trình duyệt
 | Thư mục | Nội dung |
 | --- | --- |
 | `src/giao-dien` | Khung màn hình, các bảng |
+| `src/khoi-lenh` | Khối lệnh, thông dịch, xuất mã Arduino |
 | `src/linh-kien` | Dữ liệu và hình linh kiện |
 | `src/phong-dien-tu` | Bàn thiết kế, dây điện |
 | `src/tinh-toan` | Tính toán, không chứa giao diện |
@@ -32,4 +39,4 @@ npm run build && npm run test:web   # kiểm tra trên trình duyệt
 
 Quy tắc dữ liệu: khi đổi cấu trúc bài làm, thêm phiên bản mới kèm bước chuyển đổi, không sửa phiên bản cũ.
 
-Hình linh kiện dùng [wokwi-elements](https://github.com/wokwi/wokwi-elements) (giấy phép MIT).
+Hình linh kiện dùng [wokwi-elements](https://github.com/wokwi/wokwi-elements) (giấy phép MIT). Tính mạch bằng [ngspice](https://ngspice.sourceforge.io) qua eecircuit-engine; `cong-cu/chuan-bi-ngspice.mjs` rút gọn gói này sau khi cài. Khối lệnh dùng [Blockly](https://github.com/google/blockly). Giấy phép đầy đủ nằm trong `giay-phep.txt` của ứng dụng.

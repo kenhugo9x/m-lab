@@ -1,16 +1,16 @@
 import type { EdgeChangeset, NodeChangeset } from '@xyflow/react';
 import { create } from 'zustand';
-import type { BanThietKe, DayLK, GiaTri, LoaiChan, NutLK, Xoay } from './kieu';
+import type { BanThietKe, ChuongTrinh, DayLK, GiaTri, LoaiChan, NutLK, Xoay } from './kieu';
 import { kichThuoc, thongSoMacDinh, timLinhKien } from './linh-kien/danh-muc';
 import { docBai, dsBai, luuBai, xoaBai } from './luu-tru/csdl';
-import { BAN_TRONG } from './luu-tru/tep';
+import { BAN_TRONG, nangCap } from './luu-tru/tep';
 
 const KHOA_MO = 'm-lab.bai-dang-mo';
 const ma = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 export const MAU_DAY = [['#c8372d', 'Đỏ'], ['#1f2a28', 'Đen'], ['#2f7d4f', 'Xanh lá'], ['#2563b8', 'Xanh dương'], ['#d98a00', 'Cam'], ['#7a45b0', 'Tím']] as const;
 
 export const thanhBan = (nut: NutLK[], day: DayLK[]): BanThietKe => ({
-  phienBan: 1,
+  phienBan: 2,
   linhKien: nut.map((n) => ({ id: n.id, ...n.data, x: n.position.x, y: n.position.y })),
   day: day.map((d) => ({ id: d.id, tu: [d.source, d.sourceHandle!], den: [d.target, d.targetHandle!], mau: d.data!.mau })),
 });
@@ -35,6 +35,8 @@ interface Kho {
   sau: BanThietKe[];
   dangNoi: DauDay | null;
   thongBao: string;
+  /** Đang chạy mô phỏng: chỉ cho đổi thông số, không cho sửa mạch. */
+  khoa: boolean;
   bao(chu: string): void;
   khoiDong(): Promise<void>;
   ghiNho(): void;
@@ -46,7 +48,10 @@ interface Kho {
   noi(a: DauDay, b: DauDay): void;
   bamChan(d: DauDay): void;
   huyNoi(): void;
-  suaNut(id: string, d: { ten?: string; thongSo?: Record<string, GiaTri> }): void;
+  suaNut(id: string, d: { ten?: string; thongSo?: Record<string, GiaTri>; chuongTrinh?: ChuongTrinh }): void;
+  /** Đổi thông số liên tục (kéo thanh trượt) mà không ghi từng bước vào Hoàn tác. */
+  chinhNhanh(id: string, thongSo: Record<string, GiaTri>): void;
+  luuKhoi(id: string, chuongTrinh: ChuongTrinh): void;
   doiMau(id: string, mau: string): void;
   xoayChon(): void;
   nhanDoi(): void;
@@ -67,9 +72,11 @@ export const dungKho = create<Kho>((set, get) => {
     get().ghiNho();
     set((s) => ({ ...f(s), lanSua: s.lanSua + 1 }));
   };
+  /** Trả về true và nhắc người dùng nếu đang chạy mô phỏng. */
+  const biKhoa = () => { if (get().khoa) get().bao('Bấm Dừng trước khi sửa mạch.'); return get().khoa; };
   const nap = (id: string, ten: string, ban: BanThietKe) => {
     localStorage.setItem(KHOA_MO, id);
-    set((s) => ({ id, ten, ...tuBan(ban), truoc: [], sau: [], dangNoi: null, luu: 'da-luu', sanSang: true, lanSua: s.lanSua }));
+    set((s) => ({ id, ten, ...tuBan(nangCap(ban)), truoc: [], sau: [], dangNoi: null, luu: 'da-luu', sanSang: true, lanSua: s.lanSua }));
   };
   const loaiChan = (d: DauDay): LoaiChan | undefined => {
     const n = get().nut.find((x) => x.id === d.lk);
@@ -83,7 +90,7 @@ export const dungKho = create<Kho>((set, get) => {
   };
 
   return {
-    sanSang: false, id: '', ten: '', nut: [], day: [], lanSua: 0, luu: 'da-luu', truoc: [], sau: [], dangNoi: null, thongBao: '',
+    sanSang: false, id: '', ten: '', nut: [], day: [], lanSua: 0, luu: 'da-luu', truoc: [], sau: [], dangNoi: null, thongBao: '', khoa: false,
     bao(chu) {
       clearTimeout(henTat);
       set({ thongBao: chu });
@@ -106,12 +113,12 @@ export const dungKho = create<Kho>((set, get) => {
     },
     hoanTac() {
       const { truoc, sau, nut, day, lanSua } = get();
-      if (!truoc.length) return;
+      if (!truoc.length || biKhoa()) return;
       set({ ...tuBan(truoc[truoc.length - 1]), truoc: truoc.slice(0, -1), sau: [...sau, thanhBan(nut, day)], lanSua: lanSua + 1, dangNoi: null });
     },
     lamLai() {
       const { truoc, sau, nut, day, lanSua } = get();
-      if (!sau.length) return;
+      if (!sau.length || biKhoa()) return;
       set({ ...tuBan(sau[sau.length - 1]), sau: sau.slice(0, -1), truoc: [...truoc, thanhBan(nut, day)], lanSua: lanSua + 1, dangNoi: null });
     },
     doiNut(c) {
@@ -121,7 +128,7 @@ export const dungKho = create<Kho>((set, get) => {
     doiDay: (c) => set((s) => ({ day: c.applyTo(s.day) })),
     them(loai, x, y) {
       const l = timLinhKien(loai);
-      if (!l) return;
+      if (!l || biKhoa()) return;
       sua((s) => {
         // Tránh đặt chồng khít lên linh kiện khác
         let [px, py] = [Math.round((x - l.rong / 2) / 10) * 10, Math.round((y - l.cao / 2) / 10) * 10];
@@ -131,6 +138,7 @@ export const dungKho = create<Kho>((set, get) => {
       });
     },
     noi(a, b) {
+      if (biKhoa()) return;
       const { day, bao } = get();
       set({ dangNoi: null });
       if (a.lk === b.lk && a.chan === b.chan) return;
@@ -148,10 +156,12 @@ export const dungKho = create<Kho>((set, get) => {
       else get().noi(cu, d);
     },
     huyNoi: () => set({ dangNoi: null }),
-    suaNut: (id, d) => sua((s) => ({ nut: s.nut.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...(d.ten !== undefined && { ten: d.ten }), thongSo: { ...n.data.thongSo, ...d.thongSo } } } : n)) })),
+    suaNut: (id, d) => sua((s) => ({ nut: s.nut.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...(d.ten !== undefined && { ten: d.ten }), ...(d.chuongTrinh && { chuongTrinh: d.chuongTrinh }), thongSo: { ...n.data.thongSo, ...d.thongSo } } } : n)) })),
+    chinhNhanh: (id, thongSo) => set((s) => ({ nut: s.nut.map((n) => (n.id === id ? { ...n, data: { ...n.data, thongSo: { ...n.data.thongSo, ...thongSo } } } : n)), lanSua: s.lanSua + 1 })),
+    luuKhoi: (id, chuongTrinh) => set((s) => ({ nut: s.nut.map((n) => (n.id === id ? { ...n, data: { ...n.data, chuongTrinh } } : n)), lanSua: s.lanSua + 1 })),
     doiMau: (id, mau) => sua((s) => ({ day: s.day.map((d) => (d.id === id ? { ...d, data: { mau } } : d)) })),
     xoayChon() {
-      if (!get().nut.some((n) => n.selected)) return;
+      if (!get().nut.some((n) => n.selected) || biKhoa()) return;
       sua((s) => ({
         nut: s.nut.map((n) => {
           if (!n.selected) return n;
@@ -163,7 +173,7 @@ export const dungKho = create<Kho>((set, get) => {
       }));
     },
     nhanDoi() {
-      if (!get().nut.some((n) => n.selected)) return;
+      if (!get().nut.some((n) => n.selected) || biKhoa()) return;
       sua((s) => {
         const ds = s.nut.map((n) => ({ ...n, selected: false }));
         for (const n of s.nut.filter((x) => x.selected))
@@ -174,7 +184,7 @@ export const dungKho = create<Kho>((set, get) => {
     xoaChon() {
       const { nut, day } = get();
       const bo = new Set(nut.filter((n) => n.selected).map((n) => n.id));
-      if (!bo.size && !day.some((d) => d.selected)) return;
+      if ((!bo.size && !day.some((d) => d.selected)) || biKhoa()) return;
       sua((s) => ({ nut: s.nut.filter((n) => !bo.has(n.id)), day: s.day.filter((d) => !d.selected && !bo.has(d.source) && !bo.has(d.target)), dangNoi: null }));
     },
     chonMot: (id) => set((s) => ({ nut: s.nut.map((n) => ({ ...n, selected: n.id === id })), day: s.day.map((d) => ({ ...d, selected: d.id === id })) })),

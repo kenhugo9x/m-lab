@@ -1,0 +1,55 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`xuất mã Arduino 1`] = `
+"// Tạo bởi M-Lab, dùng cho Arduino Uno
+
+// Cần cài thư viện "DHT sensor library" của Adafruit
+#include <DHT.h>
+DHT dht4(4, DHT22);
+
+float so_lan = 0;
+
+// Trả về khoảng cách theo cm, hoặc nan nếu không đọc được
+float doKhoangCach(int trig, int echo) {
+  digitalWrite(trig, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trig, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trig, LOW);
+  unsigned long t = pulseIn(echo, HIGH, 30000);
+  return t == 0 ? NAN : t / 58.0;
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(13, OUTPUT);
+  pinMode(9, OUTPUT);
+  pinMode(7, OUTPUT);
+  pinMode(A0, INPUT);
+  pinMode(8, INPUT);
+  pinMode(2, INPUT_PULLUP);
+  dht4.begin();
+  so_lan = 0.0;
+  Serial.println("Bắt đầu \\"M-Lab\\"");
+}
+
+void loop() {
+  digitalWrite(13, HIGH);
+  delay(500);
+  analogWrite(9, (int)round(constrain(so_lan, 0.0, 100.0) * 2.55));
+  delay((unsigned long)fmax(0.0, (1.0 / 4.0) * 1000.0));
+  if (((digitalRead(2) == LOW) && (doKhoangCach(7, 8) < 20.0))) {
+    Serial.print("t ");
+    Serial.println(dht4.readTemperature());
+  } else {
+    digitalWrite(13, LOW);
+  }
+  for (long i1 = 0; i1 < (long)3.0; i1++) {
+    so_lan += (float)random((long)1.0, (long)6.0 + 1);
+  }
+  while (!(((float)analogRead(A0) > (-5.0)))) {
+    delay(100);
+  }
+}
+"
+`;

@@ -1,6 +1,8 @@
 import { Background, BackgroundVariant, ConnectionMode, ReactFlow, useReactFlow, type AriaLabelConfig } from '@xyflow/react';
 import { useEffect, useRef } from 'react';
 import { timLinhKien } from '../linh-kien/danh-muc';
+import { ThanhCamBien } from '../giao-dien/ThanhCamBien';
+import { chay, dung, dungMay } from '../mo-phong';
 import { dungKho } from '../trang-thai';
 import { BieuTuong } from '../giao-dien/BieuTuong';
 import { DayDien } from './DayDien';
@@ -17,8 +19,10 @@ const NHAN: Partial<AriaLabelConfig> = {
   'edge.a11yDescription.default': 'Nhấn Enter hoặc phím cách để chọn dây. Nhấn Delete để xóa.',
 };
 
-export function BanThietKe() {
+export function BanThietKe({ moKetQua }: { moKetQua(): void }) {
   const s = dungKho();
+  const { trangThai, bao, loi } = dungMay();
+  const dangChay = trangThai !== 'dung';
   const rf = useReactFlow();
   const khung = useRef<HTMLDivElement>(null);
   const coChon = s.nut.some((n) => n.selected);
@@ -27,9 +31,13 @@ export function BanThietKe() {
 
   useEffect(() => { if (!dungKho.getState().nut.length) return; const t = setTimeout(() => void rf.fitView({ padding: LE, maxZoom: 1.2 }), 80); return () => clearTimeout(t); }, [s.id, rf]);
 
+  useEffect(() => () => dung(), []);
+  // Trên máy tính, bảng Kết quả cao lên khi chạy và che bớt bàn, nên thu mạch vừa lại
+  useEffect(() => { if (trangThai !== 'chay' || innerWidth < 900) return; const t = setTimeout(vua, 60); return () => clearTimeout(t); }, [trangThai]);
+
   useEffect(() => {
     const phim = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input,select,textarea,dialog')) return;
+      if ((e.target as HTMLElement).closest('input,select,textarea,dialog,.soan-khoi')) return;
       const k = e.key.toLowerCase();
       const kho = dungKho.getState();
       const lenh = e.ctrlKey || e.metaKey;
@@ -47,13 +55,18 @@ export function BanThietKe() {
   const n = s.dangNoi && s.nut.find((x) => x.id === s.dangNoi!.lk);
   const chan = n && timLinhKien(n.data.loai)?.chan.find((p) => p.id === s.dangNoi!.chan);
 
+  const dem = (m: string) => bao.filter((b) => b.muc === m).length;
+  const [nLoi, nCanh] = [dem('loi'), dem('canh-bao')];
+  const tom = loi ? 'Chưa chạy được, bấm để xem' : trangThai !== 'chay' ? '' : nLoi || nCanh ? [nLoi && `${nLoi} lỗi`, nCanh && `${nCanh} cảnh báo`].filter(Boolean).join(', ') : bao[0]?.tieuDe ?? 'Mạch chạy bình thường';
+
   return (
-    <div className={`ban${s.dangNoi ? ' cho-noi' : ''}`} ref={khung} data-vung="ban">
+    <div className={`ban${dangChay ? ' dang-chay' : ''}${s.dangNoi ? ' cho-noi' : ''}`} ref={khung} data-vung="ban">
       <ReactFlow
         nodes={s.nut} edges={s.day} nodeTypes={LOAI_NUT} edgeTypes={LOAI_DAY}
         onNodesChange={s.doiNut} onEdgesChange={s.doiDay}
         onNodeDragStart={s.ghiNho}
         onConnect={(c) => c.sourceHandle && c.targetHandle && s.noi({ lk: c.source, chan: c.sourceHandle }, { lk: c.target, chan: c.targetHandle })}
+        nodesDraggable={!dangChay} nodesConnectable={!dangChay}
         connectionMode={ConnectionMode.Loose} connectOnClick={false} connectionRadius={14}
         deleteKeyCode={null} minZoom={0.2} maxZoom={4} snapToGrid snapGrid={[10, 10]}
         zoomOnDoubleClick={false} ariaLabelConfig={NHAN}
@@ -73,13 +86,16 @@ export function BanThietKe() {
         </div>
       )}
       <div className="thanh-cong-cu" role="toolbar" aria-label="Công cụ bàn thiết kế">
-        <button onClick={s.hoanTac} disabled={!s.truoc.length} aria-label="Hoàn tác" title="Hoàn tác (Ctrl+Z)"><BieuTuong ten="hoan-tac" /></button>
-        <button onClick={s.lamLai} disabled={!s.sau.length} aria-label="Làm lại" title="Làm lại (Ctrl+Y)"><BieuTuong ten="lam-lai" /></button>
+        <button onClick={s.hoanTac} disabled={!s.truoc.length || dangChay} aria-label="Hoàn tác" title="Hoàn tác (Ctrl+Z)"><BieuTuong ten="hoan-tac" /></button>
+        <button onClick={s.lamLai} disabled={!s.sau.length || dangChay} aria-label="Làm lại" title="Làm lại (Ctrl+Y)"><BieuTuong ten="lam-lai" /></button>
         <i />
-        <button onClick={s.xoayChon} disabled={!coChon} aria-label="Xoay" title="Xoay 90° (R)"><BieuTuong ten="xoay" /></button>
-        <button onClick={s.nhanDoi} disabled={!coChon} aria-label="Nhân đôi" title="Nhân đôi (Ctrl+D)"><BieuTuong ten="nhan-doi" /></button>
-        <button onClick={s.xoaChon} disabled={!coChon && !coChonDay} aria-label="Xóa" title="Xóa (Delete)"><BieuTuong ten="xoa" /></button>
+        <button onClick={s.xoayChon} disabled={!coChon || dangChay} aria-label="Xoay" title="Xoay 90° (R)"><BieuTuong ten="xoay" /></button>
+        <button onClick={s.nhanDoi} disabled={!coChon || dangChay} aria-label="Nhân đôi" title="Nhân đôi (Ctrl+D)"><BieuTuong ten="nhan-doi" /></button>
+        <button onClick={s.xoaChon} disabled={(!coChon && !coChonDay) || dangChay} aria-label="Xóa" title="Xóa (Delete)"><BieuTuong ten="xoa" /></button>
       </div>
+      <button className={`nut-chay${dangChay ? ' dung' : ''}`} disabled={!s.nut.length} onClick={() => (dangChay ? dung() : void chay())}><BieuTuong ten={dangChay ? 'dung' : 'chay'} />{trangThai === 'nap' ? 'Đang mở…' : dangChay ? 'Dừng' : 'Chạy'}</button>
+      {tom && <button className={`tom-tat ${loi || nLoi ? 'loi' : nCanh ? 'canh-bao' : bao.length ? 'goi-y' : 'tot'}`} onClick={moKetQua} aria-live="polite">{tom}</button>}
+      <ThanhCamBien />
       <div className="thu-phong" role="toolbar" aria-label="Thu phóng">
         <button onClick={() => void rf.zoomIn({ duration: 150 })} aria-label="Phóng to" title="Phóng to"><BieuTuong ten="cong" /></button>
         <button onClick={() => void rf.zoomOut({ duration: 150 })} aria-label="Thu nhỏ" title="Thu nhỏ"><BieuTuong ten="tru" /></button>

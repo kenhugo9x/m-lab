@@ -33,12 +33,17 @@ export interface LinhKien {
   thongSo: ThongSo[];
 }
 
-export type DuLieuNut = { loai: string; ten: string; xoay: Xoay; thongSo: Record<string, GiaTri> };
+/** Chương trình khối lệnh, đúng dạng Blockly lưu ra. */
+export interface Khoi { type: string; id?: string; fields?: Record<string, any>; inputs?: Record<string, { block?: Khoi; shadow?: Khoi }>; next?: { block?: Khoi }; extraState?: any; x?: number; y?: number }
+export interface ChuongTrinh { blocks?: { languageVersion?: number; blocks?: Khoi[] }; variables?: { name: string; id: string }[] }
+
+export type DuLieuNut = { loai: string; ten: string; xoay: Xoay; thongSo: Record<string, GiaTri>; chuongTrinh?: ChuongTrinh };
 export type NutLK = Node<DuLieuNut, 'lk'>;
 export type DayLK = Edge<{ mau: string }, 'day'>;
 
 export interface BanThietKe {
-  phienBan: 1;
-  linhKien: { id: string; loai: string; ten: string; x: number; y: number; xoay: Xoay; thongSo: Record<string, GiaTri> }[];
+  /** 1: Giai đoạn 1. 2: thêm chương trình khối lệnh và thông số mới. Bản 1 luôn mở được, xem luu-tru/tep.ts */
+  phienBan: 1 | 2;
+  linhKien: { id: string; loai: string; ten: string; x: number; y: number; xoay: Xoay; thongSo: Record<string, GiaTri>; chuongTrinh?: ChuongTrinh }[];
   day: { id: string; tu: [string, string]; den: [string, string]; mau: string }[];
 }

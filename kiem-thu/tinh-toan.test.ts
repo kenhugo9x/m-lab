@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BanThietKe } from '../src/kieu';
 import { DANH_MUC, NHOM, kichThuoc, thongSoMacDinh, viTriChan } from '../src/linh-kien/danh-muc';
-import { docTep, xuatTep } from '../src/luu-tru/tep';
+import { docTep, nangCap, xuatTep } from '../src/luu-tru/tep';
 import { taoMangNoi, tienDoBai1 } from '../src/tinh-toan/mang-noi';
 import { docSo, khongDau } from '../src/giao-dien/chu';
 
@@ -25,7 +25,7 @@ describe('Danh mục linh kiện', () => {
       }
     }
   });
-  it('giai đoạn 1 không nhận là đã tính toán thật', () => expect(DANH_MUC.some((l) => l.mucDo === 'tinh-toan')).toBe(false));
+  it('bo mạch và cảm biến số chỉ nhận là điều khiển được, không nhận là tính toán thật', () => expect(DANH_MUC.filter((l) => l.mucDo !== 'tinh-toan').map((l) => l.loai).sort()).toEqual(['arduino-uno', 'cam-bien-khoang-cach', 'cam-bien-nhiet', 'esp32']));
 });
 
 describe('Điểm nối', () => {
@@ -48,15 +48,27 @@ describe('Điểm nối', () => {
 });
 
 describe('Tệp sao lưu', () => {
-  const ban: BanThietKe = { phienBan: 1, linhKien: DANH_MUC.map((l, i) => ({ ...lk(`x${i}`, l.loai), x: i * 10, xoay: 90 })), day: day(['x0', 'duong', 'x1', 'am']) };
+  const ban: BanThietKe = { phienBan: 2, linhKien: DANH_MUC.map((l, i) => ({ ...lk(`x${i}`, l.loai), x: i * 10, xoay: 90 })), day: day(['x0', 'duong', 'x1', 'am']) };
   it('xuất rồi mở lại giống hệt', () => expect(docTep(xuatTep('Thử', ban))).toEqual({ ten: 'Thử', ban }));
   it.each([
     ['không phải JSON', 'xin chào'], ['tệp khác', '{"a":1}'],
-    ['bản mới hơn', JSON.stringify({ ungDung: 'M-Lab', ...ban, phienBan: 2 })],
+    ['bản mới hơn', JSON.stringify({ ungDung: 'M-Lab', ...ban, phienBan: 3 })],
     ['linh kiện lạ', xuatTep('x', { ...ban, linhKien: [{ ...ban.linhKien[0], loai: 'la' }], day: [] })],
     ['dây trỏ vào chân không có', xuatTep('x', { ...ban, day: day(['x0', 'khong-co', 'x1', 'am']) })],
     ['trùng mã linh kiện', xuatTep('x', { ...ban, linhKien: [ban.linhKien[0], ban.linhKien[0]], day: [] })],
   ])('từ chối %s', (_t, chu) => expect(() => docTep(chu)).toThrow());
+  it('bài của Giai đoạn 1 vẫn mở được, giữ nguyên vị trí, dây, thông số cũ và thêm thông số mới', () => {
+    const cu = { ...ban, phienBan: 1 as const, linhKien: ban.linhKien.map((l) => (l.loai === 'dien-tro' ? { ...l, thongSo: { giaTri: 330 } } : { ...l, thongSo: {} })) };
+    for (const moi of [docTep(xuatTep('Cũ', cu)).ban, nangCap(cu)]) {
+      expect(moi.phienBan).toBe(2); expect(moi.day).toEqual(cu.day);
+      expect(moi.linhKien.map(({ thongSo, ...l }) => l)).toEqual(cu.linhKien.map(({ thongSo, ...l }) => l));
+      expect(moi.linhKien.find((l) => l.loai === 'dien-tro')!.thongSo).toEqual({ giaTri: 330, congSuat: '0.25' });
+    }
+  });
+  it('chương trình khối lệnh được giữ khi sao lưu', () => {
+    const b: BanThietKe = { phienBan: 2, linhKien: [{ ...lk('u', 'arduino-uno'), chuongTrinh: { blocks: { languageVersion: 0, blocks: [{ type: 'ml_lap_mai' }] } } }], day: [] };
+    expect(docTep(xuatTep('x', b)).ban).toEqual(b);
+  });
   it('thông số sai thì về mặc định', () => {
     const b = { ...ban, linhKien: [{ ...lk('r', 'dien-tro'), thongSo: { giaTri: -5 } }], day: [] };
     expect(docTep(xuatTep('x', b)).ban.linhKien[0].thongSo.giaTri).toBe(220);

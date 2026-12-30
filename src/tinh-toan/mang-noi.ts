@@ -14,10 +14,10 @@ export function taoMangNoi(ban: BanThietKe) {
   const khoa = (lk: string, chan: string) => `${lk}/${chan}`;
   for (const l of ban.linhKien) for (const nhom of chanThongNhau(l.loai)) for (const p of nhom.slice(1)) gop(khoa(l.id, nhom[0]), khoa(l.id, p));
   for (const d of ban.day) gop(khoa(...d.tu), khoa(...d.den));
-  return { cungDiem: (a: [string, string], b: [string, string]) => goc(khoa(...a)) === goc(khoa(...b)) };
+  return { diem: (lk: string, chan: string) => goc(khoa(lk, chan)), cungDiem: (a: [string, string], b: [string, string]) => goc(khoa(...a)) === goc(khoa(...b)) };
 }
 
-/** Bài 1: pin → điện trở → LED → pin. Chỉ xét cách nối, chưa tính dòng điện. */
+/** Bài 1: pin → điện trở → LED → pin. Chỉ xét cách nối. */
 export function tienDoBai1(ban: BanThietKe) {
   const cua = (loai: string) => ban.linhKien.filter((l) => l.loai === loai);
   const [pin, tro, led] = [cua('pin-9v'), cua('dien-tro'), cua('led')];
@@ -31,5 +31,5 @@ export function tienDoBai1(ban: BanThietKe) {
     ];
     if (b.filter(Boolean).length > tot.filter(Boolean).length) tot = b;
   }
-  return { coDu: [pin.length > 0, tro.length > 0, led.length > 0], noi: tot };
+  return { duTro: tro.some((r) => Number(r.thongSo.giaTri) >= 390), coDu: [pin.length > 0, tro.length > 0, led.length > 0], noi: tot };
 }

@@ -1,0 +1,111 @@
+import { create } from 'zustand';
+import { MayChay } from './tinh-toan/chay';
+import type { ThongDiep } from './tinh-toan/kiem-tra';
+import { VI_DIEU_KHIEN, type BoTinh, type KetQua } from './tinh-toan/mach';
+import { vietDo } from './tinh-toan/so-do';
+import { timLinhKien } from './linh-kien/danh-muc';
+import { dungKho, thanhBan, type DauDay } from './trang-thai';
+
+interface May {
+  trangThai: 'dung' | 'nap' | 'chay';
+  kq: KetQua | null;
+  bao: ThongDiep[];
+  manHinh: MayChay['manHinh'];
+  /** Lý do không chạy được, để hiện cho người dùng */
+  loi: string;
+}
+export const dungMay = create<May>(() => ({ trangThai: 'dung', kq: null, bao: [], manHinh: [], loi: '' }));
+
+let boTinh: Promise<BoTinh> | null = null;
+/** Bộ tính chỉ được tải khi bấm Chạy lần đầu, sau đó giữ lại để dùng tiếp. */
+function layBoTinh(): Promise<BoTinh> {
+  return (boTinh ??= new Promise<BoTinh>((xong, hong) => {
+    const tho = new Worker(new URL('./tinh-toan/tho-tinh.ts', import.meta.url), { type: 'module' });
+    const cho = new Map<number, { xong(k: Record<string, number>): void; hong(e: Error): void }>();
+    let so = 0;
+    const vo = (e: string) => { hong(new Error(e)); cho.forEach((c) => c.hong(new Error(e))); cho.clear(); tho.terminate(); boTinh = null; };
+    tho.onerror = (e) => vo(e.message || 'Không mở được bộ tính');
+    tho.onmessage = ({ data }) => {
+      if (data.hong) return vo(data.hong);
+      if (data.sanSang) return xong((moTa) => new Promise((x, h) => { cho.set(++so, { xong: x, hong: h }); tho.postMessage({ so, moTa }); }));
+      const c = cho.get(data.so); cho.delete(data.so);
+      if (data.loi) c?.hong(new Error(data.loi)); else c?.xong(data.kq);
+    };
+  }));
+}
+
+let may: MayChay | null = null;
+let luot = 0;
+const banHienTai = () => { const { nut, day } = dungKho.getState(); return thanhBan(nut, day); };
+
+export function dung(loi = '') {
+  luot++; may = null;
+  dungKho.setState({ khoa: false });
+  dungMay.setState({ trangThai: 'dung', kq: null, bao: [], loi, ...(loi ? {} : { manHinh: [] }) });
+}
+
+export async function chay() {
+  const cua = ++luot;
+  dungKho.getState().huyNoi();
+  dungKho.setState({ khoa: true });
+  dungMay.setState({ trangThai: 'nap', kq: null, bao: [], manHinh: [], loi: '' });
+  let tinh: BoTinh;
+  try { tinh = await layBoTinh(); } catch { if (cua === luot) dung('Chưa mở được bộ tính mạch. Lần đầu cần có mạng để tải khoảng 2,5 MB. Hãy kiểm tra mạng rồi bấm Chạy lại.'); return; }
+  if (cua !== luot) return;
+  const m = (may = new MayChay(banHienTai(), tinh));
+  let truoc = performance.now(), lan = -1, dong = m.manHinh;
+  const nhip = async () => {
+    if (cua !== luot) return;
+    const nay = performance.now(), dt = Math.min(100, nay - truoc);
+    truoc = nay;
+    try { await m.buoc(dt); } catch { if (cua === luot) dung('Bộ tính không giải được mạch này. Hãy kiểm tra xem có hai nguồn hoặc hai chân xuất nối thẳng vào nhau không.'); return; }
+    if (cua !== luot) return;
+    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh }); }
+    requestAnimationFrame(() => void nhip());
+  };
+  await nhip();
+}
+
+// Gạt công tắc hoặc đổi thông số khi đang chạy thì tính lại ngay; mở bài khác thì dừng
+dungKho.subscribe((s, cu) => {
+  if (dungMay.getState().trangThai === 'dung') return;
+  if (s.id !== cu.id) dung();
+  else if (s.nut !== cu.nut && s.nut.some((n, i) => n.data !== cu.nut[i]?.data)) may?.doiBan(banHienTai());
+});
+
+export const giuNut = (id: string, giu: boolean) => may?.giuNut(id, giu);
+
+/** Bấm vào một chân: khi dừng thì nối dây, khi chạy thì đo điện áp. */
+export function bamChan(d: DauDay) {
+  const { kq } = dungMay.getState(), kho = dungKho.getState();
+  if (!kho.khoa) return kho.bamChan(d);
+  const n = kho.nut.find((x) => x.id === d.lk);
+  if (!kq || !n) return;
+  const p = timLinhKien(n.data.loai)!.chan.find((x) => x.id === d.chan)!;
+  kho.bao(`${n.data.ten}, ${p.ten}: ${vietDo(kq.ap[`${d.lk}/${d.chan}`], 'V')} so với cực âm`);
+}
+
+/** Thứ cần vẽ lên một linh kiện khi đang chạy. */
+export interface HienThi { chu: string; muc?: ThongDiep['muc']; thuocTinh?: Record<string, unknown>; quay?: number; hut?: boolean }
+export function hienThi(id: string, loai: string, ts: Record<string, string | number>, { kq, bao }: May): HienThi | null {
+  if (!kq) return null;
+  const s = kq.lk[id], xau = bao.filter((b) => b.lk === id && b.muc !== 'goi-y')[0]?.muc;
+  const h: HienThi = { chu: '', ...(xau && { muc: xau }) };
+  const ap = (c: string) => kq.ap[`${id}/${c}`] ?? 0;
+  if (s) h.chu = vietDo(Math.abs(s.i) < 1e-6 ? 0 : s.i, 'A');
+  const coDien = s && Math.abs(s.u) > 2.9;
+  switch (loai) {
+    case 'led': { const sang = s.i > 5e-4; h.thuocTinh = { value: sang, brightness: sang ? Math.round(Math.min(1, 0.25 + 0.75 * Math.sqrt(s.i / 0.02)) * 50) / 50 : 0 }; break; }
+    case 'tu-dien': h.chu = vietDo(s.u, 'V'); break;
+    case 'dong-co-dc': { const v = Math.round((s.u / Number(ts.dienAp)) * 100); h.quay = Math.abs(v) < 5 ? 0 : v; h.chu = h.quay ? `${Math.abs(v)}% tốc độ${v < 0 ? ', quay ngược' : ''}` : 'đứng yên'; break; }
+    case 'relay': h.hut = kq.bat[id]; h.chu = h.hut ? 'đang hút' : 'đang nhả'; break;
+    case 'arduino-uno': h.thuocTinh = { ledPower: kq.bat[id], led13: ap('D13') - ap('GND1') > 1.5 }; h.chu = kq.bat[id] ? 'có điện' : 'chưa có điện'; break;
+    case 'esp32': h.thuocTinh = { ledPower: kq.bat[id], led1: ap('D2') - ap('GND1') > 1.2 }; h.chu = kq.bat[id] ? 'có điện' : 'chưa có điện'; break;
+    case 'cam-bien-sang': h.thuocTinh = { ledPower: coDien, ledDO: coDien && kq.bat[id] }; h.chu = `${ts.anhSang} lux`; break;
+    case 'cam-bien-nhiet': h.chu = `${ts.nhietDo} °C, ${ts.doAm}%`; break;
+    case 'cam-bien-khoang-cach': h.chu = `${ts.khoangCach} cm`; break;
+  }
+  h.chu = h.chu.replace(/(\d)\.(\d)/g, '$1,$2');
+  return h;
+}
+export const laViDieuKhien = (loai: string) => loai in VI_DIEU_KHIEN;

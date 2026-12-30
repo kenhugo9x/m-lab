@@ -30,7 +30,7 @@ export function ThuVien({ dong }: { dong(): void }) {
     if (boBam.current) { boBam.current = false; return; }
     const r = document.querySelector('[data-vung=ban]')!.getBoundingClientRect();
     datLen(l, r.x + r.width / 2, r.y + r.height / 2);
-    dungKho.getState().bao(`Đã đặt ${l.ten} lên bàn.`);
+    if (!dungKho.getState().khoa) dungKho.getState().bao(`Đã đặt ${l.ten} lên bàn.`);
     dong();
   };
 

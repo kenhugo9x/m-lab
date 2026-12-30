@@ -1,8 +1,9 @@
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import type { NutLK } from '../kieu';
 import { kichThuoc, timLinhKien, viTriChan } from '../linh-kien/danh-muc';
 import { HinhLinhKien } from '../linh-kien/hinh';
+import { bamChan, dungMay, giuNut, hienThi, type HienThi } from '../mo-phong';
 import { dungKho } from '../trang-thai';
 
 const huong = (x: number, y: number, r: number, c: number) => {
@@ -15,11 +16,23 @@ export const NutLinhKien = memo(({ id, data, selected }: NodeProps<NutLK>) => {
   const { rong, cao } = kichThuoc(l, data.xoay);
   const capNhat = useUpdateNodeInternals();
   const dangNoi = dungKho((s) => (s.dangNoi?.lk === id ? s.dangNoi.chan : null));
+  // Đổi thành chữ để chỉ vẽ lại linh kiện này khi thứ nhìn thấy thật sự đổi
+  const chu = dungMay((s) => (s.kq ? JSON.stringify(hienThi(id, data.loai, data.thongSo, s)) : ''));
+  const chay = useMemo(() => (chu ? (JSON.parse(chu) as HienThi) : null), [chu]);
+  const dieuKhien = !chay ? {} : data.loai === 'cong-tac' ? {
+    role: 'switch', 'aria-checked': data.thongSo.trangThai === 'dong', 'aria-label': data.ten,
+    onClick: () => dungKho.getState().suaNut(id, { thongSo: { trangThai: data.thongSo.trangThai === 'dong' ? 'mo' : 'dong' } }),
+  } : data.loai === 'nut-nhan' ? {
+    role: 'button', 'aria-label': `Giữ để nhấn ${data.ten}`,
+    onPointerDown: (e: React.PointerEvent) => { e.currentTarget.setPointerCapture(e.pointerId); giuNut(id, true); },
+    onPointerUp: () => giuNut(id, false), onPointerCancel: () => giuNut(id, false), onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  } : {};
+  const batDuoc = 'role' in dieuKhien;
   useEffect(() => capNhat(id), [id, data.xoay, capNhat]);
   return (
-    <div className={`nut-lk${selected ? ' chon' : ''}`} style={{ width: rong, height: cao }}>
+    <div className={`nut-lk${selected ? ' chon' : ''}${chay?.muc ? ` co-${chay.muc}` : ''}${batDuoc ? ' bam-duoc nopan nodrag' : ''}`} style={{ width: rong, height: cao }} {...dieuKhien}>
       <div className="hinh" style={{ width: l.rong, height: l.cao, transform: `translate(-50%,-50%) rotate(${data.xoay}deg)` }}>
-        <HinhLinhKien loai={data.loai} thongSo={data.thongSo} />
+        <HinhLinhKien loai={data.loai} thongSo={data.thongSo} chay={chay} />
       </div>
       {l.chan.map((p) => {
         const { x, y } = viTriChan(l, p, data.xoay);
@@ -28,11 +41,11 @@ export const NutLinhKien = memo(({ id, data, selected }: NodeProps<NutLK>) => {
             key={p.id} id={p.id} type="source" position={huong(x, y, rong, cao)}
             className={`chan ${p.loai}${dangNoi === p.id ? ' dang-noi' : ''}`}
             style={{ left: x, top: y }} title={`${data.ten}: ${p.ten}`} aria-label={`${data.ten}, ${p.ten}`}
-            onClick={(e) => { e.stopPropagation(); dungKho.getState().bamChan({ lk: id, chan: p.id }); }}
+            onClick={(e) => { e.stopPropagation(); bamChan({ lk: id, chan: p.id }); }}
           />
         );
       })}
-      <div className="nhan">{data.ten}</div>
+      <div className="nhan">{chay?.muc && <i>!</i>}<span>{data.ten}</span>{chay?.chu && <em>{chay.chu}</em>}</div>
     </div>
   );
 });

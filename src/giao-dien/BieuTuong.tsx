@@ -12,6 +12,8 @@ const NET: Record<string, string> = {
   'ket-qua': 'M3 12h4l3-8 4 16 3-8h4',
   'tro-ly': 'M4 5h16v11H11l-5 4v-4H4zM9 9h6M9 12h4',
   bai: 'M4 6h6l2 2h8v11H4z',
+  chay: 'M7 4l13 8-13 8z',
+  dung: 'M6 6h12v12H6z',
   dong: 'M6 6l12 12M18 6L6 18',
 };
 export const BieuTuong = ({ ten }: { ten: string }) => (

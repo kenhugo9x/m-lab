@@ -1,20 +1,59 @@
+import { useEffect, useRef } from 'react';
+import { chay, dungMay } from '../mo-phong';
+import { VI_DIEU_KHIEN } from '../tinh-toan/mach';
+import { vietDo } from '../tinh-toan/so-do';
 import { dungKho } from '../trang-thai';
+
+const TEN_MUC = { loi: 'Lỗi', 'canh-bao': 'Cảnh báo', 'goi-y': 'Gợi ý' };
 
 export function KetQua() {
   const { nut, day, chonMot } = dungKho();
-  const daNoi = new Set(day.flatMap((d) => [d.source, d.target]));
-  const chua = nut.filter((n) => !daNoi.has(n.id));
+  const { trangThai, kq, bao, manHinh, loi } = dungMay();
+  const cuoi = useRef<HTMLOListElement>(null);
+  useEffect(() => { const o = cuoi.current; if (o) o.scrollTop = o.scrollHeight; }, [manHinh]);
+
+  if (!kq) {
+    const daNoi = new Set(day.flatMap((d) => [d.source, d.target]));
+    const chua = nut.filter((n) => !daNoi.has(n.id));
+    return (
+      <div className="noi-dung ket-qua">
+        <div>
+          <h3>Thông tin bài</h3>
+          <p><b>{nut.length}</b> linh kiện, <b>{day.length}</b> dây nối.</p>
+          {chua.length > 0 && <p>Chưa nối dây: {chua.map((n) => <button key={n.id} className="the" onClick={() => chonMot(n.id)}>{n.data.ten}</button>)}</p>}
+          {nut.length > 0 && !chua.length && <p>Linh kiện nào cũng đã có ít nhất một dây nối.</p>}
+        </div>
+        <div>
+          <h3>Kết quả mô phỏng</h3>
+          {loi ? <p className="tin loi">{loi}</p> : <p>{trangThai === 'nap' ? 'Đang mở bộ tính mạch…' : 'Bấm Chạy để tính điện áp, dòng điện và kiểm tra lỗi đấu nối.'}</p>}
+          {trangThai === 'dung' && nut.length > 0 && <button className="chinh" onClick={() => void chay()}>Chạy mô phỏng</button>}
+        </div>
+      </div>
+    );
+  }
+  const bang = nut.filter((n) => kq.lk[n.id]);
+  const coBo = nut.some((n) => VI_DIEU_KHIEN[n.data.loai]);
   return (
     <div className="noi-dung ket-qua">
       <div>
-        <h3>Thông tin bài</h3>
-        <p><b>{nut.length}</b> linh kiện, <b>{day.length}</b> dây nối.</p>
-        {chua.length > 0 && <p>Chưa nối dây: {chua.map((n) => <button key={n.id} className="the" onClick={() => chonMot(n.id)}>{n.data.ten}</button>)}</p>}
-        {nut.length > 0 && !chua.length && <p>Linh kiện nào cũng đã có ít nhất một dây nối.</p>}
+        <h3>Kiểm tra đấu nối</h3>
+        {!bao.length && <p className="tin tot">Không thấy lỗi đấu nối.</p>}
+        {bao.map((b) => (
+          <button key={`${b.lk}${b.tieuDe}`} className={`tin ${b.muc}`} disabled={!b.lk} onClick={() => b.lk && chonMot(b.lk)}><b>{TEN_MUC[b.muc]}: {b.tieuDe}</b><span>{b.chiTiet}</span></button>
+        ))}
+        <p className="mo">M-Lab kiểm tra theo giới hạn thường gặp của linh kiện. Mạch thật còn phụ thuộc chất lượng linh kiện và mối nối.</p>
       </div>
       <div>
-        <h3>Kết quả mô phỏng</h3>
-        <p className="chua-co"><b>Chưa mô phỏng được.</b> Bộ tính điện áp, dòng điện và cảnh báo đấu sai sẽ có ở Giai đoạn 2. Hiện M-Lab chưa biết mạch của bạn đúng hay sai.</p>
+        {coBo && (<>
+          <h3>Màn hình chương trình</h3>
+          {manHinh.length ? <ol className="man-hinh" ref={cuoi}>{manHinh.map((d, i) => <li key={i}>{d.chu}</li>)}</ol> : <p className="mo">Dùng khối “ghi ra màn hình” để xem số đo ở đây.</p>}
+        </>)}
+        <h3>Số đo</h3>
+        {bang.length ? (
+          <table><thead><tr><th>Linh kiện</th><th>Điện áp</th><th>Dòng điện</th><th>Công suất</th></tr></thead>
+            <tbody>{bang.map((n) => { const s = kq.lk[n.id]; return <tr key={n.id}><th scope="row"><button onClick={() => chonMot(n.id)}>{n.data.ten}</button></th><td>{vietDo(s.u, 'V')}</td><td>{vietDo(Math.abs(s.i) < 1e-6 ? 0 : s.i, 'A')}</td><td>{vietDo(Math.abs(s.p) < 1e-5 ? 0 : s.p, 'W')}</td></tr>; })}</tbody></table>
+        ) : <p className="mo">Bài này chưa có linh kiện nào đo được.</p>}
+        <p className="mo">Bấm vào một chân trên bàn để xem điện áp tại đó.</p>
       </div>
     </div>
   );
