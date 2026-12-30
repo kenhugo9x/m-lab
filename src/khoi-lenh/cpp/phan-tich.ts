@@ -214,5 +214,7 @@ export function phanTich(tu: Tu[], bo: string, thuVien: Set<string>): ChuongTrin
     if (k.kieu !== kieu || k.thamChieu) i -= 1;
     const ds: BienKhai[] = []; do ds.push(docBien(kieu)); while (an(',')); can(';'); ct.toanCuc.push({ t: 'khai', ds, hang, dong });
   }
+  // Giá trị mặc định của tham số có thể nằm ở dòng khai báo trước
+  for (const h of ct.ham) if (h.than) { const k = ct.ham.find((x) => !x.than && x.ten === h.ten && x.ts.length === h.ts.length); k?.ts.forEach((t, j) => { h.ts[j].dau ??= t.dau; }); }
   return ct;
 }

@@ -73,8 +73,9 @@ export function DienThoai() {
       <label className="hang-dt"><span>WiFi</span><select value={mangNay} onChange={(e) => chonMang(e.target.value)}><option value="router">{ROUTER.ten} (mạng nhà, ảo)</option>{ap.map((s) => <option key={s.id} value={s.id}>{s.ap!.ten} ({s.ten} phát)</option>)}</select></label>
       {cho?.ap && <form className="hang-dt" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get('mk'); if (v === cho.ap!.matKhau) { datMang(cho.id); datHoiMk(''); datTrang(null); } else { datHoiMk(''); datTrang({ url: '', loi: `Sai mật khẩu của mạng ${cho.ap!.ten}. Mật khẩu nằm trong chương trình của ${cho.ten}.` }); } }}><input name="mk" aria-label={`Mật khẩu của ${cho.ap.ten}`} placeholder={`Mật khẩu của ${cho.ap.ten}`} autoFocus autoComplete="off" autoCapitalize="off" /><button>Nối</button></form>}
       <form className="hang-dt" onSubmit={(e) => { e.preventDefault(); if (url.trim()) void mo(url.trim()); }}><input value={url} onChange={(e) => datUrl(e.target.value)} aria-label="Địa chỉ trang web" placeholder="http://…" inputMode="url" autoComplete="off" autoCapitalize="off" /><button>Mở</button></form>
-      {thay.length > 0 ? <div className="hang-dt">{thay.map((s) => <button key={s.id} className="the" onClick={() => void mo(`http://${s.ip}/`)}>{s.ten}: {s.ip}</button>)}</div>
+      {thay.length > 0 ? <div className="hang-dt">{thay.map((s) => <button key={s.id} className="the" disabled={!s.web} onClick={() => void mo(`http://${s.ip}/`)}>{s.ten}: {s.ip}</button>)}</div>
         : <p className="mo">Chưa thấy ESP32 nào trong mạng này. Mạng nhà ảo có tên {ROUTER.ten}, mật khẩu {ROUTER.matKhau}.</p>}
+      {thay.length > 0 && !thay.some((s) => s.web) && <p className="mo">Đã thấy ESP32, nhưng chương trình chưa mở trang web (lệnh server.begin).</p>}
       {trang && <div className={`trang-web${dangTai ? ' tai' : ''}`}>
         {trang.loi ? <p className="tin canh-bao">{trang.loi}</p> : trang.noiDung !== undefined ? <iframe ref={khung} title="Trang web của ESP32" sandbox="allow-scripts allow-forms" srcDoc={trang.noiDung} /> : <pre>{trang.chu}</pre>}
       </div>}

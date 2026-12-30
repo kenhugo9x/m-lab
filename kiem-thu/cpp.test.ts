@@ -60,6 +60,7 @@ describe('Tính toán đúng như bo mạch', () => {
     expect(in_('int a[] = {5, 2, 9}; sap(a, 3); for (int x : a) { Serial.print(x); Serial.print(" "); }', undefined, 'void sap(int m[], int n) { for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (m[j] < m[i]) { int t = m[i]; m[i] = m[j]; m[j] = t; } }')).toBe('2 5 9');
     expect(in_('int m[2][3] = {{1,2,3},{4,5,6}}; Serial.println(m[1][2] + sizeof(m) / sizeof(m[0]));')).toBe('8');
     expect(in_('Den d = {13, true}; Den e = d; e.chan = 5; ds[1].chan = 7; Serial.print(d.chan); Serial.print(e.chan); Serial.print(ds[1].chan); Serial.print(d.ten);', undefined, 'struct Den { int chan; bool bat; String ten = "x"; };\nDen ds[2];')).toBe('1357x');
+    expect(in_('Serial.println(cong(2)); Serial.println(cong(2, 3));', undefined, 'int cong(int a, int b = 10);\nint cong(int a, int b) { return a + b; }')).toBe('12\n5');
     expect(in_('dem(); dem(); Serial.println(dem());', undefined, 'int dem() { static int n = 0; n++; return n; }')).toBe('3');
     expect(in_('Trang t = CHAY; Serial.println(t == CHAY ? "chay" : "nghi"); Serial.println(XONG);', undefined, 'enum Trang { NGHI, CHAY, XONG = 9 };')).toBe('chay\n9');
   });
