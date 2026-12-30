@@ -5,7 +5,7 @@ export interface Tu { loai: 'ten' | 'so' | 'chu' | 'ky-tu' | 'dau' | 'het'; chu:
 
 export const THU_VIEN: Record<string, string[]> = {
   chung: ['Arduino.h', 'DHT.h', 'math.h', 'string.h', 'stdio.h', 'stdlib.h', 'stdint.h', 'Adafruit_Sensor.h'],
-  esp32: [] as string[],
+  esp32: ['WiFi.h', 'WebServer.h'] as string[],
 };
 const DAU = ['<<=', '>>=', '...', '::', '->', '++', '--', '<<', '>>', '<=', '>=', '==', '!=', '&&', '||', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', ...'+-*/%=<>!&|^~?:;,.(){}[]'];
 const THOAT: Record<string, string> = { n: '\n', t: '\t', r: '\r', '0': '\0', '\\': '\\', '"': '"', "'": "'" };

@@ -1,10 +1,11 @@
 import type { Lenh as LenhMay } from '../thong-dich';
 import { chanTuSo } from '../chan';
-import { PhepTinh, dinhDang, laChu, laSo, o, tenKieu, type O } from './gia-tri';
+import { WL } from '../../tinh-toan/song';
+import { PhepTinh, dinhDang, laChu, laSo, o, sangByte, tenKieu, tuByte, type O } from './gia-tri';
 import { LoiMa } from './tach-tu';
 
 /** Những gì một hàm có sẵn cần biết về chương trình đang chạy */
-export interface Canh { t: PhepTinh; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, number>; serial: { mo: boolean; cho: number }; goi(ham: O, ts: O[]): Gen<O> }
+export interface Canh { t: PhepTinh; wifi: boolean; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, number>; serial: { mo: boolean; cho: number }; goi(ham: O, ts: O[]): Gen<O> }
 export type Gen<T> = Generator<LenhMay, T, any>;
 export interface HamCoSan { n: [number, number]; chay(c: Canh, ts: O[]): Gen<O> | O; bo?: 'esp32' | 'arduino-uno'; mau: string }
 
@@ -24,13 +25,16 @@ function* datChan(c: Canh, chan: string, kieu: 'ra' | 'vao' | 'keo' | 'keo-xuong
 }
 function* ghi(c: Canh, chan: string, muc: number): Gen<void> { c.muc.set(chan, muc); yield { ghi: chan, muc }; }
 
+const HTTP = { HTTP_ANY: 0, HTTP_GET: 1, HTTP_POST: 2, HTTP_PUT: 3, HTTP_DELETE: 4 };
 export const INPUT = 0, OUTPUT = 1, PULLUP = 2, PULLDOWN = 9;
-export function hangSo(bo: string): Record<string, O> {
+export function hangSo(bo: string, thuVien = new Set<string>()): Record<string, O> {
   const esp = bo === 'esp32', INT = esp ? 'i32' : 'i16', T = esp ? 'f64' : 'f32';
   const nguyen: Record<string, number> = { HIGH: 1, LOW: 0, INPUT, OUTPUT, INPUT_PULLUP: PULLUP, ...(esp && { INPUT_PULLDOWN: PULLDOWN }), LED_BUILTIN: esp ? 2 : 13, DEC: 10, HEX: 16, OCT: 8, BIN: 2, DHT11: 11, DHT12: 12, DHT21: 21, AM2301: 21, DHT22: 22, AM2302: 22, INT_MAX: esp ? 2147483647 : 32767, RAND_MAX: esp ? 2147483647 : 32767 };
   (esp ? [36, , , 39, 32, 33, 34, 35] : [14, 15, 16, 17, 18, 19]).forEach((n, i) => { if (n !== undefined) nguyen[`A${i}`] = n; });
+  if (esp && thuVien.has('WiFi.h')) Object.assign(nguyen, WL, { WIFI_OFF: 0, WIFI_STA: 1, WIFI_AP: 2, WIFI_AP_STA: 3 });
+  if (esp && thuVien.has('WebServer.h')) Object.assign(nguyen, HTTP);
   const thuc: Record<string, number> = { PI: Math.PI, M_PI: Math.PI, HALF_PI: Math.PI / 2, TWO_PI: Math.PI * 2, DEG_TO_RAD: Math.PI / 180, RAD_TO_DEG: 180 / Math.PI, EULER: Math.E, NAN: NaN, INFINITY: Infinity };
-  return { ...Object.fromEntries(Object.entries(nguyen).map(([k, v]) => [k, o(INT, v)])), ...Object.fromEntries(Object.entries(thuc).map(([k, v]) => [k, o(T, k === 'NAN' || !esp ? Math.fround(v) : v)])), Serial: { k: { k: 'lop', ten: 'Serial' }, v: 'Serial' } };
+  return { ...Object.fromEntries(Object.entries(nguyen).map(([k, v]) => [k, o(INT, v)])), ...Object.fromEntries(Object.entries(thuc).map(([k, v]) => [k, o(T, k === 'NAN' || !esp ? Math.fround(v) : v)])), Serial: { k: { k: 'lop', ten: 'Serial' }, v: 'Serial' }, ...(esp && thuVien.has('WiFi.h') && { WiFi: { k: { k: 'lop', ten: 'WiFi' }, v: 'WiFi' } }) } as Record<string, O>;
 }
 
 const toan = (f: (x: number, y: number) => number, n: 1 | 2, mau: string): HamCoSan => ({ n: [n, n], mau, chay: (c, ts) => { const x = so(c, ts[0]), y = n === 2 ? so(c, ts[1]) : 0; return o(c.t.THUC, c.t.cat(c.t.THUC, f(x, y))); } });
@@ -59,6 +63,7 @@ export const HAM: Record<string, HamCoSan> = {
     let n = so(c, ts[0]); if (c.bo !== 'esp32' && n >= 0 && n < 6) n += 14;
     const chan = layChan(c, o('i32', n));
     if (c.bo === 'esp32' ? ![0, 2, 4, 12, 13, 14, 15, 25, 26, 27, 32, 33, 34, 35, 36, 39].includes(n) : n < 14) throw new LoiMa(c.dong, `Chân ${chan} không đọc được mức điện áp. ${c.bo === 'esp32' ? 'Hãy dùng chân 32, 33, 34, 35, VP hoặc VN' : 'Hãy dùng A0 đến A5'}.`);
+    if (c.wifi && n < 32) throw new LoiMa(c.dong, `Khi đang dùng WiFi, chân ${chan} của ESP32 không đo điện áp được. Hãy chuyển sang chân 32, 33, 34, 35, VP hoặc VN.`);
     if (!c.chan.has(chan)) yield* datChan(c, chan, 'vao'); return o(c.t.INT, yield { hoi: 'analog', chan }); } },
   analogWrite: { n: [2, 2], mau: 'analogWrite(chân, 0 đến 255)', *chay(c, ts) {
     const chan = layChan(c, ts[0]), v = Math.min(255, Math.max(0, so(c, ts[1]))); yield* datChan(c, chan, 'ra');
@@ -177,3 +182,44 @@ export const CACH: Record<string, Record<string, CachGoi>> = {
 export const TAO: Record<string, { n: [number, number]; mau: string; tao(c: Canh, ts: O[]): any }> = {
   DHT: { n: [2, 3], mau: 'DHT dht(chân, DHT22)', tao: (c, ts) => { if (so(c, ts[1]) !== 22) throw new LoiMa(c.dong, 'M-Lab chỉ có cảm biến DHT22. Hãy đổi loại cảm biến trong mã thành DHT22.'); return { chan: layChan(c, ts[0]), mo: false }; } },
 };
+
+// ---- WiFi và máy chủ web của ESP32 ----
+const song = (viec: string, ...ts: unknown[]): LenhMay => ({ hoi: 'song', viec, ts });
+const utf = (c: Canh, x: O | undefined) => (x ? tuByte(chuTu(c, x)) : '');
+const dia = (s: string): O => ({ k: { k: 'lop', ten: 'IPAddress' }, v: s.split('.').map(Number) });
+CACH.IPAddress = { toString: <CachGoi>{ n: [0, 0], mau: 'toString()', chay: (_, g) => chuoi(g.v.join('.')) } };
+TAO.IPAddress = { n: [4, 4], mau: 'IPAddress ip(192, 168, 1, 50)', tao: (c, ts) => ts.map((x) => so(c, x) & 255) };
+CACH.WiFi = {
+  begin: { n: [1, 2], mau: 'begin("tên WiFi", "mật khẩu")', *chay(c, _, ts) { c.wifi = true; return o('i32', yield song('noi', utf(c, ts[0]), utf(c, ts[1]))); } },
+  status: { n: [0, 0], mau: 'status()', *chay() { return o('i32', yield song('tinh-trang')); } }, isConnected: { n: [0, 0], mau: 'isConnected()', *chay() { return o('bool', +((yield song('tinh-trang')) === WL.WL_CONNECTED)); } },
+  waitForConnectResult: { n: [0, 1], mau: 'waitForConnectResult()', *chay() { let s = 6; for (let i = 0; i < 100 && (s = yield song('tinh-trang')) === 6; i++) yield { cho: 100 }; return o('i32', s); } },
+  mode: { n: [1, 1], mau: 'mode(WIFI_STA)', *chay(c, _, ts) { const m = so(c, ts[0]); c.wifi = m > 0; if (!(m & 1)) yield song('ngat'); if (!(m & 2)) yield song('ngat-ap'); return o('bool', 1); } },
+  localIP: { n: [0, 0], mau: 'localIP()', *chay() { return dia(yield song('ip')); } }, softAPIP: { n: [0, 0], mau: 'softAPIP()', *chay() { return dia(yield song('ip-ap')); } },
+  softAP: { n: [1, 2], mau: 'softAP("tên WiFi", "mật khẩu")', *chay(c, _, ts) { c.wifi = true; const mk = utf(c, ts[1]); if (mk && mk.length < 8) throw new LoiMa(c.dong, 'Mật khẩu WiFi phải có ít nhất 8 ký tự, nếu không ESP32 sẽ không phát WiFi.'); return o('bool', yield song('phat', utf(c, ts[0]), mk)); } }, softAPdisconnect: { n: [0, 1], mau: 'softAPdisconnect()', *chay() { yield song('ngat-ap'); return o('bool', 1); } },
+  disconnect: { n: [0, 2], mau: 'disconnect()', *chay() { yield song('ngat'); return o('bool', 1); } }, reconnect: { n: [0, 0], mau: 'reconnect()', *chay() { return o('bool', yield song('noi-lai')); } },
+  SSID: { n: [0, 1], mau: 'SSID()', *chay(c, _, ts) { return chuoi(sangByte(ts[0] ? (yield song('quet'))[so(c, ts[0])] ?? '' : yield song('ten'))); } }, RSSI: { n: [0, 1], mau: 'RSSI()', *chay() { return o('i32', -52); } }, macAddress: { n: [0, 0], mau: 'macAddress()', *chay() { return chuoi(yield song('mac')); } },
+  scanNetworks: { n: [0, 0], mau: 'scanNetworks()', *chay(c) { c.wifi = true; yield { cho: 2000 }; return o('i32', (yield song('quet')).length); } }, setHostname: { n: [1, 1], mau: 'setHostname("tên")', chay: () => o('bool', 1) }, setSleep: { n: [1, 1], mau: 'setSleep(false)', chay: () => o('bool', 1) }, setAutoReconnect: { n: [1, 1], mau: 'setAutoReconnect(true)', chay: () => o('bool', 1) },
+};
+const traWeb = function* (c: Canh, g: O, ts: O[]): Gen<O> {
+  const v = g.v; if (!v.khach) return RONG;
+  const r = { ma: so(c, ts[0]), loai: utf(c, ts[1]) || 'text/html', than: utf(c, ts[2]), chuyen: v.dau.location }; v.khach = null; v.dau = {}; yield song('tra-khach', r); return RONG;
+};
+const guiWeb: CachGoi = { n: [1, 3], mau: 'send(200, "text/html", trang)', chay: traWeb };
+const thamSo = (c: Canh, g: O, x: O) => { const ds: [string, string][] = g.v.khach?.ts ?? []; return laChu(x.k) ? ds.find(([t]) => t === utf(c, x)) : ds[so(c, x)]; };
+CACH.WebServer = {
+  on: { n: [2, 3], mau: 'on("/đường-dẫn", hàm)', chay: (c, g, ts) => { const h = ts[ts.length - 1]; if (h.k.k !== 'ham') throw new LoiMa(c.dong, 'Giá trị cuối của server.on phải là tên một hàm, không có dấu ngoặc ( ).'); g.v.duong.push({ duong: utf(c, ts[0]), cach: ts[2] ? so(c, ts[1]) : 0, ham: h }); return RONG; } },
+  onNotFound: { n: [1, 1], mau: 'onNotFound(hàm)', chay: (_, g, ts) => { g.v.khong = ts[0]; return RONG; } },
+  begin: { n: [0, 0], mau: 'begin()', *chay(c, g) { if (!c.wifi) throw new LoiMa(c.dong, 'Phải bật WiFi (WiFi.begin hoặc WiFi.softAP) trước khi gọi server.begin().'); yield song('mo-may', g.v.cong); return RONG; } }, stop: { n: [0, 0], mau: 'stop()', *chay(_, g) { yield song('dong-may', g.v.cong); return RONG; } }, close: { n: [0, 0], mau: 'close()', *chay(_, g) { yield song('dong-may', g.v.cong); return RONG; } },
+  handleClient: { n: [0, 0], mau: 'handleClient()', *chay(c, g) {
+    const k = yield song('xem-khach', g.v.cong); if (!k) return RONG;
+    g.v.khach = k; g.v.dau = {};
+    const cach = k.cach === 'POST' ? 2 : 1, d = g.v.duong.find((x: any) => x.duong === k.duong && (!x.cach || x.cach === cach)), h = d?.ham ?? g.v.khong;
+    if (h) yield* c.goi(h, []); else yield* traWeb(c, g, [o('i32', 404), o('cstr', 'text/plain'), o('cstr', sangByte(`Not found: ${k.duong}`))]);
+    if (g.v.khach) { g.v.khach = null; yield song('het-khach'); }
+    return RONG;
+  } },
+  send: guiWeb, send_P: guiWeb, sendHeader: { n: [2, 3], mau: 'sendHeader("Location", "/")', chay: (c, g, ts) => { g.v.dau[utf(c, ts[0]).toLowerCase()] = utf(c, ts[1]); return RONG; } },
+  arg: { n: [1, 1], mau: 'arg("tên")', chay: (c, g, ts) => chuoi(sangByte(thamSo(c, g, ts[0])?.[1] ?? '')) }, hasArg: { n: [1, 1], mau: 'hasArg("tên")', chay: (c, g, ts) => o('bool', +!!thamSo(c, g, ts[0])) }, args: { n: [0, 0], mau: 'args()', chay: (_, g) => o('i32', g.v.khach?.ts.length ?? 0) }, argName: { n: [1, 1], mau: 'argName(i)', chay: (c, g, ts) => chuoi(sangByte(thamSo(c, g, ts[0])?.[0] ?? '')) },
+  uri: { n: [0, 0], mau: 'uri()', chay: (_, g) => chuoi(sangByte(g.v.khach?.duong ?? '')) }, method: { n: [0, 0], mau: 'method()', chay: (_, g) => o('i32', g.v.khach?.cach === 'POST' ? 2 : 1) },
+};
+TAO.WebServer = { n: [0, 1], mau: 'WebServer server(80)', tao: (c, ts) => ({ cong: ts[0] ? so(c, ts[0]) : 80, duong: [], khong: null, khach: null, dau: {} }) };

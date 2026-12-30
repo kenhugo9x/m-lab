@@ -1,5 +1,6 @@
 import type { BanThietKe, ChuongTrinh, Khoi, NutLK } from '../kieu';
 import { camVao, viTriLo } from '../linh-kien/cam-bang';
+import { ROUTER } from '../tinh-toan/song';
 import { thongSoMacDinh, timLinhKien, viTriChan } from '../linh-kien/danh-muc';
 
 const so = (NUM: number) => ({ shadow: { type: 'math_number', fields: { NUM } } });
@@ -7,6 +8,7 @@ const noi = (...ds: Khoi[]): { block: Khoi } => ({ block: ds.reduceRight((sau, k
 const ghi = (CHAN: string, MUC: 'BAT' | 'TAT'): Khoi => ({ type: 'ml_ghi', fields: { CHAN, MUC } });
 const cho = (s: number): Khoi => ({ type: 'ml_cho', inputs: { S: so(s) } });
 const chuongTrinh = (...lap: Khoi[]): ChuongTrinh => ({ blocks: { languageVersion: 0, blocks: [{ type: 'ml_chinh', x: 20, y: 20, inputs: { LAP: noi(...lap) } }] } });
+const chuongTrinhDau = (dau: Khoi[], ...lap: Khoi[]): ChuongTrinh => { const c = chuongTrinh(...lap); c.blocks!.blocks![0].inputs!.DAU = noi(...dau); return c; };
 
 type LK = [ten: string, loai: string, x: number, y: number, thongSo?: Record<string, string | number>, ct?: ChuongTrinh];
 /** Cắm sẵn vào bảng: [mã linh kiện, lỗ của chân thứ nhất] */
@@ -89,5 +91,15 @@ export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [
       )],
       ['R1', 'dien-tro', 60, 90], ['LED1', 'led', 190, 40], ['HC1', 'cam-bien-khoang-cach', 330, 20],
     ], ['u1', 'D13', 'r1', '1', CAM], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'u1', 'GND1', DEN], ['hc1', 'vcc', 'u1', '5V', DO], ['hc1', 'gnd', 'u1', 'GND2', DEN], ['hc1', 'trig', 'u1', 'D9', XANH], ['hc1', 'echo', 'u1', 'D10', CAM]),
+  },
+  {
+    ten: 'Mẫu: Bật đèn bằng điện thoại qua WiFi', moTa: 'ESP32 nối WiFi ảo và mở một trang web có hai nút. Bấm Chạy rồi mở bảng Kết quả để dùng điện thoại ảo.',
+    tao: () => ban([
+      ['U1', 'esp32', 0, 0, {}, chuongTrinhDau([{ type: 'ml_wifi_noi', fields: { TEN: ROUTER.ten, MK: ROUTER.matKhau } }],
+        { type: 'controls_if', inputs: { IF0: { block: { type: 'ml_web_nut', fields: { CHU: 'Bật đèn' } } }, DO0: noi(ghi('D4', 'BAT')) } },
+        { type: 'controls_if', inputs: { IF0: { block: { type: 'ml_web_nut', fields: { CHU: 'Tắt đèn' } } }, DO0: noi(ghi('D4', 'TAT')) } },
+        { type: 'ml_web_so', fields: { CHU: 'Nhiệt độ' }, inputs: { V: { block: { type: 'ml_nhiet', fields: { LOAI: 'NHIET', CHAN: 'D15' } } } } })],
+      ['R1', 'dien-tro', 170, 130], ['LED1', 'led', 330, 60], ['DHT1', 'cam-bien-nhiet', 180, 200],
+    ], ['u1', 'D4', 'r1', '1', CAM], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'u1', 'GND1', DEN], ['u1', '3V3', 'dht1', 'vcc', DO], ['u1', 'GND1', 'dht1', 'gnd', DEN], ['dht1', 'sda', 'u1', 'D15', XANH]),
   },
 ];

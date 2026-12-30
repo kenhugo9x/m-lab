@@ -3,13 +3,14 @@ import { chay, dungMay, guiChu } from '../mo-phong';
 import { VI_DIEU_KHIEN } from '../tinh-toan/mach';
 import { dienTro, vietDo } from '../tinh-toan/so-do';
 import { BieuDoTu } from './BieuDoTu';
+import { DienThoai } from './DienThoai';
 import { dungKho } from '../trang-thai';
 
 const TEN_MUC = { loi: 'Lỗi', 'canh-bao': 'Cảnh báo', 'goi-y': 'Gợi ý' };
 
 export function KetQua() {
   const { nut, day, chonMot } = dungKho();
-  const { trangThai, kq, bao, manHinh, loi, doThi } = dungMay();
+  const { trangThai, kq, bao, manHinh, loi, doThi, song } = dungMay();
   const cuoi = useRef<HTMLOListElement>(null);
   useEffect(() => { const o = cuoi.current; if (o) o.scrollTop = o.scrollHeight; }, [manHinh]);
 
@@ -46,6 +47,7 @@ export function KetQua() {
         <p className="mo">M-Lab kiểm tra theo giới hạn thường gặp của linh kiện. Mạch thật còn phụ thuộc chất lượng linh kiện và mối nối.</p>
       </div>
       <div>
+        {song.length > 0 && <DienThoai />}
         {coBo && (<>
           <h3>Màn hình chương trình</h3>
           {manHinh.length ? <ol className="man-hinh" ref={cuoi}>{manHinh.map((d, i) => <li key={i}>{d.chu}</li>)}</ol> : <p className="mo">Dùng khối “ghi ra màn hình”, hoặc Serial.println trong mã C++, để xem số đo ở đây.</p>}

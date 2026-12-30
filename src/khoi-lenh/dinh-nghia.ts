@@ -1,6 +1,7 @@
 import * as Blockly from 'blockly/core';
 import * as vi from 'blockly/msg/vi';
 import 'blockly/blocks';
+import { ROUTER } from '../tinh-toan/song';
 import { dsChan, type ViecChan } from './chan';
 
 Blockly.setLocale(Object.fromEntries(Object.entries(vi as unknown as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string').map(([k, v]) => [k, v.replace(/mảnh/g, 'khối').replace(/Mảnh/g, 'Khối')])));
@@ -10,7 +11,7 @@ let boHienTai = 'arduino-uno';
 export const datBo = (bo: string) => { boHienTai = bo; };
 const chan = (viec: ViecChan) => () => dsChan(boHienTai, viec).map((c) => [c, c] as [string, string]);
 const oChan = (viec: ViecChan) => new Blockly.FieldDropdown(chan(viec));
-const MAU = { chinh: 160, ra: 20, vao: 210, cam: 280, cho: 45 };
+const MAU = { chinh: 160, ra: 20, vao: 210, cam: 280, cho: 45, song: 190 };
 
 type K = Blockly.Block;
 const lenh = (k: K, mau: number, goi: string) => { k.setPreviousStatement(true); k.setNextStatement(true); k.setColour(mau); k.setTooltip(goi); k.setInputsInline(true); };
@@ -34,6 +35,11 @@ Object.assign(Blockly.Blocks, {
   ml_analog: { init(this: K) { this.appendDummyInput().appendField('số đo ở chân').appendField(oChan('analog'), 'CHAN'); tri(this, 'Number', MAU.vao, 'Đo điện áp thành con số. Arduino Uno: 0 đến 1023. ESP32: 0 đến 4095.'); } },
   ml_nhiet: { init(this: K) { this.appendDummyInput().appendField(new Blockly.FieldDropdown([['nhiệt độ °C', 'NHIET'], ['độ ẩm %', 'AM']]), 'LOAI').appendField('từ DHT22 ở chân').appendField(oChan('nut'), 'CHAN'); tri(this, 'Number', MAU.cam, 'Nối chân SDA của DHT22 vào chân này.'); } },
   ml_cach: { init(this: K) { this.appendDummyInput().appendField('khoảng cách cm, TRIG').appendField(oChan('ra'), 'TRIG').appendField('ECHO').appendField(oChan('vao'), 'ECHO'); tri(this, 'Number', MAU.cam, 'Đọc cảm biến HC-SR04.'); } },
+  ml_wifi_noi: { init(this: K) { this.appendDummyInput().appendField('nối WiFi tên').appendField(new Blockly.FieldTextInput(ROUTER.ten), 'TEN'); this.appendDummyInput().appendField('mật khẩu').appendField(new Blockly.FieldTextInput(ROUTER.matKhau), 'MK'); lenh(this, MAU.song, `Nối vào mạng WiFi có sẵn. Trong M-Lab có mạng ảo tên ${ROUTER.ten}, mật khẩu ${ROUTER.matKhau}. Bo thật thì ghi tên WiFi nhà bạn.`); } },
+  ml_wifi_phat: { init(this: K) { this.appendDummyInput().appendField('phát WiFi tên').appendField(new Blockly.FieldTextInput('ESP32 cua toi'), 'TEN'); this.appendDummyInput().appendField('mật khẩu').appendField(new Blockly.FieldTextInput('12345678'), 'MK'); lenh(this, MAU.song, 'ESP32 tự phát một mạng WiFi riêng để điện thoại nối vào. Mật khẩu ít nhất 8 ký tự.'); } },
+  ml_wifi_xong: { init(this: K) { this.appendDummyInput().appendField('đã nối WiFi'); tri(this, 'Boolean', MAU.song, 'Đúng khi ESP32 đang nối vào một mạng WiFi.'); } },
+  ml_web_nut: { init(this: K) { this.appendDummyInput().appendField('nút web').appendField(new Blockly.FieldTextInput('Bật đèn'), 'CHU').appendField('vừa bấm'); tri(this, 'Boolean', MAU.song, 'Tạo một nút trên trang web của ESP32. Đúng một lần sau mỗi lần bấm trên điện thoại.'); } },
+  ml_web_so: { init(this: K) { this.appendValueInput('V').setCheck(['Number', 'Boolean']).appendField('hiện lên web').appendField(new Blockly.FieldTextInput('Nhiệt độ'), 'CHU').appendField('số'); lenh(this, MAU.song, 'Hiện một con số trên trang web của ESP32, tự cập nhật mỗi giây.'); } },
 });
 
 const so = (NUM: number) => ({ shadow: { type: 'math_number', fields: { NUM } } });
@@ -46,6 +52,7 @@ export const hopKhoi = (bo: string) => ({
     nhom('Chân ra', MAU.ra, k('ml_ghi', undefined, bo === 'esp32' ? { CHAN: 'D2' } : { CHAN: 'D13' }), k('ml_manh', { V: so(50) })),
     nhom('Chân vào', MAU.vao, k('ml_nut'), k('ml_doc'), k('ml_analog')),
     nhom('Cảm biến', MAU.cam, k('ml_nhiet', undefined, { CHAN: 'D4' }), k('ml_cach', undefined, bo === 'esp32' ? { TRIG: 'D5', ECHO: 'D18' } : { TRIG: 'D9', ECHO: 'D10' })),
+    ...(bo === 'esp32' ? [nhom('WiFi', MAU.song, k('ml_wifi_noi'), k('ml_wifi_phat'), k('ml_web_nut'), k('ml_web_so', { V: so(0) }), k('ml_wifi_xong'))] : []),
     nhom('Chờ, ghi', MAU.cho, k('ml_cho', { S: so(0.5) }), k('ml_in'), k('ml_in_so', { V: so(0) })),
     nhom('Nếu, lặp', 120, k('controls_if'), k('controls_ifelse'), k('logic_compare'), k('logic_operation'), k('logic_negate'), k('logic_boolean'), k('controls_repeat_ext', { TIMES: so(5) }), k('controls_whileUntil')),
     nhom('Phép tính', 230, k('math_number', undefined, { NUM: 10 }), k('math_arithmetic', { A: so(1), B: so(1) }), k('math_random_int', { FROM: so(1), TO: so(6) })),

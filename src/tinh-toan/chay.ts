@@ -1,6 +1,8 @@
 import type { BanThietKe } from '../kieu';
 import { chayChuongTrinh, cheDoChan, type Chay, type CheDo, type Cong, type Hoi, type Lenh } from '../khoi-lenh/thong-dich';
 import { LoiMa, bienDich, chayMa } from '../khoi-lenh/cpp/chay-ma';
+import { canMa, maArduino } from '../khoi-lenh/ma-arduino';
+import { ROUTER, Song, type SongHien, type TraLoi } from './song';
 import { sangByte, tuByte } from '../khoi-lenh/cpp/gia-tri';
 import { kiemTra, type ThongDiep } from './kiem-tra';
 import { RELAY, VI_DIEU_KHIEN, buocTu, chuanBi, giaiTucThoi, tocDoTu, type DienTu, giayDut, type BoNho, type BoTinh, type CheChan, type KetQua } from './mach';
@@ -13,6 +15,8 @@ const TOI_DA_CAU = 3000;
 const NGHI_TINH = 45;
 
 interface Bo { id: string; loai: string; cd: CheDo; ct: BanThietKe['linhKien'][number]['chuongTrinh']; may: Chay | null; tra: number; luc: number; hong: string;
+  /** Mã C++ sẽ chạy; null là chạy thẳng khối lệnh */
+  ma: string | null; song: Song;
   /** Lúc bo mạch khởi động, để tính millis() */
   batDau: number;
   /** Chữ gửi tới bo mà chương trình chưa đọc, từng byte */
@@ -50,7 +54,7 @@ export class MayChay {
   constructor(ban: BanThietKe, private tinh: BoTinh) {
     this.ban = ban;
     this.mach = chuanBi(ban);
-    this.bo = ban.linhKien.filter((l) => VI_DIEU_KHIEN[l.loai]).map((l) => ({ id: l.id, loai: l.loai, ct: l.chuongTrinh, cd: cheDoChan(l.chuongTrinh), may: null, tra: 0, luc: 0, hong: '', batDau: 0, den: { serial: '', bt: '' }, dongDo: null, byte: '', xung: {} }));
+    this.bo = ban.linhKien.filter((l) => VI_DIEU_KHIEN[l.loai]).map((l, i) => ({ id: l.id, loai: l.loai, ct: l.chuongTrinh, song: new Song(i), ma: l.chuongTrinh?.dung === 'ma' ? l.chuongTrinh.ma ?? '' : l.chuongTrinh && canMa(l.chuongTrinh) ? maArduino(l.chuongTrinh, l.loai) : null, cd: cheDoChan(l.chuongTrinh), may: null, tra: 0, luc: 0, hong: '', batDau: 0, den: { serial: '', bt: '' }, dongDo: null, byte: '', xung: {} }));
   }
   /** Cầu chì vừa được thay: quên việc nó đã đứt, kể cả khi đang tính dở */
   private thay = new Set<string>();
@@ -157,15 +161,16 @@ export class MayChay {
         const chay = kq.bat[b.id] && !b.hong && !!b.ct;
         if (chay && !b.may) {
           b.tra = 0; b.luc = b.batDau = this.thoiGian; b.den = { serial: '', bt: '' }; b.dongDo = null; b.byte = ''; b.xung = {}; doi = true;
-          if (b.ct!.dung === 'ma') {
-            const { ct, loi } = bienDich(b.ct!.ma ?? '', b.loai);
+          b.song.tat(); b.song = new Song(this.bo.indexOf(b));
+          if (b.ma !== null) {
+            const { ct, loi } = bienDich(b.ma, b.loai);
             if (ct) { b.may = chayMa(ct, b.loai); this.gpio = { ...this.gpio, [b.id]: {} }; }
             else b.hong = `Mã C++ có lỗi nên chưa chạy được. Dòng ${loi[0].dong}: ${loi[0].chu}`;
             continue;
           }
           b.may = chayChuongTrinh(b.ct!);
           this.gpio = { ...this.gpio, [b.id]: Object.fromEntries([...b.cd.ra.map((c) => [c, { ra: true, muc: 0 }] as const), ...b.cd.vao.map((c) => [c, { ra: false, keoLen: false }] as const), ...b.cd.keoLen.map((c) => [c, { ra: false, keoLen: true }] as const)]) };
-        } else if (!chay && b.may) { b.may = null; this.gpio = { ...this.gpio, [b.id]: {} }; doi = true; }
+        } else if (!chay && b.may) { b.may = null; b.song.tat(); b.song = new Song(this.bo.indexOf(b)); this.gpio = { ...this.gpio, [b.id]: {} }; doi = true; }
       }
       if (!doi) break;
     }
@@ -198,6 +203,30 @@ export class MayChay {
 
   /** Người dùng gửi một dòng chữ tới bo mạch */
   guiChu(id: string, cong: Cong, chu: string) { const b = this.bo.find((x) => x.id === id); if (b?.may) b.den[cong] = (b.den[cong] + sangByte(chu)).slice(-1000); }
+  /** Bo nào đang bật WiFi, để điện thoại ảo nhìn thấy */
+  song: SongHien[] = [];
+  private xemSong() {
+    const moi = this.bo.filter((b) => b.may && b.song.mo).map((b): SongHien => ({ id: b.id, ten: this.ten(b.id), ip: b.song.diaChi('router', b.id, this.thoiGian), ap: b.song.ap, web: b.song.coWeb(), noi: '' }));
+    for (const b of this.bo) b.song.troi(this.thoiGian);
+    if (JSON.stringify(moi) !== JSON.stringify(this.song)) { this.song = moi; this.lan++; }
+  }
+  /** Điện thoại ảo mở một địa chỉ. `mang` là 'router' hoặc mã bo mạch đang phát WiFi. */
+  async mo(mang: string, url: string, cach: 'GET' | 'POST' = 'GET', than = ''): Promise<TraLoi & { url: string }> {
+    for (let lan = 0; lan < 6; lan++) {
+      const u = new URL(url), b = this.bo.find((x) => x.may && x.song.diaChi(mang, x.id, this.thoiGian) === u.hostname);
+      if (!b) throw new Error(`Không tìm thấy ${u.hostname} trong mạng này. Có thể ESP32 chưa nối WiFi, hoặc điện thoại đang ở mạng khác.`);
+      const cong = Number(u.port || 80);
+      if (!b.song.coWeb(cong)) throw new Error(`Tìm thấy ${this.ten(b.id)} nhưng chưa có trang web nào đang mở. Chương trình cần gọi server.begin().`);
+      const ts = [...u.searchParams, ...(cach === 'POST' ? [...new URLSearchParams(than)] : [])] as [string, string][];
+      if (cach === 'POST' && than && !/^[^=\s{]+=/.test(than)) ts.push(['plain', than]);
+      const r = await b.song.xin({ cong, duong: decodeURIComponent(u.pathname), cach, ts }, this.thoiGian);
+      if (r.ma < 300 || r.ma > 399 || !r.chuyen) return { ...r, url: u.href };
+      url = new URL(r.chuyen, u).href; cach = 'GET'; than = '';
+    }
+    throw new Error('Trang này chuyển hướng qua lại mãi không dừng.');
+  }
+  /** Tắt hẳn máy chạy: trả lời các yêu cầu còn chờ */
+  tat() { this.bo.forEach((b) => b.song.tat()); }
   /** Bo nào đang chạy chương trình */
   get dangChay() { return this.bo.filter((b) => b.may).map((b) => b.id); }
   /** In tiếp vào dòng đang dở, gặp ký tự xuống dòng thì sang dòng mới */
@@ -212,8 +241,9 @@ export class MayChay {
     });
   }
 
-  private async dap(b: Bo, h: Hoi): Promise<number> {
+  private async dap(b: Bo, h: Hoi): Promise<any> {
     if (h.hoi === 'gio') return b.luc - b.batDau;
+    if (h.hoi === 'song') { const r = b.song.goi(h.viec, h.ts, b.luc, [ROUTER, ...this.bo.flatMap((x) => (x !== b && x.song.ap ? [x.song.ap] : []))]); return r; }
     if ('cong' in h) { const s = b.den[h.cong]; if (h.hoi === 'con') return s.length; if (h.hoi === 'doc') b.den[h.cong] = s.slice(1); return s ? s.charCodeAt(0) : -1; }
     await this.tienTu(b.luc);
     if (this.ban_doi) await this.giai();
@@ -263,7 +293,7 @@ export class MayChay {
   }
 
   private async chayBo(b: Bo) {
-    const toiDa = b.ct?.dung === 'ma' ? TOI_DA_CAU : TOI_DA_LENH;
+    const toiDa = b.ma !== null ? TOI_DA_CAU : TOI_DA_LENH;
     for (let dem = 0; b.may && b.luc <= this.thoiGian; ) {
       let l: Lenh;
       try { l = b.may.next(b.tra).value as Lenh; } catch (e) { b.hong = e instanceof LoiMa ? `Dòng ${e.dong}: ${e.message}` : (e as Error).message; b.may = null; this.gpio = { ...this.gpio, [b.id]: {} }; this.ban_doi = true; return; }
@@ -290,6 +320,7 @@ export class MayChay {
     const cu = this.baoCamBien.size, giu = this.giuLoi.size;
     for (const [k, x] of this.giuLoi) if (this.thoiGian - x.luc > 1500 && this.lanTinh > x.luc) this.giuLoi.delete(k);
     for (const b of this.bo) await this.chayBo(b);
+    this.xemSong();
     await this.tienTu(this.thoiGian);
     if (this.ban_doi && this.thoiGian - this.lanTinh >= NGHI_TINH) await this.giai();
     else if (cu !== this.baoCamBien.size || giu !== this.giuLoi.size) { this.soat(); this.lan++; }

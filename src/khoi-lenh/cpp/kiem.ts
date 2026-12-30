@@ -16,7 +16,7 @@ export const kieuDu = (b: BienKhai): Kieu => b.mang.reduceRight<Kieu>((con, n) =
 
 /** Soát chương trình trước khi chạy: tên chưa khai báo, gọi hàm sai, thiếu setup() hoặc loop()... */
 export function kiem(ct: ChuongTrinhCpp, bo: string): { loi: Loi[]; nhac: Loi[] } {
-  const loi: Loi[] = [], nhac: Loi[] = [], hang = hangSo(bo);
+  const loi: Loi[] = [], nhac: Loi[] = [], hang = hangSo(bo, ct.thuVien);
   const goc = new Map<string, Ten>();
   for (const [t, x] of Object.entries(hang)) goc.set(t, { kieu: x.k, hang: true, doi: false });
   for (const t of ct.hang.keys()) goc.set(t, { kieu: null, hang: true, doi: false });
@@ -65,6 +65,7 @@ export function kiem(ct: ChuongTrinhCpp, bo: string): { loi: Loi[]; nhac: Loi[] 
         const x = tim(b.ten); if (x) return x.kieu;
         if (nha.has(b.ten)) return { k: 'ham' };
         if (HAM[b.ten]) bao(b.dong, `“${b.ten}” là một hàm, phải có dấu ngoặc: ${HAM[b.ten].mau}.`);
+        if (/^(WiFi|WL_|HTTP_|WIFI_)/.test(b.ten)) { const t = b.ten.startsWith('HTTP_') ? 'WebServer.h' : 'WiFi.h'; bao(b.dong, bo === 'esp32' ? `Muốn dùng ${b.ten} thì phải có dòng #include <${t}> ở đầu chương trình.` : 'Arduino Uno không có WiFi. Hãy dùng ESP32.'); }
         if (CHUA_CO[b.ten]) bao(b.dong, `M-Lab chưa mô phỏng ${CHUA_CO[b.ten]}.`);
         const d = /^D(\d+)$/.exec(b.ten); if (d) bao(b.dong, `Mã C++ gọi chân bằng số. Hãy viết ${d[1]} thay cho ${b.ten}.`);
         bao(b.dong, `Chưa khai báo “${b.ten}”.${ganGiong(b.ten, [...tam.flatMap((m) => [...m.keys()]), ...nha.keys()])}`); return null;

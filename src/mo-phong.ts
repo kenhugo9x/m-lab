@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Cong } from './khoi-lenh/thong-dich';
 import { MayChay, type TrangThaiPir } from './tinh-toan/chay';
 import type { ThongDiep } from './tinh-toan/kiem-tra';
+import type { SongHien } from './tinh-toan/song';
 import { VI_DIEU_KHIEN, type BoTinh, type KetQua } from './tinh-toan/mach';
 import { vietDo } from './tinh-toan/so-do';
 import { timLinhKien } from './linh-kien/danh-muc';
@@ -14,10 +15,11 @@ interface May {
   manHinh: MayChay['manHinh'];
   pir: Record<string, TrangThaiPir>;
   doThi: MayChay['doThi'];
+  song: SongHien[];
   /** Lý do không chạy được, để hiện cho người dùng */
   loi: string;
 }
-export const dungMay = create<May>(() => ({ trangThai: 'dung', kq: null, bao: [], manHinh: [], pir: {}, doThi: {}, loi: '' }));
+export const dungMay = create<May>(() => ({ trangThai: 'dung', kq: null, bao: [], manHinh: [], pir: {}, doThi: {}, song: [], loi: '' }));
 
 let boTinh: Promise<BoTinh> | null = null;
 /** Bộ tính chỉ được tải khi bấm Chạy lần đầu, sau đó giữ lại để dùng tiếp. */
@@ -42,9 +44,9 @@ let luot = 0;
 const banHienTai = () => { const { nut, day } = dungKho.getState(); return thanhBan(nut, day); };
 
 export function dung(loi = '') {
-  luot++; may = null;
+  luot++; may?.tat(); may = null;
   dungKho.setState({ khoa: false });
-  dungMay.setState({ trangThai: 'dung', kq: null, bao: [], loi, ...(loi ? {} : { manHinh: [] }) });
+  dungMay.setState({ trangThai: 'dung', kq: null, bao: [], song: [], loi, ...(loi ? {} : { manHinh: [] }) });
 }
 
 export async function chay() {
@@ -63,7 +65,7 @@ export async function chay() {
     truoc = nay;
     try { await m.buoc(dt); } catch { if (cua === luot) dung('Bộ tính không giải được mạch này. Hãy kiểm tra xem có hai nguồn hoặc hai chân xuất nối thẳng vào nhau không.'); return; }
     if (cua !== luot) return;
-    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh, pir: m.pir, doThi: m.doThi });
+    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh, pir: m.pir, doThi: m.doThi, song: m.song });
       // Cầu chì đứt thì ghi vào bài, để dừng rồi chạy lại vẫn đứt cho tới khi thay mới
       const { nut, chinhNhanh } = dungKho.getState();
       for (const n of nut) if (n.data.loai === 'cau-chi' && n.data.thongSo.trangThai !== 'dut' && m.kq.bat[n.id]) chinhNhanh(n.id, { trangThai: 'dut' });
@@ -81,6 +83,8 @@ dungKho.subscribe((s, cu) => {
 });
 
 export const guiChu = (id: string, cong: Cong, chu: string) => may?.guiChu(id, cong, chu);
+/** Điện thoại ảo mở một trang web do ESP32 ảo phục vụ */
+export const moTrang: MayChay['mo'] = async (...a) => { if (!may) throw new Error('Mô phỏng đã dừng.'); return may.mo(...a); };
 export const giuNut = (id: string, giu: boolean) => may?.giuNut(id, giu);
 
 /** Bấm vào một chân: khi dừng thì nối dây, khi chạy thì đo điện áp. */

@@ -13,7 +13,7 @@ export type Lenh = { dong: number } & (
   | { t: 'chon'; a: Bieu; ds: ({ a?: Bieu; dong: number } | Lenh)[] } | { t: 'rong' });
 export interface Ham { ten: string; tra: Kieu; ts: BienKhai[]; than: Lenh[] | null; dong: number }
 export interface CauTruc { ten: string; o: BienKhai[] }
-export interface ChuongTrinhCpp { ham: Ham[]; toanCuc: Extract<Lenh, { t: 'khai' }>[]; cauTruc: Map<string, CauTruc>; hang: Map<string, Bieu | number> }
+export interface ChuongTrinhCpp { thuVien: Set<string>; ham: Ham[]; toanCuc: Extract<Lenh, { t: 'khai' }>[]; cauTruc: Map<string, CauTruc>; hang: Map<string, Bieu | number> }
 
 const LOP: Record<string, string> = { DHT: 'DHT.h', WebServer: 'WebServer.h', BluetoothSerial: 'BluetoothSerial.h', IPAddress: 'WiFi.h' };
 const KHONG_CO: Record<string, string> = { Servo: 'động cơ servo', LiquidCrystal: 'màn hình LCD', LiquidCrystal_I2C: 'màn hình LCD', Adafruit_SSD1306: 'màn hình OLED', WiFiClient: 'WiFiClient', HTTPClient: 'HTTPClient', WiFiServer: 'WiFiServer (hãy dùng WebServer)', SoftwareSerial: 'SoftwareSerial', std: 'thư viện std của C++', vector: 'vector' };
@@ -28,7 +28,7 @@ export function phanTich(tu: Tu[], bo: string, thuVien: Set<string>): ChuongTrin
     bool: so('bool'), boolean: so('bool'), byte: so('u8'), word: UINT, float: so('f32'), double: DOUBLE, String: { k: 'String' }, void: { k: 'void' }, auto: { k: 'auto' }, size_t: UINT,
     int8_t: so('i8'), uint8_t: so('u8'), int16_t: so('i16'), uint16_t: so('u16'), int32_t: so('i32'), uint32_t: so('u32'), int64_t: so('i64'), uint64_t: so('i64'),
   };
-  const ct: ChuongTrinhCpp = { ham: [], toanCuc: [], cauTruc: new Map(), hang: new Map() };
+  const ct: ChuongTrinhCpp = { thuVien, ham: [], toanCuc: [], cauTruc: new Map(), hang: new Map() };
   let i = 0;
   const xem = (n = 0) => tu[Math.min(i + n, tu.length - 1)];
   const la = (c: string, n = 0) => { const t = xem(n); return (t.loai === 'dau' || t.loai === 'ten') && t.chu === c; };

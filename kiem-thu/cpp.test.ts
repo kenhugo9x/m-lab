@@ -5,6 +5,7 @@ import { BAI_MAU } from '../src/khoi-lenh/bai-mau';
 import { bienDich, chayMa } from '../src/khoi-lenh/cpp/chay-ma';
 import { tuByte } from '../src/khoi-lenh/cpp/gia-tri';
 import { maArduino } from '../src/khoi-lenh/ma-arduino';
+import { mauMa } from '../src/khoi-lenh/mau-ma';
 import { DANH_MUC, thongSoMacDinh } from '../src/linh-kien/danh-muc';
 import { MayChay } from '../src/tinh-toan/chay';
 import { moNgspice } from '../src/tinh-toan/dong-co-tinh';
@@ -156,6 +157,42 @@ describe('Mã C++ điều khiển mạch', () => {
     const k = new MayChay(den('void setup() { pinMode(25, OUTPUT); }\nvoid loop() {}'), tinh); await troi(k, 60); expect(k.bao[0].chiTiet).toContain('Dòng 1: Arduino Uno không có chân số 25');
   });
   it('vòng lặp không nghỉ không làm đứng máy', async () => { const m = new MayChay(den('void setup() { pinMode(13, OUTPUT); }\nvoid loop() { while (true) digitalWrite(13, !digitalRead(13)); }'), tinh); const t = Date.now(); await troi(m, 200); expect(Date.now() - t).toBeLessThan(4000); });
+});
+
+describe('WiFi ảo của ESP32', () => {
+  const web = Object.fromEntries(mauMa('esp32'))['Trang web bật tắt đèn (WiFi)'];
+  const mach = (ma: string) => ban([['U', 'esp32', {}, ma], ['R', 'dien-tro', { giaTri: 220 }], ['D', 'led']], 'U.D4 R.1', 'R.2 D.duong', 'D.am U.GND1');
+  /** Vừa cho máy chạy vừa chờ điện thoại nhận trả lời */
+  const xin = async <T>(m: MayChay, p: Promise<T>) => { let r: T | undefined, l: Error | undefined, xong = false; p.then((x) => { r = x; xong = true; }, (e) => { l = e; xong = true; }); for (let i = 0; i < 400 && !xong; i++) { await m.buoc(20); await Promise.resolve(); } if (l) throw l; return r!; };
+  it('nối mạng ảo, mở trang, bấm liên kết thì LED sáng thật', async () => {
+    const m = new MayChay(mach(web), tinh); await troi(m, 500); expect(m.song[0].ip).toBeNull(); await expect(m.mo('router', 'http://192.168.1.50/')).rejects.toThrow('Không tìm thấy');
+    await troi(m, 2000); expect(m.song[0]).toMatchObject({ ip: '192.168.1.50', web: true }); expect(chu(m).at(-1)).toMatch(/^\.+192\.168\.1\.50$/);
+    const t = await xin(m, m.mo('router', 'http://192.168.1.50/')); expect(t.than).toContain('Đèn đang tắt'); expect(m.kq.lk.D.i).toBeLessThan(1e-4);
+    const b = await xin(m, m.mo('router', 'http://192.168.1.50/bat')); expect(b.url).toBe('http://192.168.1.50/'); expect(b.than).toContain('Đèn đang sáng'); await troi(m, 100); expect(m.kq.lk.D.i).toBeGreaterThan(1e-3);
+    expect((await xin(m, m.mo('router', 'http://192.168.1.50/la'))).ma).toBe(404);
+  });
+  it('sai tên, sai mật khẩu thì không vào được mạng', async () => {
+    for (const [ten, mk, so] of [['Nha', '12345678', 1], ['M-Lab', 'saisaisai', 4]] as const) { const m = new MayChay(mach(`#include <WiFi.h>\nvoid setup() { Serial.begin(9600); WiFi.begin("${ten}", "${mk}"); delay(5000); Serial.println(WiFi.status()); }\nvoid loop() {}`), tinh); await troi(m, 5200); expect(chu(m)).toEqual([String(so)]); expect(m.song[0].ip).toBeNull(); }
+  });
+  it('phát WiFi riêng, đọc tham số GET và POST, báo hết giờ khi quên trả lời', async () => {
+    const m = new MayChay(mach('#include <WiFi.h>\n#include <WebServer.h>\nWebServer server(80);\nvoid setup() { WiFi.softAP("Xe", "matkhau1"); server.on("/dat", HTTP_POST, []() { server.send(200, "text/plain", server.arg("ten") + "|" + server.args()); }); server.on("/dat", HTTP_GET, []() { server.send(200, "text/plain", "get " + server.arg("ten")); }); server.on("/quen", []() {}); server.begin(); }\nvoid loop() { server.handleClient(); }'), tinh);
+    await troi(m, 100); expect(m.song[0]).toMatchObject({ ip: null, ap: { ten: 'Xe' } }); const g = 'http://192.168.4.1/dat?ten=' + encodeURIComponent('đỏ');
+    await expect(m.mo('router', g)).rejects.toThrow('Không tìm thấy'); expect((await xin(m, m.mo('U', g))).than).toBe('get đỏ'); expect((await xin(m, m.mo('U', 'http://192.168.4.1/dat', 'POST', 'ten=xanh&a=1'))).than).toBe('xanh|2');
+    await expect(xin(m, m.mo('U', 'http://192.168.4.1/quen'))).rejects.toThrow('server.send');
+  });
+  it('delay quá dài thì điện thoại chờ hết giờ; dừng mô phỏng thì báo tắt', async () => {
+    const m = new MayChay(mach(web.replace('server.handleClient();', 'server.handleClient(); delay(20000);')), tinh); await troi(m, 2600); await expect(xin(m, m.mo('router', 'http://192.168.1.50/'))).rejects.toThrow('handleClient');
+    const p = m.mo('router', 'http://192.168.1.50/'); m.tat(); await expect(p).rejects.toThrow('đã tắt');
+  });
+  it('khối lệnh WiFi: bấm nút web thì đèn sáng, số đo hiện lên trang', async () => {
+    const b = BAI_MAU.find((x) => x.ten.includes('WiFi'))!.tao(), m = new MayChay(b, tinh); await troi(m, 2500); expect(m.bao).toEqual([]); expect(chu(m)[0]).toBe('Đã nối WiFi, địa chỉ http://192.168.1.50');
+    expect((await xin(m, m.mo('router', 'http://192.168.1.50/'))).than).toContain('Bật đèn</button>'); expect((await xin(m, m.mo('router', 'http://192.168.1.50/so'))).than).toBe('28.00\n');
+    await xin(m, m.mo('router', 'http://192.168.1.50/bam?n=0')); await troi(m, 100); expect(m.kq.lk.led1.i).toBeGreaterThan(1e-3); await xin(m, m.mo('router', 'http://192.168.1.50/bam?n=1')); await troi(m, 100); expect(m.kq.lk.led1.i).toBeLessThan(1e-4);
+  });
+  it('dùng sai thì báo dễ hiểu', () => {
+    expect(loi('void setup() { WiFi.begin("a", "b"); }\nvoid loop() {}', 'esp32')[0]).toContain('#include <WiFi.h>'); expect(loi('#include <WiFi.h>' + V)[0]).toContain('chỉ dùng được với ESP32');
+    for (const [, ma] of [...mauMa('esp32')]) expect(bienDich(ma, 'esp32')).toMatchObject({ loi: [], nhac: [] }); for (const [, ma] of mauMa('arduino-uno')) expect(bienDich(ma, 'arduino-uno')).toMatchObject({ loi: [], nhac: [] });
+  });
 });
 
 describe('Mã do khối lệnh xuất ra chạy được bằng C++', () => {

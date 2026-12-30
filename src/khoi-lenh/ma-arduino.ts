@@ -5,6 +5,10 @@ import { cheDoChan, chuoi, moiKhoi, oCon as con, thanChuongTrinh } from './thong
 
 const CAM = new Set('int float if else for while do return void setup loop delay random pow max min dht cach true false new delete class this switch case break default char long short bool double const static map abs round sq sin cos tan log exp'.split(' '));
 
+/** Chương trình khối có dùng WiFi thì được chạy qua mã C++ tạo ra từ nó, để giống hệt trên bo thật. */
+export const canMa = (ct?: ChuongTrinh) => [...moiKhoi(thanChuongTrinh(ct))].some((k) => /^ml_(wifi|web)/.test(k.type));
+const html = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
 /** Đổi khối lệnh sang mã C++ cho Arduino IDE, cùng ý nghĩa với phần mô phỏng. */
 export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
   const goc = thanChuongTrinh(ct), cd = cheDoChan(ct);
@@ -15,7 +19,10 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
     const g = t; let i = 2; while ([...ten.values()].includes(t)) t = `${g}_${i++}`;
     ten.set(v.id, t);
   }
-  const dung = new Set<string>();
+  const dung = new Set<string>(), tatCa = [...moiKhoi(goc)];
+  const web = (loai: string) => [...new Set(tatCa.filter((k) => k.type === loai).map((k) => String(k.fields?.CHU)))];
+  const nutWeb = web('ml_web_nut'), soWeb = web('ml_web_so'), coWeb = nutWeb.length + soWeb.length > 0, coWifi = canMa(ct);
+  const phucVu = (l: string) => (coWeb ? `${l}mayChu.handleClient();\n` : '');
   const bien = (k: Khoi) => { const id = k.fields!.VAR.id; if (!ten.has(id)) ten.set(id, `bien_${ten.size + 1}`); dung.add(id); return ten.get(id)!; };
   const so = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
   const chu = (s: unknown) => JSON.stringify(String(s));
@@ -35,6 +42,8 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
       case 'ml_nut': return `(digitalRead(${soChan(f.CHAN)}) == LOW)`;
       case 'ml_analog': return `(float)analogRead(${soChan(f.CHAN)})`;
       case 'ml_nhiet': return `dht${soChan(f.CHAN)}.${f.LOAI === 'AM' ? 'readHumidity' : 'readTemperature'}()`;
+      case 'ml_web_nut': return `vuaBam(${nutWeb.indexOf(String(f.CHU))})`;
+      case 'ml_wifi_xong': return '(WiFi.status() == WL_CONNECTED)';
       case 'ml_cach': return `doKhoangCach(${soChan(f.TRIG)}, ${soChan(f.ECHO)})`;
       default: return `0.0 /* khối ${k.type} chưa hỗ trợ */`;
     }
@@ -46,13 +55,16 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
     switch (k.type) {
       case 'ml_ghi': return `${l}digitalWrite(${soChan(f.CHAN)}, ${f.MUC === 'BAT' ? 'HIGH' : 'LOW'});\n`;
       case 'ml_manh': { const h = hang('V'); return `${l}analogWrite(${soChan(f.CHAN)}, ${h !== null ? Math.round(Math.min(100, Math.max(0, h)) * 2.55) : `(int)round(constrain(${a('V')}, 0.0, 100.0) * 2.55)`});\n`; }
-      case 'ml_cho': { const h = hang('S'); return `${l}delay(${h !== null ? Math.round(Math.max(0, h) * 1000) : `(unsigned long)fmax(0.0, ${a('S')} * 1000.0)`});\n`; }
+      case 'ml_cho': { const h = hang('S'); return `${l}${coWeb ? 'choWeb' : 'delay'}(${h !== null ? Math.round(Math.max(0, h) * 1000) : `(unsigned long)fmax(0.0, ${a('S')} * 1000.0)`});\n`; }
       case 'ml_in': return `${l}Serial.println(${chu(f.CHU)});\n`;
       case 'ml_in_so': return `${l}Serial.print(${chu(`${f.CHU} `)});\n${l}Serial.println(${a('V')});\n`;
+      case 'ml_wifi_noi': return `${l}noiWiFi(${chu(f.TEN)}, ${chu(f.MK)});\n`;
+      case 'ml_wifi_phat': return `${l}phatWiFi(${chu(f.TEN)}, ${chu(f.MK)});\n`;
+      case 'ml_web_so': return `${l}soWeb[${soWeb.indexOf(String(f.CHU))}] = ${a('V')};\n`;
       case 'variables_set': return `${l}${bien(k)} = ${a('VALUE')};\n`;
       case 'math_change': return `${l}${bien(k)} += ${a('DELTA')};\n`;
-      case 'controls_repeat_ext': { const i = `i${++vong}`; return `${l}for (long ${i} = 0; ${i} < (long)${a('TIMES')}; ${i}++) {\n${than('DO')}${l}}\n`; }
-      case 'controls_whileUntil': return `${l}while (${f.MODE === 'WHILE' ? '' : '!'}(${a('BOOL')})) {\n${than('DO')}${l}}\n`;
+      case 'controls_repeat_ext': { const i = `i${++vong}`; return `${l}for (long ${i} = 0; ${i} < (long)${a('TIMES')}; ${i}++) {\n${phucVu(`${l}  `)}${than('DO')}${l}}\n`; }
+      case 'controls_whileUntil': return `${l}while (${f.MODE === 'WHILE' ? '' : '!'}(${a('BOOL')})) {\n${phucVu(`${l}  `)}${than('DO')}${l}}\n`;
       case 'controls_if': case 'controls_ifelse': {
         let s = '';
         for (let i = 0; k.inputs && (`IF${i}` in k.inputs || `DO${i}` in k.inputs); i++) s += `${i ? ' else ' : l}if (${a(`IF${i}`)}) {\n${than(`DO${i}`)}${l}}`;
@@ -63,15 +75,25 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
     }
   }).join('');
   const dau = lam(con(goc, 'DAU'), '  '), lap = lam(con(goc, 'LAP'), '  ');
-  const coIn = [...moiKhoi(goc)].some((k) => k.type.startsWith('ml_in'));
+  const coIn = tatCa.some((k) => k.type.startsWith('ml_in')) || coWifi;
   const phan = [`// Tạo bởi M-Lab, dùng cho ${bo === 'esp32' ? 'ESP32 DevKit V1' : 'Arduino Uno'}\n`];
   if (cd.nhiet.length) phan.push(`// Cần cài thư viện "DHT sensor library" của Adafruit\n#include <DHT.h>\n${cd.nhiet.map((c) => `DHT dht${soChan(c)}(${soChan(c)}, DHT22);\n`).join('')}`);
+  if (coWifi) phan.push(`#include <WiFi.h>\n${coWeb ? '#include <WebServer.h>\nWebServer mayChu(80);\n' : ''}`);
   if (dung.size) phan.push([...dung].map((id) => `float ${ten.get(id)} = 0;\n`).join(''));
   if (cd.cach.length) phan.push('// Trả về khoảng cách theo cm, hoặc nan nếu không đọc được\nfloat doKhoangCach(int trig, int echo) {\n  digitalWrite(trig, LOW);\n  delayMicroseconds(2);\n  digitalWrite(trig, HIGH);\n  delayMicroseconds(10);\n  digitalWrite(trig, LOW);\n  unsigned long t = pulseIn(echo, HIGH, 30000);\n  return t == 0 ? NAN : t / 58.0;\n}\n');
+  if (coWeb) {
+    const trang = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ESP32</title><style>body{font-family:sans-serif;margin:16px;text-align:center}button{display:block;width:100%;padding:16px;margin:10px 0;font-size:18px;border:0;border-radius:10px;background:#1f6f5c;color:#fff}p{font-size:18px}</style></head><body><h2>ESP32</h2>${soWeb.map((t, i) => `<p>${html(t)}: <b id="s${i}">...</b></p>`).join('')}${nutWeb.map((t, i) => `<button onclick="fetch('/bam?n=${i}')">${html(t)}</button>`).join('')}${soWeb.length ? `<script>function doc(){fetch('/so').then(r=>r.text()).then(t=>t.split('\\n').forEach((x,i)=>{var o=document.getElementById('s'+i);if(o)o.textContent=x}))}doc();setInterval(doc,1000)</script>` : ''}</body></html>`;
+    phan.push(`// Trang web mà điện thoại sẽ thấy\nconst char TRANG[] = R"trang(${trang})trang";\n${nutWeb.length ? `bool nutWeb[${nutWeb.length}];\n` : ''}${soWeb.length ? `float soWeb[${soWeb.length}];\n` : ''}
+void guiTrang() {\n  mayChu.send(200, "text/html; charset=utf-8", TRANG);\n}\n${nutWeb.length ? `\nvoid nhanBam() {\n  int n = mayChu.arg("n").toInt();\n  if (n >= 0 && n < ${nutWeb.length}) nutWeb[n] = true;\n  mayChu.send(200, "text/plain", "ok");\n}\n\n// Đúng một lần cho mỗi lần bấm\nbool vuaBam(int n) {\n  bool b = nutWeb[n];\n  nutWeb[n] = false;\n  return b;\n}\n` : ''}${soWeb.length ? `\nvoid guiSo() {\n  String s = "";\n  for (int n = 0; n < ${soWeb.length}; n++) s += String(soWeb[n]) + "\\n";\n  mayChu.send(200, "text/plain", s);\n}\n` : ''}
+// Chờ mà vẫn trả lời điện thoại\nvoid choWeb(unsigned long ms) {\n  unsigned long t = millis();\n  do {\n    mayChu.handleClient();\n    delay(2);\n  } while (millis() - t < ms);\n}\n`);
+  }
+  const co = (t: string) => tatCa.some((k) => k.type === t), moMay = coWeb ? '  mayChu.begin();\n' : '';
+  if (co('ml_wifi_noi')) phan.push(`void noiWiFi(const char* ten, const char* matKhau) {\n  if (WiFi.status() == WL_CONNECTED) return;\n  WiFi.begin(ten, matKhau);\n  unsigned long t = millis();\n  while (WiFi.status() != WL_CONNECTED && millis() - t < 15000) delay(200);\n  if (WiFi.status() == WL_CONNECTED) {\n    Serial.print("Đã nối WiFi, địa chỉ http://");\n    Serial.println(WiFi.localIP());\n  } else {\n    Serial.println("Không nối được WiFi, hãy xem lại tên và mật khẩu");\n  }\n${moMay}}\n`);
+  if (co('ml_wifi_phat')) phan.push(`void phatWiFi(const char* ten, const char* matKhau) {\n  static bool daPhat = false;\n  if (daPhat) return;\n  daPhat = true;\n  WiFi.softAP(ten, matKhau);\n  Serial.print("Đang phát WiFi, địa chỉ http://");\n  Serial.println(WiFi.softAPIP());\n${moMay}}\n`);
   const datChan = [
     ...cd.ra.map((c) => `  pinMode(${soChan(c)}, OUTPUT);\n`), ...cd.vao.map((c) => `  pinMode(${soChan(c)}, INPUT);\n`),
     ...cd.keoLen.filter((c) => !cd.nhiet.includes(c)).map((c) => `  pinMode(${soChan(c)}, INPUT_PULLUP);\n`), ...cd.nhiet.map((c) => `  dht${soChan(c)}.begin();\n`),
   ].join('');
-  phan.push(`void setup() {\n${coIn ? `  Serial.begin(${bo === 'esp32' ? 115200 : 9600});\n` : ''}${datChan}${dau}}\n`, `void loop() {\n${lap}}\n`);
+  phan.push(`void setup() {\n${coIn ? `  Serial.begin(${bo === 'esp32' ? 115200 : 9600});\n` : ''}${datChan}${coWeb ? `  mayChu.on("/", guiTrang);\n${nutWeb.length ? '  mayChu.on("/bam", nhanBam);\n' : ''}${soWeb.length ? '  mayChu.on("/so", guiSo);\n' : ''}` : ''}${dau}}\n`, `void loop() {\n${phucVu('  ')}${lap}}\n`);
   return phan.join('\n');
 }
