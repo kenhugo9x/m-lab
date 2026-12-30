@@ -85,7 +85,9 @@ test('đổi thông số: nhận 4,7; từ chối chữ và số ngoài giới h
   await o.fill('-3'); await expect(page.getByText('Đang giữ giá trị cũ: 4,7 Ω')).toBeVisible();
   await daLuu(page); await page.reload();
   await expect(nut(page, 'R1')).toBeVisible();
-  await chonNut(page, 'R1'); await moBang(page, 'Thông số');
+  // Mạch tự thu vừa màn hình ngay sau khi mở, nên bấm lại nếu bấm trượt
+  await expect(async () => { await chonNut(page, 'R1'); await expect(page.locator('.nut-lk.chon')).toBeVisible({ timeout: 500 }); }).toPass({ timeout: 8000 });
+  await moBang(page, 'Thông số');
   await expect(page.getByLabel('Giá trị')).toHaveValue('4,7');
 });
 
