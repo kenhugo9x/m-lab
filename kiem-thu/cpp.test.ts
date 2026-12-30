@@ -209,6 +209,25 @@ describe('Bluetooth ảo của ESP32', () => {
   it('BLE và Arduino Uno thì báo rõ', () => { expect(loi('#include <BLEDevice.h>' + V, 'esp32')[0]).toContain('chưa mô phỏng thư viện BLEDevice.h'); expect(loi('#include <BluetoothSerial.h>' + V)[0]).toContain('chỉ dùng được với ESP32'); });
 });
 
+describe('Dòng tiêu thụ theo việc đang làm', () => {
+  const uno = (ma: string, ...them: LK[]) => [['U', 'arduino-uno', {}, ma], ...them] as LK[];
+  it('DHT22 và HC-SR04: lúc nghỉ và lúc đo khác nhau, đo xong thì trở về', async () => {
+    const m = new MayChay(ban(uno('#include <DHT.h>\nDHT d(4, DHT22);\nvoid setup() { d.begin(); pinMode(9, OUTPUT); pinMode(10, INPUT); }\nvoid loop() { delay(1000); d.readTemperature(); digitalWrite(9, HIGH); delayMicroseconds(10); digitalWrite(9, LOW); pulseIn(10, HIGH); }', ['N', 'cam-bien-nhiet'], ['S', 'cam-bien-khoang-cach']), 'U.5V N.vcc', 'N.gnd U.GND1', 'N.sda U.D4', 'U.5V S.vcc', 'S.gnd U.GND2', 'S.trig U.D9', 'S.echo U.D10'), tinh);
+    await troi(m, 500); expect(m.kq.lk.N.i).toBeCloseTo(5e-5, 6); expect(m.kq.lk.S.i).toBeCloseTo(0.002, 4); const nghi = m.kq.lk.U.i; expect(nghi).toBeCloseTo(0.045 + 0.00205, 3);
+    await troi(m, 600); expect(m.kq.lk.N.i).toBeCloseTo(0.0015, 4); expect(m.kq.lk.S.i).toBeCloseTo(0.015, 3); expect(m.kq.lk.U.i - nghi).toBeCloseTo(0.01445, 3); await troi(m, 300); expect(m.kq.lk.S.i).toBeCloseTo(0.002, 4);
+  });
+  it('Arduino: đèn L ở chân 13 và tải ngoài được cộng vào dòng của bo', async () => {
+    const m = new MayChay(den('void setup() { pinMode(13, OUTPUT); digitalWrite(13, HIGH); }\nvoid loop() {}'), tinh); await troi(m, 200); expect(m.kq.lk.U.i).toBeCloseTo(0.048 + m.kq.lk.D.i, 3);
+    const v = ban([['P', 'pin-9v'], ['U', 'arduino-uno', { cap: 'vin' }, 'void setup() {}\nvoid loop() {}']], 'P.duong U.VIN', 'P.am U.GND1'); const k = new MayChay(v, tinh); await troi(k, 200); expect(Math.abs(k.kq.lk.P.i)).toBeCloseTo(k.kq.lk.U.i, 4); expect(Math.abs(k.kq.lk.P.i)).toBeCloseTo(0.045, 3);
+  });
+  it('ESP32: tắt sóng, đang nối, nối xong, trả trang web, phát mạng riêng, Bluetooth', async () => {
+    const i = (m: MayChay) => Math.round(m.kq.lk.U.i * 1000), esp = (ma: string) => new MayChay(ban([['U', 'esp32', {}, ma]]), tinh);
+    const m = esp('#include <WiFi.h>\n#include <WebServer.h>\nWebServer s(80);\nvoid setup() { delay(500); WiFi.begin("M-Lab", "12345678"); while (!WiFi.isConnected()) delay(50); s.on("/", []() { s.send(200, "text/plain", "a"); }); s.begin(); }\nvoid loop() { s.handleClient(); }');
+    await troi(m, 300); expect(i(m)).toBe(60); await troi(m, 700); expect(i(m)).toBe(110); await troi(m, 1500); expect(i(m)).toBe(60); const p = m.mo('router', 'http://192.168.1.50/'); await troi(m, 100); await p; expect(i(m)).toBe(200); await troi(m, 400); expect(i(m)).toBe(60);
+    const b = esp('#include <BluetoothSerial.h>\nBluetoothSerial B;\nvoid setup() { B.begin("a"); }\nvoid loop() { B.println("x"); delay(1000); }'); await troi(b, 200); expect(i(b)).toBe(110); b.noiBt('U', true); await troi(b, 860); expect(i(b)).toBe(140);
+  });
+});
+
 describe('Mã do khối lệnh xuất ra chạy được bằng C++', () => {
   it.each(BAI_MAU.map((b) => ({ ten: b.ten, ban: b.tao() })).flatMap((b) => b.ban.linhKien.filter((l) => l.chuongTrinh).map((l) => [b.ten, b, l.id] as const)))('%s', async (_, b, id) => {
     const l = b.ban.linhKien.find((x) => x.id === id)!, ma = maArduino(l.chuongTrinh, l.loai);

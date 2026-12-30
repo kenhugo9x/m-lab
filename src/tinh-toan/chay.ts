@@ -5,7 +5,7 @@ import { canMa, maArduino } from '../khoi-lenh/ma-arduino';
 import { ROUTER, Song, type SongHien, type TraLoi } from './song';
 import { sangByte, tuByte } from '../khoi-lenh/cpp/gia-tri';
 import { kiemTra, type ThongDiep } from './kiem-tra';
-import { RELAY, VI_DIEU_KHIEN, buocTu, chuanBi, giaiTucThoi, tocDoTu, type DienTu, giayDut, type BoNho, type BoTinh, type CheChan, type KetQua } from './mach';
+import { GIU, RELAY, TIEU_THU, VI_DIEU_KHIEN, buocTu, chuanBi, giaiTucThoi, tocDoTu, type DienTu, giayDut, type BoNho, type BoTinh, type CheChan, type KetQua } from './mach';
 
 /** Số lệnh tối đa mỗi nhịp, để chương trình lặp không nghỉ không làm đứng máy. */
 const TOI_DA_LENH = 400;
@@ -145,7 +145,20 @@ export class MayChay {
     if (this.ban_doi) await this.giai(); else this.soat();
   }
 
-  private vao = (echo?: Record<string, boolean>) => ({ nhan: this.nhan, gpio: this.gpio, echo });
+  /** Cảm biến vừa đo lúc nào, để tính dòng lúc đo và lúc nghỉ */
+  private vuaDo: Record<string, number> = {};
+  private tieuThu: Record<string, number> = {};
+  /** Dòng tự tiêu thụ đổi theo việc đang làm; có đổi thì tính lại mạch */
+  private xemTieuThu() {
+    const t = this.thoiGian, dang = (id: string) => t - (this.vuaDo[id] ?? -1e9) < GIU, moi: Record<string, number> = {};
+    for (const l of this.ban.linhKien) {
+      if (l.loai === 'cam-bien-nhiet') moi[l.id] = dang(l.id) ? TIEU_THU.dhtDo : TIEU_THU.dht;
+      else if (l.loai === 'cam-bien-khoang-cach') moi[l.id] = dang(l.id) ? TIEU_THU.sr04Do : TIEU_THU.sr04;
+    }
+    for (const b of this.bo) { const c = this.gpio[b.id]?.D13; moi[b.id] = b.loai === 'esp32' ? b.song.dongDung(t) : TIEU_THU.uno + (c?.ra ? c.muc * TIEU_THU.denL : 0); }
+    if (Object.keys(moi).some((k) => moi[k] !== this.tieuThu[k])) { this.tieuThu = moi; this.ban_doi = true; }
+  }
+  private vao = (echo?: Record<string, boolean>) => ({ nhan: this.nhan, gpio: this.gpio, echo, tieuThu: this.tieuThu });
   private async giai() {
     for (let i = 0; i < 4; i++) {
       this.ban_doi = false;
@@ -265,7 +278,7 @@ export class MayChay {
       for (const l of this.ban.linhKien) {
         if (l.loai !== 'cam-bien-khoang-cach' || !m.cungDiem([l.id, 'trig'], [b.id, h.trig]) || !cungDat(l.id) || !(u(l.id) >= 4.5 && u(l.id) < 6)) continue;
         const { kq } = await giaiTucThoi(this.mach, this.vao({ [l.id]: true }), this.tinh, this.nho, this.dienTu);
-        if (kq.ap[`${b.id}/${h.echo}`] - kq.ap[`${b.id}/GND1`] > vdd * 0.6) return thay(Number(l.thongSo.khoangCach), '', '');
+        if (kq.ap[`${b.id}/${h.echo}`] - kq.ap[`${b.id}/GND1`] > vdd * 0.6) { this.vuaDo[l.id] = b.luc; return thay(Number(l.thongSo.khoangCach), '', ''); }
       }
       return thay(null, `${this.ten(b.id)} không đọc được khoảng cách`, `Chương trình dùng TRIG ở ${h.trig} và ECHO ở ${h.echo}, nhưng không có cảm biến HC-SR04 nào nối đúng hai chân này và có đủ 5 V.`);
     }
@@ -281,7 +294,7 @@ export class MayChay {
         co = true;
         const x = trig && b.xung[trig];
         if (!x || x.xuong - x.len < 0.0099 || b.luc - x.xuong > 1 || !h.muc) continue;
-        delete b.xung[trig];
+        delete b.xung[trig]; this.vuaDo[l.id] = b.luc;
         const dai = Math.round(Number(l.thongSo.khoangCach) * 58);
         thay(0, '', '');
         if (dai > h.toiDa) return cho();
@@ -291,6 +304,7 @@ export class MayChay {
       return cho();
     }
     const l = this.ban.linhKien.find((x) => x.loai === 'cam-bien-nhiet' && m.cungDiem([x.id, 'sda'], [b.id, h.chan]) && cungDat(x.id) && u(x.id) >= 3 && u(x.id) < 6);
+    if (l) this.vuaDo[l.id] = b.luc;
     return thay(l ? Number(l.thongSo[h.hoi === 'am' ? 'doAm' : 'nhietDo']) : null, `${this.ten(b.id)} không đọc được DHT22`, `Chương trình đọc DHT22 ở chân ${h.chan}, nhưng không có cảm biến nào nối chân SDA vào đó và có đủ điện.`);
   }
 
@@ -301,7 +315,7 @@ export class MayChay {
       try { l = b.may.next(b.tra).value as Lenh; } catch (e) { b.hong = e instanceof LoiMa ? `Dòng ${e.dong}: ${e.message}` : (e as Error).message; b.may = null; this.gpio = { ...this.gpio, [b.id]: {} }; this.ban_doi = true; return; }
       if ('nhip' in l) { if (++dem > toiDa) { b.luc = this.thoiGian + 0.001; return; } }
       else if ('cho' in l) b.luc += l.cho;
-      else if ('in' in l && l.cong === 'bt') b.song.guiBt(l.in);
+      else if ('in' in l && l.cong === 'bt') b.song.guiBt(l.in, b.luc);
       else if ('in' in l && l.noi) this.inTiep(b, l.in);
       else if ('in' in l) this.manHinh = [...this.manHinh.slice(-99), { bo: this.ten(b.id), chu: l.in }];
       else if ('ghi' in l) {
@@ -323,7 +337,7 @@ export class MayChay {
     const cu = this.baoCamBien.size, giu = this.giuLoi.size;
     for (const [k, x] of this.giuLoi) if (this.thoiGian - x.luc > 1500 && this.lanTinh > x.luc) this.giuLoi.delete(k);
     for (const b of this.bo) await this.chayBo(b);
-    this.xemSong();
+    this.xemSong(); this.xemTieuThu();
     await this.tienTu(this.thoiGian);
     if (this.ban_doi && this.thoiGian - this.lanTinh >= NGHI_TINH) await this.giai();
     else if (cu !== this.baoCamBien.size || giu !== this.giuLoi.size) { this.soat(); this.lan++; }

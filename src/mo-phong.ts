@@ -114,8 +114,8 @@ export function hienThi(id: string, loai: string, ts: Record<string, string | nu
     case 'ampe-ke': h.so = vietDo(Math.abs(s.i) < 1e-6 ? 0 : s.i, 'A'); h.chu = ''; break;
     case 'dong-co-dc': { const v = Math.round((s.u / Number(ts.dienAp)) * 100); h.quay = Math.abs(v) < 5 ? 0 : v; h.chu = h.quay ? `${Math.abs(v)}% tốc độ${v < 0 ? ', quay ngược' : ''}` : 'đứng yên'; break; }
     case 'relay': h.hut = kq.bat[id]; h.chu = h.hut ? 'đang hút' : 'đang nhả'; break;
-    case 'arduino-uno': h.thuocTinh = { ledPower: kq.bat[id], led13: ap('D13') - ap('GND1') > 1.5 }; h.chu = kq.bat[id] ? 'có điện' : 'chưa có điện'; break;
-    case 'esp32': h.thuocTinh = { ledPower: kq.bat[id], led1: ap('D2') - ap('GND1') > 1.2 }; h.chu = kq.bat[id] ? 'có điện' : 'chưa có điện'; break;
+    case 'arduino-uno': h.thuocTinh = { ledPower: kq.bat[id], led13: ap('D13') - ap('GND1') > 1.5 }; h.chu = kq.bat[id] ? `có điện, ${vietDo(s.i, 'A')}` : 'chưa có điện'; break;
+    case 'esp32': h.thuocTinh = { ledPower: kq.bat[id], led1: ap('D2') - ap('GND1') > 1.2 }; h.chu = kq.bat[id] ? `có điện, ${vietDo(s.i, 'A')}` : 'chưa có điện'; break;
     case 'cam-bien-sang': h.thuocTinh = { ledPower: coDien, ledDO: coDien && kq.bat[id] }; h.chu = `${ts.anhSang} lux`; break;
     case 'on-ap': h.chu = `ra ${vietDo(s.u, 'V')}`; break;
     case 'cau-chi': if (ts.trangThai === 'dut' || kq.bat[id]) h.chu = 'đã đứt, bấm để thay'; break;

@@ -13,6 +13,8 @@ export interface DauVao {
   gpio: Record<string, Record<string, CheChan>>;
   /** Cảm biến khoảng cách đang phát xung ở chân ECHO */
   echo?: Record<string, boolean>;
+  /** Dòng tự tiêu thụ lúc này (A) của bo mạch, cảm biến, theo việc đang làm. Bỏ trống thì lấy mức nghỉ. */
+  tieuThu?: Record<string, number>;
   /** Tụ điện trong một bước thời gian: nguồn `vb` nối tiếp điện trở `r`. Bỏ trống thì tính như tụ đã nạp đầy. */
   tu?: Record<string, { vb: number; r: number }>;
 }
@@ -52,9 +54,14 @@ const MAU = [
   '.model D1N5819 D(IS=31.7u N=1.373 RS=0.051 BV=40)',
 ].join('\n');
 
+/** Dòng tự tiêu thụ (A). Uno: số đo thường gặp của cả bo, lệnh delay() vẫn bắt chip chạy nên không giảm.
+ *  ESP32: chip chạy 240 MHz, tắt sóng, cả bo đo được 53–65 mA; khi thu sóng 95–100 mA, phát WiFi 190 mA, phát Bluetooth 130 mA theo bảng dữ liệu, cộng 10 mA cho đèn báo và chip USB.
+ *  DHT22: nghỉ 40–50 µA, đo 1–1,5 mA. HC-SR04: nghỉ dưới 2 mA, đo 15 mA. */
+export const GIU = 200;
+export const TIEU_THU = { uno: 0.045, denL: 0.003, esp: 0.06, espThu: 0.11, espPhat: 0.2, espBtPhat: 0.14, dht: 5e-5, dhtDo: 1.5e-3, sr04: 2e-3, sr04Do: 0.015 };
 export const VI_DIEU_KHIEN: Record<string, { ap: number; rRa: number; vinBat: number; vinTat: number; ray: [string, number, number][]; iNen: number }> = {
-  'arduino-uno': { ap: 5, rRa: 25, vinBat: 7, vinTat: 6, ray: [['5V', 5, 0.1], ['3V3', 3.3, 0.5]], iNen: 0.045 },
-  esp32: { ap: 3.3, rRa: 30, vinBat: 4.5, vinTat: 4, ray: [['3V3', 3.3, 0.2]], iNen: 0.08 },
+  'arduino-uno': { ap: 5, rRa: 25, vinBat: 7, vinTat: 6, ray: [['5V', 5, 0.1], ['3V3', 3.3, 0.5]], iNen: TIEU_THU.uno },
+  esp32: { ap: 3.3, rRa: 30, vinBat: 4.5, vinTat: 4, ray: [['3V3', 3.3, 0.2]], iNen: TIEU_THU.esp },
 };
 /** Nguồn điện: nội trở (Ω) và dòng nên cấp tối đa (A) khi thông số không ghi. */
 export const NGUON: Record<string, { r: number; max: number }> = {
@@ -150,7 +157,7 @@ function vietMach(m: Mach, vao: DauVao, nho: BoNho, nguong: number, roLen = fals
         const v = VI_DIEU_KHIEN[l.loai], gnd = n('GND1'), usb = t.cap !== 'vin', bat = usb || nho[l.id];
         for (const [chan, ap, r] of v.ray) if (bat) { V(`r${chan}`, `r${k}${chan}`, gnd, ap); R(`r${chan}`, `r${k}${chan}`, n(chan), r); }
         if (l.loai === 'esp32' && usb) { V('rVIN', `r${k}vin`, gnd, 4.7); R('rVIN', `r${k}vin`, n('VIN'), 0.3); }
-        else if (!usb && bat) { d.push(`Inen_${k} ${n('VIN')} ${gnd} DC ${v.iNen}`); for (const [chan] of v.ray) d.push(`F${chan}_${k} ${n('VIN')} ${gnd} Vr${chan}_${k} -1`); }
+        else if (!usb && bat) { d.push(`Inen_${k} ${n('VIN')} ${gnd} DC ${vao.tieuThu?.[l.id] ?? v.iNen}`); for (const [chan] of v.ray) d.push(`F${chan}_${k} ${n('VIN')} ${gnd} Vr${chan}_${k} -1`); }
         const ray = `r${k}${v.ray[0][0] === '5V' ? '5V' : '3V3'}`;
         for (const c of timLinhKien(l.loai)!.chan) {
           if (c.loai !== 'tin-hieu' || !m.coDay(l.id, c.id)) continue;
@@ -163,11 +170,13 @@ function vietMach(m: Mach, vao: DauVao, nho: BoNho, nguong: number, roLen = fals
         }
         break;
       }
-      case 'cam-bien-nhiet': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 3300); R('s', n('sda'), n('gnd'), 1e8); break;
-      case 'cam-bien-khoang-cach': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 333); R('t', n('trig'), n('gnd'), 1e8); if (vao.echo?.[l.id]) R('e', n('echo'), `i${k}`, 100); else R('e', n('echo'), n('gnd'), 1000);
+      case 'cam-bien-nhiet': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 5 / (vao.tieuThu?.[l.id] ?? TIEU_THU.dht)); R('s', n('sda'), n('gnd'), 1e8); break;
+      case 'cam-bien-khoang-cach': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 5 / (vao.tieuThu?.[l.id] ?? TIEU_THU.sr04)); R('t', n('trig'), n('gnd'), 1e8); if (vao.echo?.[l.id]) R('e', n('echo'), `i${k}`, 100); else R('e', n('echo'), n('gnd'), 1000);
         break;
       case 'cam-bien-sang':
-        V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 5000);
+        V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 6250);
+        // Đèn báo nguồn, và đèn báo DO chỉ sáng khi DO xuống thấp
+        R('p', `i${k}`, `p${k}`, 1000); d.push(`Dp_${k} p${k} ${n('gnd')} LED_green`); R('b', `i${k}`, `b${k}`, 1000); d.push(`Db_${k} b${k} ${n('do')} LED_green`);
         R('a', `i${k}`, n('ao'), 10_000); R('l', n('ao'), n('gnd'), quangTro(Number(t.anhSang)));
         if (nho[l.id]) R('o', n('do'), n('gnd'), 100); else R('o', `i${k}`, n('do'), 10_000);
         break;
@@ -271,6 +280,16 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
       }
       s.iHd = Math.sqrt(s.iHd);
       kq.lk[l.id] = s;
+    }
+    const v = VI_DIEU_KHIEN[l.loai];
+    if (v) {
+      // Cả bo: phần tự dùng cộng phần cấp ra các chân. Cắm USB thì tính ở phía USB 5 V
+      const usb = l.thongSo.cap !== 'vin', co = usb || nho[l.id], tu = vao.tieuThu?.[l.id] ?? v.iNen, s: SoDo = { u: 0, i: 0, p: 0, iMax: 0, iHd: 0 };
+      for (const { r, w } of doan) {
+        const u = usb ? 5 : ap(r, l.id, 'VIN') - ap(r, l.id, 'GND1'), i = co ? tu + v.ray.reduce((t, [c]) => t - (r[`i(vr${c.toLowerCase()}_${k})`] ?? 0), 0) - (l.loai === 'esp32' && usb ? (r[`i(vrvin_${k})`] ?? 0) : 0) : 0;
+        s.u += u * w; s.i += i * w; s.p += u * i * w; s.iHd += i * i * w; if (Math.abs(i) > Math.abs(s.iMax)) s.iMax = i;
+      }
+      s.iHd = Math.sqrt(s.iHd); kq.lk[l.id] = s;
     }
     kq.bat[l.id] = VI_DIEU_KHIEN[l.loai] && l.thongSo.cap !== 'vin' ? true : !!nho[l.id];
     if (l.loai === 'l298n') for (const x of ['ena', 'enb']) kq.bat[`${l.id}/${x}`] = !!nho[`${l.id}/${x}`];

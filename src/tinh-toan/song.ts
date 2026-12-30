@@ -1,3 +1,4 @@
+import { GIU, TIEU_THU } from './mach';
 import { tuByte } from '../khoi-lenh/cpp/gia-tri';
 
 /** WiFi và Bluetooth của ESP32 ảo. Mọi thứ chỉ diễn ra trong ứng dụng, không dùng mạng thật. */
@@ -21,11 +22,20 @@ export class Song {
   private hang: DangCho[] = [];
   private lam: DangCho | null = null;
   mo = false;
+  private phatWifi = -1e9; private phatBt = -1e9;
+  /** Dòng cả bo đang dùng (A). Lúc phát sóng chỉ vài mili giây, được giữ 0,2 giây để kịp thấy */
+  dongDung(t: number) {
+    if (t - this.phatWifi < GIU) return TIEU_THU.espPhat;
+    if (t - this.phatBt < GIU) return TIEU_THU.espBtPhat;
+    // Nối xong thì phần sóng ngủ giữa các lần nghe router (modem-sleep là mặc định); còn dò mạng, tự phát mạng hay bật Bluetooth thì nghe liên tục
+    return this.ap || this.bt || (this.sta && this.tinhTrang(t) !== WL.WL_CONNECTED) ? TIEU_THU.espThu : TIEU_THU.esp;
+  }
   bt: { ten: string; noi: boolean; tin: Tin[] } | null = null;
   private dongBt = ''; private doBt = false;
   /** ESP32 gửi chữ qua Bluetooth, chỉ tới nơi khi điện thoại đang kết nối */
-  guiBt(byte: string) {
+  guiBt(byte: string, t: number) {
     if (!this.bt?.noi) return;
+    this.phatBt = t;
     byte.replace(/\r/g, '').split('\n').forEach((s, i) => {
       if (i || this.dongBt.length > 500) { this.dongBt = ''; this.doBt = false; }
       if (!s) return;
@@ -44,7 +54,7 @@ export class Song {
   /** Chương trình trên ESP32 gọi vào đây */
   goi(viec: string, ts: any[], t: number, mang: { ten: string; matKhau: string }[]): any {
     switch (viec) {
-      case 'noi': { const m = mang.find((x) => x.ten === ts[0]); this.mo = true; this.sta = { ten: ts[0], tu: t, ket: !m ? WL.WL_NO_SSID_AVAIL : m.matKhau === ts[1] ? WL.WL_CONNECTED : WL.WL_CONNECT_FAILED }; return this.tinhTrang(t); }
+      case 'noi': { const m = mang.find((x) => x.ten === ts[0]); this.mo = true; this.phatWifi = t; this.sta = { ten: ts[0], tu: t, ket: !m ? WL.WL_NO_SSID_AVAIL : m.matKhau === ts[1] ? WL.WL_CONNECTED : WL.WL_CONNECT_FAILED }; return this.tinhTrang(t); }
       case 'noi-lai': if (this.sta) this.sta.tu = t; return 1;
       case 'phat': if (ts[1] && ts[1].length < 8) return 0; this.mo = true; this.ap = { ten: ts[0], matKhau: ts[1] }; return 1;
       case 'tinh-trang': return this.tinhTrang(t);
@@ -62,7 +72,7 @@ export class Song {
       case 'mo-may': this.may.add(ts[0]); return 1;
       case 'dong-may': this.may.delete(ts[0]); return 1;
       case 'xem-khach': { this.lam = null; const i = this.hang.findIndex((h) => h.cong === ts[0]); if (i < 0) return null; [this.lam] = this.hang.splice(i, 1); const { duong, cach, ts: thamSo } = this.lam; return { duong, cach, ts: thamSo }; }
-      case 'tra-khach': { const l = this.lam; this.lam = null; if (l) l.xong(ts[0]); return l ? 1 : 0; }
+      case 'tra-khach': { const l = this.lam; this.lam = null; this.phatWifi = t; if (l) l.xong(ts[0]); return l ? 1 : 0; }
       case 'het-khach': { const l = this.lam; this.lam = null; l?.hong('Chương trình đã nhận yêu cầu nhưng không gọi server.send(…) để trả lời.'); return 1; }
     }
     throw new Error(`Chưa mô phỏng ${viec}`);

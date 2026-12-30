@@ -9,7 +9,7 @@ import { docSo, vietSo } from './chu';
 
 const MUC: Record<MucDo, [string, string]> = {
   xem: ['Chỉ để xem', 'Đặt và nối dây được, chưa có tính toán.'],
-  'dieu-khien': ['Điều khiển được', 'Chạy theo chương trình hoặc thanh kéo. Dòng điện bên trong chỉ là số gần đúng.'],
+  'dieu-khien': ['Điều khiển được', 'Chạy theo chương trình hoặc thanh kéo. Dòng điện lấy theo số liệu điển hình, đổi theo lúc nghỉ và lúc làm việc; món thật có thể lệch vài chục phần trăm.'],
   'tinh-toan': ['Tính toán thật', 'Điện áp và dòng điện được tính bằng ngspice, theo thông số điển hình của linh kiện.'],
 };
 

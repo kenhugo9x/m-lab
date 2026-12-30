@@ -20,6 +20,7 @@
 - WiFi cho ESP32: nối router ảo hoặc tự phát WiFi, mở máy chủ web; thử bằng điện thoại ảo trong bảng Kết quả. Có khối lệnh và mã C++.
 - Bluetooth cho ESP32: điện thoại ảo kết nối, gửi và nhận chữ.
 - Cảm biến giả lập được: DHT22, quang trở, HC-SR04, PIR.
+- Arduino, ESP32, DHT22, HC-SR04, cảm biến ánh sáng tiêu thụ dòng khác nhau giữa lúc nghỉ và lúc đo, phát sóng (số điển hình theo bảng dữ liệu; đợt phát ngắn được giữ 0,2 giây để kịp thấy).
 - Cầu chì đứt nhanh hay chậm tùy mức quá dòng; PIR có thời gian ổn định, giữ tín hiệu và nghỉ.
 
 Tụ điện nạp, xả theo thời gian thật (phương pháp SDIRK2), có biểu đồ điện áp.
