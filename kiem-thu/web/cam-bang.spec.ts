@@ -18,6 +18,8 @@ test('cắm sẵn thì chạy; kéo LED sang cột khác thì hở; cắm lại 
   await chay(page); await expect(page.locator('.tom-tat')).toHaveText('Mạch chạy bình thường'); await expect(page.locator('[data-id="led1"] .nhan em')).toHaveText(/1[45](,\d)? mA/);
   await page.screenshot({ path: `test-results/g-bb-${test.info().project.name}.png` });
   await page.getByRole('button', { name: 'Dừng' }).click();
+  // Chờ khung nhìn thu phóng xong mới đo khoảng cách giữa hai lỗ
+  let cuoi = ''; await expect.poll(async () => { const nay = String([await tam(page, 'bb1', 'a1'), await tam(page, 'bb1', 'a2')]), yen = nay === cuoi; cuoi = nay; return yen; }, { intervals: [200] }).toBe(true);
   const [x0] = await tam(page, 'bb1', 'a1'), [x1] = await tam(page, 'bb1', 'a2'), buoc = x1 - x0;
   await keo(page, 'led1', buoc * 4, 0); await expect(page.locator('.thong-bao')).toContainText(/Đã cắm LED1 vào lỗ b1[123], b1[234]/);
   await chay(page); await expect(page.locator('.tom-tat')).toContainText('cảnh báo'); await page.getByRole('button', { name: 'Dừng' }).click();

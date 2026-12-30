@@ -251,6 +251,7 @@ describe('Nguồn điện, cầu chì, cảm biến chuyển động', () => {
 
 it('mọi linh kiện cùng lúc vẫn tính được, đủ nhanh', async () => {
   const b = ban(DANH_MUC.map((l) => [l.loai, l.loai] as LK));
-  const t = performance.now(); for (let i = 0; i < 20; i++) await chay(b);
-  expect((performance.now() - t) / 20).toBeLessThan(50);
+  // Lấy số giữa của 20 lần đo, để một lần máy bận việc khác không làm sai kết quả
+  const lau: number[] = []; for (let i = 0; i < 20; i++) { const t = performance.now(); await chay(b); lau.push(performance.now() - t); }
+  expect(lau.sort((x, y) => x - y)[10]).toBeLessThan(50);
 });
