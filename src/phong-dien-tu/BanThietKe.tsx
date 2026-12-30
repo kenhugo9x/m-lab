@@ -57,6 +57,7 @@ export function BanThietKe() {
         connectionMode={ConnectionMode.Loose} connectOnClick={false} connectionRadius={14}
         deleteKeyCode={null} minZoom={0.2} maxZoom={4} snapToGrid snapGrid={[10, 10]}
         zoomOnDoubleClick={false} ariaLabelConfig={NHAN}
+        forceColorMode="light"
         connectionLineStyle={{ stroke: '#d98a00', strokeWidth: 3.5 }}
       >
         <Background variant={BackgroundVariant.Lines} gap={50} color="var(--ke)" />

@@ -1,4 +1,4 @@
-:root { --dam: #12352f; --nen: #eef2ee; --ke: #dbe3dc; --giay: #fbfcfa; --chu: #1b2624; --mo: #586762; --vien: #cfd8d2; --nhan: #f6b73c; --xanh: #1f6f5c; --do: #b3352d; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; color: var(--chu); font-size: 16px; line-height: 1.45; }
+:root { color-scheme: light; --dam: #12352f; --nen: #eef2ee; --ke: #dbe3dc; --giay: #fbfcfa; --chu: #1b2624; --mo: #586762; --vien: #cfd8d2; --nhan: #f6b73c; --xanh: #1f6f5c; --do: #b3352d; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; color: var(--chu); font-size: 16px; line-height: 1.45; }
 * { box-sizing: border-box; }
 html, body, #goc { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 button, input, select { font: inherit; color: inherit; }

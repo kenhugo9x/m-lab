@@ -158,3 +158,13 @@ test('chạy được khi mất mạng', async ({ page, context }) => {
   await expect(page.locator('.react-flow__node')).toHaveCount(1);
   await them(page, 'led'); await expect(page.locator('.react-flow__node')).toHaveCount(2);
 });
+
+test('điện thoại bật chế độ tối: nền bàn vẫn sáng', async ({ page }) => {
+  const mau = () => page.locator('.react-flow').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('.react-flow__background')!).backgroundColor]);
+  const sang = await mau();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
+  await expect(page.locator('.react-flow')).toBeVisible();
+  expect(await mau()).toEqual(sang);
+  await page.screenshot({ path: `test-results/toi-${test.info().project.name}.png` });
+});
