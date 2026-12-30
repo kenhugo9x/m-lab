@@ -29,6 +29,9 @@ export function ThongSo({ lapTrinh }: { lapTrinh(id: string): void }) {
         <h3>Màu dây</h3>
         <div className="mau-day">{MAU_DAY.map(([m, t]) => <button key={m} style={{ background: m }} aria-label={t} title={t} aria-pressed={d.data!.mau === m} onClick={() => s.doiMau(d.id, m)} />)}</div>
         <p className="mo">Màu chỉ để dễ nhìn, không đổi cách mạch hoạt động. Thói quen chung: đỏ là cực dương, đen là cực âm.</p>
+        <h3>Đổi chỗ nối</h3>
+        <div className="hang-nut"><button disabled={s.khoa} onClick={() => s.doiDau(d.id, 'source')}>Chuyển đầu ở {ten(d.source, d.sourceHandle!)}</button><button disabled={s.khoa} onClick={() => s.doiDau(d.id, 'target')}>Chuyển đầu ở {ten(d.target, d.targetHandle!)}</button></div>
+        <p className="mo">Bấm xong thì chạm vào chân mới trên bàn.</p>
         <button className="nguy" onClick={s.xoaChon}>Xóa dây này</button>
       </div>
     );

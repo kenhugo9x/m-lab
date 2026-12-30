@@ -129,8 +129,13 @@ dialog.hop { border: 0; border-radius: 12px; padding: 16px; width: min(640px, ca
   .phong { display: block; position: relative; } .ban { position: absolute; inset: 0; }
   .cot-phai { display: contents; } .tab-phai { display: none; }
   .bang, .bang-bai { display: none; }
-  .bang.mo, .bang-bai.mo { display: flex; position: absolute; inset: auto 0 0; top: auto; width: auto; height: 62%; max-height: none; z-index: 20; border: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 30px #12352f33; }
+  .bang.mo, .bang-bai.mo { display: flex; position: absolute; inset: auto 0 0; top: auto; width: auto; height: 52%; max-height: none; z-index: 20; border: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 30px #12352f33; }
   .dau-bang { display: flex; }
+  /* Bảng không đè lên bàn: bàn thu lại phía trên bảng */
+  .phong:has(.bang.mo) .ban { bottom: calc(52% - 16px); } .phong:has(.dang-keo) .ban { bottom: 0; }
+  .phong:has(.bang.mo) .bang-ket-qua { max-height: none; }
+  .phong:has(.bang.mo) .dang-chay .thanh-cong-cu { display: none; } .phong:has(.bang.mo) .dang-chay .tom-tat { top: 14px; left: 10px; right: auto; max-width: calc(100% - 150px); }
+  .phong:has(.bang.mo) .thu-phong { flex-direction: row; } .phong:has(.bang.mo) .thanh-day { display: none; }
   .bang:has(.dang-keo) { opacity: .12; pointer-events: none; }
   .ket-qua { grid-template-columns: 1fr; }
   .thanh-duoi { display: flex; background: var(--giay); border-top: 1px solid var(--vien); padding-bottom: env(safe-area-inset-bottom); z-index: 30; }

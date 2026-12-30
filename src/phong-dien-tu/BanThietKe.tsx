@@ -1,4 +1,4 @@
-import { Background, BackgroundVariant, ConnectionMode, ReactFlow, useReactFlow, type AriaLabelConfig } from '@xyflow/react';
+import { Background, BackgroundVariant, ConnectionMode, ReactFlow, useReactFlow, type AriaLabelConfig, type Viewport } from '@xyflow/react';
 import { useEffect, useRef, useState, type MouseEvent as ME } from 'react';
 import { timLinhKien } from '../linh-kien/danh-muc';
 import { ThanhCamBien } from '../giao-dien/ThanhCamBien';
@@ -21,7 +21,7 @@ const NHAN: Partial<AriaLabelConfig> = {
   'edge.a11yDescription.default': 'Nhấn Enter hoặc phím cách để chọn dây. Nhấn Delete để xóa.',
 };
 
-export function BanThietKe({ moKetQua }: { moKetQua(): void }) {
+export function BanThietKe({ moKetQua, bangMo }: { moKetQua(): void; bangMo: boolean }) {
   const s = dungKho();
   const { trangThai, bao, loi } = dungMay();
   const dangChay = trangThai !== 'dung';
@@ -51,6 +51,25 @@ export function BanThietKe({ moKetQua }: { moKetQua(): void }) {
   useEffect(() => () => dung(), []);
   // Trên máy tính, bảng Kết quả cao lên khi chạy và che bớt bàn, nên thu mạch vừa lại
   useEffect(() => { if (trangThai !== 'chay' || innerWidth < 900) return; const t = setTimeout(vua, 60); return () => clearTimeout(t); }, [trangThai]);
+
+  // Trên điện thoại, bảng mở ra thì bàn thu lại phía trên: thu mạch cho vừa, đóng bảng thì trả về góc nhìn cũ
+  const gocNhin = useRef<{ cu: Viewport; moi?: Viewport } | null>(null);
+  useEffect(() => {
+    if (innerWidth >= 900) return;
+    const g = gocNhin.current;
+    if (!bangMo) {
+      // Đang chờ chân thứ hai thì cần thấy mọi chân, không trả về góc nhìn cũ
+      if (g && dungKho.getState().dangNoi) { gocNhin.current = null; const t = setTimeout(vua, 30); return () => clearTimeout(t); }
+      const v = rf.getViewport();
+      if (g?.moi && Math.abs(g.moi.x - v.x) + Math.abs(g.moi.y - v.y) < 2 && Math.abs(g.moi.zoom - v.zoom) < 0.01) void rf.setViewport(g.cu);
+      gocNhin.current = null;
+      return;
+    }
+    if (!dungKho.getState().nut.length) return;
+    gocNhin.current = { cu: rf.getViewport() };
+    const t = setTimeout(() => void rf.fitView({ padding: { ...LE, bottom: '64px' }, maxZoom: 1.2 }).then(() => { if (gocNhin.current) gocNhin.current.moi = rf.getViewport(); }), 60);
+    return () => clearTimeout(t);
+  }, [bangMo, rf]);
 
   useEffect(() => {
     const phim = (e: KeyboardEvent) => {
@@ -84,7 +103,7 @@ export function BanThietKe({ moKetQua }: { moKetQua(): void }) {
         onNodeDragStart={s.ghiNho}
         onConnect={(c) => c.sourceHandle && c.targetHandle && s.noi({ lk: c.source, chan: c.sourceHandle }, { lk: c.target, chan: c.targetHandle })}
         nodesDraggable={!dangChay} nodesConnectable={!dangChay}
-        connectionMode={ConnectionMode.Loose} connectOnClick={false} connectionRadius={24}
+        elevateEdgesOnSelect={false} connectionMode={ConnectionMode.Loose} connectOnClick={false} connectionRadius={24}
         deleteKeyCode={null} minZoom={0.2} maxZoom={4} snapToGrid snapGrid={[10, 10]}
         zoomOnDoubleClick={false} ariaLabelConfig={NHAN}
         forceColorMode="light"

@@ -6,12 +6,14 @@
 
 ## Đang có (Giai đoạn 2)
 
-- 26 loại linh kiện, kéo thả, nối dây, xoay, đổi thông số.
+- 28 loại linh kiện, có vôn kế và ampe kế, kéo thả, nối dây, xoay, đổi thông số.
 - Chạm gần chân là nhận chân đó, chân sát nhau thì có bảng chọn; đổi được đầu dây đã nối.
 - Tự lưu bài trên máy, sao lưu và mở lại bằng tệp.
 - Cài lên điện thoại, máy tính như một ứng dụng.
 
 - Bấm Chạy để tính điện áp, dòng điện, công suất (ngspice) và báo lỗi đấu nối bằng tiếng Việt.
+- Báo thiếu điện trở cho LED, đấu ngược cực, nối sai vị trí, chỗ còn hở. Bảng số đo có V, A, Ω, W.
+- 8 bài mẫu mở sẵn để thử.
 - Lập trình Arduino Uno, ESP32 bằng khối lệnh, xuất mã cho Arduino IDE.
 - Cảm biến giả lập được: DHT22, quang trở, HC-SR04, PIR.
 - Cầu chì đứt nhanh hay chậm tùy mức quá dòng; PIR có thời gian ổn định, giữ tín hiệu và nghỉ.

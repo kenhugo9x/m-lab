@@ -29,6 +29,8 @@ const HINH: Record<string, ReactNode> = {
   'arduino-uno': khoi('Uno'), esp32: khoi('ESP32'), l298n: khoi('L298N'),
   'cam-bien-nhiet': khoi('DHT22'), 'cam-bien-khoang-cach': khoi('HC-SR04'), 'cam-bien-chuyen-dong': khoi('PIR'),
   'cam-bien-sang': <><path d="M4 32h20M72 32h20" /><rect x="24" y="23" width="48" height="18" /><path d="M28 4l9 12M37 16l-6-2M37 16l0-6M42 4l9 12M51 16l-6-2M51 16l0-6" /></>,
+  'von-ke': <><path d="M4 28h26M66 28h26" /><circle cx="48" cy="28" r="18" /><Chu x={48} y={34} co={17}>V</Chu></>,
+  'ampe-ke': <><path d="M4 28h26M66 28h26" /><circle cx="48" cy="28" r="18" /><Chu x={48} y={34} co={17}>A</Chu></>,
   'dong-co-dc': <><path d="M4 28h26M66 28h26" /><circle cx="48" cy="28" r="18" /><Chu x={48} y={34} co={17}>M</Chu></>,
 };
 

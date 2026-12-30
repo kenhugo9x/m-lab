@@ -61,7 +61,7 @@ test('bỏ điện trở: báo LED có nguy cơ cháy', async ({ page }) => {
   await expect(page.locator('.tom-tat')).toHaveText(/^1 lỗi/);
   await expect(page.locator('[data-id="D"] .co-loi')).toBeVisible();
   if (dt()) await page.locator('.tom-tat').click();
-  await expect(page.getByText('Lỗi: D có nguy cơ cháy')).toBeVisible();
+  await expect(page.getByText('Lỗi: D thiếu điện trở bảo vệ')).toBeVisible();
   await anh(page, 'loi');
 });
 

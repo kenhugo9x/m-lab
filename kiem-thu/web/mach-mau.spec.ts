@@ -25,7 +25,18 @@ test.afterEach(() => expect(loi).toEqual([]));
 test('pin và LED không có điện trở: báo lỗi', async ({ page }) => {
   await mo(page, 'Pin và LED');
   await expect(page.locator('.tom-tat')).toContainText('lỗi');
+  await page.locator('.tom-tat').click(); await expect(page.getByText('Lỗi: LED1 thiếu điện trở bảo vệ')).toBeVisible();
   await anh(page, 'thieu-tro');
+});
+test('vôn kế và ampe kế hiện số; bảng có cột điện trở', async ({ page }) => {
+  await mo(page, 'Đo LED bằng vôn kế');
+  await expect(page.locator('[data-id="v1"] svg')).toContainText(/1,9\d? V/);
+  await expect(page.locator('[data-id="a1"] svg')).toContainText(/1[45](,\d)? mA/);
+  await anh(page, 'dong-ho');
+  await page.locator('.tom-tat').click();
+  await expect(page.getByRole('row', { name: /R1/ })).toContainText('470 Ω');
+  await anh(page, 'bang-do');
+  const t = page.locator('.ket-qua table'); expect(await t.evaluate((e) => e.scrollWidth <= e.parentElement!.clientWidth + 1)).toBe(true);
 });
 test('ba LED nối tiếp: cùng sáng, cùng dòng', async ({ page }) => {
   await mo(page, 'Ba LED nối tiếp');

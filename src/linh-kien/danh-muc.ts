@@ -42,7 +42,7 @@ const chanEsp = [
   ...['D23', 'D22', 'TX0', 'RX0', 'D21', 'D19', 'D18', 'D5', 'TX2', 'RX2', 'D4', 'D2', 'D15', 'GND1', '3V3'].map((n, i) => esp(n, 101.3, yEsp[i])),
 ];
 
-export const NHOM = ['Nguồn điện', 'Linh kiện cơ bản', 'Bảng mạch', 'Cảm biến', 'Động cơ'];
+export const NHOM = ['Nguồn điện', 'Linh kiện cơ bản', 'Bảng mạch', 'Cảm biến', 'Động cơ', 'Đồng hồ đo'];
 
 export const DANH_MUC: LinhKien[] = [
   {
@@ -231,6 +231,18 @@ export const DANH_MUC: LinhKien[] = [
     chan: [c('1', 'Dây 1', 3, 22), c('2', 'Dây 2', 3, 48)],
     thongSo: [{ id: 'dienAp', ten: 'Điện áp định mức', kieu: 'so', macDinh: 6, donVi: 'V', min: 1, max: 48, giaiThich: 'Mức điện áp nhà sản xuất khuyên dùng.' },
       { id: 'dong', ten: 'Dòng khi đang quay', kieu: 'so', macDinh: 200, donVi: 'mA', min: 1, max: 20_000, giaiThich: 'Xem trên trang bán hàng. Lúc vừa khởi động, dòng thật có thể lớn gấp nhiều lần.' }],
+  },
+  {
+    loai: 'von-ke', ten: 'Đồng hồ đo điện áp (vôn kế)', kyHieu: 'V', nhom: 'Đồng hồ đo', mucDo: 'tinh-toan', rong: 110, cao: 96,
+    moTa: 'Đo điện áp giữa hai điểm. Nối song song: đầu + và đầu − của đồng hồ vào hai chân của món cần đo. Số âm nghĩa là hai đầu đang ngược.',
+    luuY: 'Không mắc nối tiếp vào mạch, vì vôn kế gần như không cho dòng đi qua.',
+    chan: [c('duong', 'Đầu đo +', 30, 92, 'duong'), c('am', 'Đầu đo −', 80, 92, 'am')], thongSo: [],
+  },
+  {
+    loai: 'ampe-ke', ten: 'Đồng hồ đo dòng điện (ampe kế)', kyHieu: 'A', nhom: 'Đồng hồ đo', mucDo: 'tinh-toan', rong: 110, cao: 96,
+    moTa: 'Đo dòng điện chạy qua nó. Nối tiếp: tháo một dây trong mạch rồi cho dòng đi vào đầu +, ra đầu −. Số âm nghĩa là hai đầu đang ngược.',
+    luuY: 'Không nối thẳng ampe kế vào hai cực của nguồn. Như vậy là ngắn mạch.',
+    chan: [c('duong', 'Đầu đo +', 30, 92, 'duong'), c('am', 'Đầu đo −', 80, 92, 'am')], thongSo: [],
   },
 ];
 

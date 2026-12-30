@@ -72,6 +72,8 @@ export function giayDut(lan: number) {
 }
 /** Từ mức này cầu chì đứt trong chớp mắt, coi như ngay lập tức. */
 const DUT_NGAY = 10;
+/** Điện trở trong của đồng hồ đo (Ω). */
+export const DONG_HO = { von: 1e7, ampe: 0.05 };
 const RELAY = { r: 70, hut: 3.75, nha: 0.5 };
 const quangTro = (lux: number) => 50_000 * (lux / 10) ** -0.7;
 
@@ -126,6 +128,7 @@ function vietMach(m: Mach, vao: DauVao, nho: BoNho, nguong: number, roLen = fals
       case 'cau-chi': V('m', n('1'), `i${k}`, 0); R('m', `i${k}`, n('2'), daDut(l, nho) ? HO : 0.05 / Math.max(Number(t.dongMax), 0.05)); break;
       case 'cam-bien-chuyen-dong': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 77_000); if (nho[l.id] && nho[`${l.id}/ra`]) { V('o', `o${k}`, n('gnd'), 3.3); d.push(`Fo_${k} i${k} ${n('gnd')} Vo_${k} -1`); R('o', `o${k}`, n('out'), 1000); } else R('o', n('out'), n('gnd'), 1000); break;
       case 'dien-tro': V('m', n('1'), `i${k}`, 0); R('m', `i${k}`, n('2'), Number(t.giaTri)); break;
+      case 'von-ke': case 'ampe-ke': V('m', n('duong'), `i${k}`, 0); R('m', `i${k}`, n('am'), l.loai === 'von-ke' ? DONG_HO.von : DONG_HO.ampe); break;
       case 'tu-dien': d.push(`Cm_${k} ${n('duong')} ${n('am')} ${Number(t.giaTri) * 1e-6}`); break;
       case 'diode': V('m', n('duong'), `i${k}`, 0); d.push(`Dm_${k} i${k} ${n('am')} D${t.ma}`); break;
       case 'led': V('m', n('duong'), `i${k}`, 0); d.push(`Dm_${k} i${k} ${n('am')} LED_${t.mau}`); break;
@@ -250,7 +253,7 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
       const g = /^i\(v([a-z0-9]+)_(\d+)\)$/.exec(ten);
       if (g && Number(g[2]) === k) kq.dong[`${l.id}/${g[1]}`] = chuoi;
     }
-    const cap: Record<string, [string, string]> = { ...Object.fromEntries(Object.keys(NGUON).map((x) => [x, ['duong', 'am'] as [string, string]])), 'on-ap': ['ra', 'gnd'], 'cau-chi': ['1', '2'], 'cam-bien-chuyen-dong': ['vcc', 'gnd'], 'dien-tro': ['1', '2'], 'tu-dien': ['duong', 'am'], diode: ['duong', 'am'], led: ['duong', 'am'], 'cong-tac': ['1', '2'], 'nut-nhan': ['1t', '2t'], 'dong-co-dc': ['1', '2'], relay: ['cuon1', 'cuon2'], 'cam-bien-nhiet': ['vcc', 'gnd'], 'cam-bien-sang': ['vcc', 'gnd'], 'cam-bien-khoang-cach': ['vcc', 'gnd'], l298n: ['12v', 'gnd'] };
+    const cap: Record<string, [string, string]> = { ...Object.fromEntries(Object.keys(NGUON).map((x) => [x, ['duong', 'am'] as [string, string]])), 'on-ap': ['ra', 'gnd'], 'cau-chi': ['1', '2'], 'cam-bien-chuyen-dong': ['vcc', 'gnd'], 'dien-tro': ['1', '2'], 'von-ke': ['duong', 'am'], 'ampe-ke': ['duong', 'am'], 'tu-dien': ['duong', 'am'], diode: ['duong', 'am'], led: ['duong', 'am'], 'cong-tac': ['1', '2'], 'nut-nhan': ['1t', '2t'], 'dong-co-dc': ['1', '2'], relay: ['cuon1', 'cuon2'], 'cam-bien-nhiet': ['vcc', 'gnd'], 'cam-bien-sang': ['vcc', 'gnd'], 'cam-bien-khoang-cach': ['vcc', 'gnd'], l298n: ['12v', 'gnd'] };
     const c = cap[l.loai];
     if (c) {
       const nguon = NGUON[l.loai] ? -1 : 1;

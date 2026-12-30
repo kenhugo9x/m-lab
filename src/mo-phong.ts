@@ -91,7 +91,7 @@ export function bamChan(d: DauDay) {
 }
 
 /** Thứ cần vẽ lên một linh kiện khi đang chạy. */
-export interface HienThi { chu: string; muc?: ThongDiep['muc']; thuocTinh?: Record<string, unknown>; quay?: number; hut?: boolean }
+export interface HienThi { chu: string; muc?: ThongDiep['muc']; thuocTinh?: Record<string, unknown>; quay?: number; hut?: boolean; /** Số hiện trên mặt đồng hồ đo */ so?: string }
 export function hienThi(id: string, loai: string, ts: Record<string, string | number>, { kq, bao, pir }: May): HienThi | null {
   if (!kq) return null;
   const s = kq.lk[id], xau = bao.filter((b) => b.lk === id && b.muc !== 'goi-y')[0]?.muc;
@@ -102,6 +102,8 @@ export function hienThi(id: string, loai: string, ts: Record<string, string | nu
   switch (loai) {
     case 'led': { const sang = s.i > 5e-4; h.thuocTinh = { value: sang, brightness: sang ? Math.round(Math.min(1, 0.25 + 0.75 * Math.sqrt(s.i / 0.02)) * 50) / 50 : 0 }; break; }
     case 'tu-dien': h.chu = vietDo(s.u, 'V'); break;
+    case 'von-ke': h.so = vietDo(s.u, 'V'); h.chu = ''; break;
+    case 'ampe-ke': h.so = vietDo(Math.abs(s.i) < 1e-6 ? 0 : s.i, 'A'); h.chu = ''; break;
     case 'dong-co-dc': { const v = Math.round((s.u / Number(ts.dienAp)) * 100); h.quay = Math.abs(v) < 5 ? 0 : v; h.chu = h.quay ? `${Math.abs(v)}% tốc độ${v < 0 ? ', quay ngược' : ''}` : 'đứng yên'; break; }
     case 'relay': h.hut = kq.bat[id]; h.chu = h.hut ? 'đang hút' : 'đang nhả'; break;
     case 'arduino-uno': h.thuocTinh = { ledPower: kq.bat[id], led13: ap('D13') - ap('GND1') > 1.5 }; h.chu = kq.bat[id] ? 'có điện' : 'chưa có điện'; break;

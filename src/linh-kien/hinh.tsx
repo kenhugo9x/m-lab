@@ -32,6 +32,14 @@ const kim = { stroke: '#9aa3a0', strokeWidth: 3, fill: 'none', strokeLinecap: 'r
 
 const soVN = (v: GiaTri) => String(v).replace('.', ',');
 
+/** Đồng hồ đo: mặt số chỉ có số khi đang chạy. */
+const dongHo = (chu: string, mau: string) => (_: unknown, h?: HienThi | null) => (<>
+  <path d="M30 72v20" {...kim} stroke="#c8372d" /><path d="M80 72v20" {...kim} stroke="#1f2a28" />
+  <rect x="3" y="3" width="104" height="74" rx="9" fill={mau} /><rect x="11" y="11" width="88" height="34" rx="4" fill="#dfe8d8" />
+  <Chu x={55} y={34} co={h?.so ? (h.so.length > 7 ? 14 : 17) : 17} mau="#1b2624">{h?.so ?? '– – –'}</Chu>
+  <Chu x={55} y={67} co={17}>{chu}</Chu><Chu x={30} y={67} co={17}>+</Chu><Chu x={80} y={67} co={17}>−</Chu>
+</>);
+
 const VE: Record<string, (t: Record<string, GiaTri>, h?: HienThi | null) => ReactNode> = {
   'pin-9v': (t) => (<>
     <path d="M28 4v12M62 4v12" {...kim} strokeWidth={8} />
@@ -40,6 +48,7 @@ const VE: Record<string, (t: Record<string, GiaTri>, h?: HienThi | null) => Reac
     <Chu x={28} y={34} co={18}>+</Chu><Chu x={62} y={34} co={18}>−</Chu>
     <Chu x={45} y={82} co={18} mau="#23302d">{soVN(t.dienAp)} V</Chu>
   </>),
+  'von-ke': dongHo('V', '#7a4a1e'), 'ampe-ke': dongHo('A', '#1e4f7a'),
   'pin-1v5': (t) => (<>
     <path d="M22 3v10M22 108v10" {...kim} />
     <rect x="15" y="10" width="14" height="8" rx="2" fill="#aeb8b4" /><rect x="5" y="16" width="34" height="93" rx="5" fill="#2c3a37" /><path d="M5 16h34v26H5z" fill="#c98a3a" />

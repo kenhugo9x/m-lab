@@ -58,7 +58,7 @@ export function App() {
         ) : (
           <main className="phong">
             <Khung id="linh-kien" ten="Linh kiện" mo={mo} dong={dong}><ThuVien dong={dong} /></Khung>
-            {sanSang && <BanThietKe moKetQua={() => datMo('ket-qua')} />}
+            {sanSang && <BanThietKe bangMo={!!mo} moKetQua={() => datMo('ket-qua')} />}
             <div className="cot-phai">
               <div className="tab-phai" role="tablist">{(['thong-so', 'tro-ly'] as const).map((t) => <button key={t} role="tab" aria-selected={phai === t} onClick={() => datPhai(t)}>{t === 'thong-so' ? 'Thông số' : 'Trợ lý'}</button>)}</div>
               <Khung id="thong-so" ten="Thông số" mo={mo} dong={dong} an={phai !== 'thong-so'}><ThongSo lapTrinh={datSoan} /></Khung>

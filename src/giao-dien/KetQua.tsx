@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { chay, dungMay } from '../mo-phong';
 import { VI_DIEU_KHIEN } from '../tinh-toan/mach';
-import { vietDo } from '../tinh-toan/so-do';
+import { dienTro, vietDo } from '../tinh-toan/so-do';
 import { dungKho } from '../trang-thai';
 
 const TEN_MUC = { loi: 'Lỗi', 'canh-bao': 'Cảnh báo', 'goi-y': 'Gợi ý' };
@@ -50,10 +50,10 @@ export function KetQua() {
         </>)}
         <h3>Số đo</h3>
         {bang.length ? (
-          <table><thead><tr><th>Linh kiện</th><th>Điện áp</th><th>Dòng điện</th><th>Công suất</th></tr></thead>
-            <tbody>{bang.map((n) => { const s = kq.lk[n.id]; return <tr key={n.id}><th scope="row"><button onClick={() => chonMot(n.id)}>{n.data.ten}</button></th><td>{vietDo(s.u, 'V')}</td><td>{vietDo(Math.abs(s.i) < 1e-6 ? 0 : s.i, 'A')}</td><td>{vietDo(Math.abs(s.p) < 1e-5 ? 0 : s.p, 'W')}</td></tr>; })}</tbody></table>
+          <table><thead><tr><th>Linh kiện</th><th>Điện áp</th><th>Dòng điện</th><th>Điện trở</th><th>Công suất</th></tr></thead>
+            <tbody>{bang.map((n) => { const s = kq.lk[n.id]; return <tr key={n.id}><th scope="row"><button onClick={() => chonMot(n.id)}>{n.data.ten}</button></th><td>{vietDo(s.u, 'V')}</td><td>{vietDo(Math.abs(s.i) < 1e-6 ? 0 : s.i, 'A')}</td><td>{dienTro(n.data.loai, n.data.thongSo, s)}</td><td>{vietDo(Math.abs(s.p) < 1e-5 ? 0 : s.p, 'W')}</td></tr>; })}</tbody></table>
         ) : <p className="mo">Bài này chưa có linh kiện nào đo được.</p>}
-        <p className="mo">Bấm vào một chân trên bàn để xem điện áp tại đó.</p>
+        <p className="mo">Bấm vào một chân trên bàn để xem điện áp tại đó. Với đèn, động cơ và các món khác điện trở, cột Điện trở là điện áp chia cho dòng điện lúc này. Dấu – là không tính được, như nguồn điện hoặc món không có dòng.</p>
       </div>
     </div>
   );

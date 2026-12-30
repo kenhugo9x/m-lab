@@ -42,6 +42,11 @@ export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [
       ['p1', 'duong', 'nn1', '1t', DO], ['nn1', '2p', 'r1', '1', DO], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'p1', 'am', DEN]),
   },
   {
+    ten: 'Mẫu: Đo LED bằng vôn kế, ampe kế', moTa: 'Vôn kế mắc song song với LED, ampe kế mắc nối tiếp trong mạch.',
+    tao: () => ban([['P1', 'pin-9v', 0, 120], ['R1', 'dien-tro', 60, 30, { giaTri: 470 }], ['LED1', 'led', 210, 0], ['V1', 'von-ke', 300, 60], ['A1', 'ampe-ke', 150, 160]],
+      ['p1', 'duong', 'r1', '1', DO], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'a1', 'duong', CAM], ['a1', 'am', 'p1', 'am', DEN], ['led1', 'duong', 'v1', 'duong', DO], ['led1', 'am', 'v1', 'am', DEN]),
+  },
+  {
     ten: 'Mẫu: Arduino làm LED nhấp nháy', moTa: 'LED sáng nửa giây rồi tắt nửa giây.',
     tao: () => ban([
       ['U1', 'arduino-uno', 0, 140, {}, chuongTrinh(ghi('D13', 'BAT'), cho(0.5), ghi('D13', 'TAT'), cho(0.5))],

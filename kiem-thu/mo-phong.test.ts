@@ -7,6 +7,8 @@ import { moNgspice } from '../src/tinh-toan/dong-co-tinh';
 import { kiemTra } from '../src/tinh-toan/kiem-tra';
 import { chuanBi, giaiMach, type BoNho, type BoTinh, type DauVao } from '../src/tinh-toan/mach';
 
+import { dienTro } from '../src/tinh-toan/so-do';
+
 let tinh: BoTinh;
 // Trong trình duyệt, bộ tính tải tệp wasm qua mạng. Ở đây đọc thẳng từ đĩa.
 beforeAll(async () => {
@@ -56,7 +58,7 @@ describe('Tính đúng (sai số tối đa 1%)', () => {
 });
 
 describe('Báo lỗi đấu nối', () => {
-  it('LED nối thẳng pin 9 V: nguy cơ cháy', async () => expect(tieuDe(await chay(ban([['P', 'pin-9v'], ['D', 'led']], 'P.duong D.duong', 'D.am P.am')))).toContain('D có nguy cơ cháy'));
+  it('LED nối thẳng pin 9 V: nguy cơ cháy', async () => expect(tieuDe(await chay(ban([['P', 'pin-9v'], ['D', 'led']], 'P.duong D.duong', 'D.am P.am')))).toContain('D thiếu điện trở bảo vệ'));
   it('điện trở quá nhỏ: nguy cơ cháy', async () => expect(tieuDe(await chay(LED1(100)))).toContain('D có nguy cơ cháy'));
   it('5 V song song 9 V: hai nguồn đánh nhau', async () => expect(tieuDe(await chay(ban([['A', 'nguon-dc'], ['P', 'pin-9v']], 'A.duong P.duong', 'A.am P.am')))).toContain('A đang bị nguồn khác đẩy điện ngược vào'));
   it('ngắn mạch trực tiếp và qua công tắc', async () => {
@@ -64,9 +66,9 @@ describe('Báo lỗi đấu nối', () => {
     expect(tieuDe(await chay(ban([['P', 'pin-9v'], ['S', 'cong-tac', { trangThai: 'dong' }]], 'P.duong S.1', 'S.2 P.am')))).toContain('P gần như bị ngắn mạch');
   });
   it('LED ngược, mạch hở, không có nguồn, chưa nối dây', async () => {
-    expect(tieuDe(await chay(ban([['P', 'nguon-dc', { dienAp: 3 }], ['D', 'led']], 'P.duong D.am', 'D.duong P.am')), 'canh-bao')).toContain('D bị nối ngược nên không sáng');
+    expect(tieuDe(await chay(ban([['P', 'nguon-dc', { dienAp: 3 }], ['D', 'led']], 'P.duong D.am', 'D.duong P.am')), 'loi')).toContain('D đang được đấu ngược cực');
     const ho = await chay(ban([['P', 'pin-9v'], ['R', 'dien-tro'], ['D', 'led']], 'P.duong R.1', 'R.2 D.duong'));
-    expect(ho.lk.D.i).toBeLessThan(1e-5); expect(tieuDe(ho, 'goi-y')).toEqual(['Chưa có dòng điện chạy']);
+    expect(ho.lk.D.i).toBeLessThan(1e-5); expect(tieuDe(ho, 'canh-bao')).toEqual(['Mạch đang hở, chưa có dòng điện chạy']); expect(ho.bao[0].chiTiet).toContain('Chân chưa nối: P (cực âm (−)), D (chân âm (−), chân ngắn)');
     const yeu = await chay(ban([['P', 'nguon-dc', { dienAp: 2 }], ['R', 'dien-tro'], ['D', 'led', { mau: 'blue' }]], 'P.duong R.1', 'R.2 D.duong', 'D.am P.am'));
     expect(tieuDe(yeu, 'goi-y')).toEqual(['D chưa đủ điện để sáng']);
     expect(tieuDe(await chay(ban([['R', 'dien-tro'], ['D', 'led']], 'R.2 D.duong')))).toContain('Mạch chưa có nguồn điện');
@@ -146,7 +148,7 @@ describe('Nhiều LED, công tắc, nút nhấn', () => {
   it('nối tiếp mà một LED ngược thì cả ba tắt, báo đúng LED ngược', async () => {
     const m = mau('nối tiếp'); m.day = m.day.map((d) => { const doi = ([l, c]: [string, string]): [string, string] => (l === 'led2' ? [l, c === 'am' ? 'duong' : 'am'] : [l, c]); return { ...d, tu: doi(d.tu), den: doi(d.den) }; });
     const r = await chay(m); for (const x of ['led1', 'led2', 'led3']) expect(Math.abs(r.lk[x].i)).toBeLessThan(1e-5);
-    expect(r.bao.filter((x) => x.tieuDe.includes('bị nối ngược')).map((x) => x.lk)).toEqual(['led2']);
+    expect(r.bao.filter((x) => x.tieuDe.includes('ngược cực')).map((x) => x.lk)).toEqual(['led2']);
   });
   it('bốn LED xanh dương nối tiếp với pin 9 V thì không đủ điện áp', async () => {
     const r = await chay(ban([['P', 'pin-9v'], ['R', 'dien-tro'], ...['A', 'B', 'C', 'D'].map((x): LK => [x, 'led', { mau: 'blue' }])], 'P.duong R.1', 'R.2 A.duong', 'A.am B.duong', 'B.am C.duong', 'C.am D.duong', 'D.am P.am'));
@@ -166,8 +168,39 @@ describe('Nhiều LED, công tắc, nút nhấn', () => {
     ct.linhKien.find((l) => l.id === 'ct1')!.thongSo.trangThai = 'dong'; const bat = await chay(ct); expect(bat.lk.led1.i).toBeGreaterThan(0.012); expect(bat.bao).toEqual([]);
     const nn = mau('Nút nhấn'); expect((await chay(nn)).lk.led1.i).toBeLessThan(1e-6); gan((await chay(nn, { nhan: { nn1: true } })).lk.led1.i, bat.lk.led1.i);
   });
-  it('pin nối thẳng LED: báo có nguy cơ cháy', async () => expect(tieuDe(await chay(mau('thiếu điện trở')))).toContain('LED1 có nguy cơ cháy'));
+  it('pin nối thẳng LED: báo có nguy cơ cháy', async () => expect(tieuDe(await chay(mau('thiếu điện trở')))).toContain('LED1 thiếu điện trở bảo vệ'));
 });
+
+describe('Báo lỗi đấu nối', () => {
+  const bao = async (b: BanThietKe, lk: string) => (await chay(b)).bao.filter((x) => x.lk === lk).map((x) => `${x.muc}: ${x.tieuDe}`);
+  it('thiếu điện trở: qua công tắc, ampe kế, nhiều LED nối tiếp; có điện trở thì không báo', async () => {
+    const r = await chay(ban([['P', 'pin-9v'], ['S', 'cong-tac', { trangThai: 'dong' }], ['A', 'ampe-ke'], ['X', 'led'], ['Y', 'led']], 'P.duong S.1', 'S.2 A.duong', 'A.am X.duong', 'X.am Y.duong', 'Y.am P.am'));
+    expect(tieuDe(r)).toEqual(expect.arrayContaining(['X thiếu điện trở bảo vệ', 'Y thiếu điện trở bảo vệ'])); expect(r.bao[0].chiTiet).toContain('390 Ω'); // (9 − 1,95 × 2) ÷ 15 mA = 340 Ω
+    expect(tieuDe(await chay(LED1(100)))).toEqual(['R bị quá tải', 'D có nguy cơ cháy']);
+    // LED khác mắc song song không được tính là đường không có điện trở
+    const ss = await chay(ban([['P', 'pin-9v'], ['R', 'dien-tro', { giaTri: 100, congSuat: '5' }], ['X', 'led'], ['Y', 'led']], 'P.duong R.1', 'R.2 X.duong', 'R.2 Y.duong', 'X.am P.am', 'Y.am P.am')); expect(tieuDe(ss)).toEqual(['X có nguy cơ cháy', 'Y có nguy cơ cháy']);
+  });
+  it('LED thiếu điện trở nối vào chân 5V của Arduino', async () => expect(await bao(ban([['U', 'arduino-uno'], ['D', 'led']], 'U.5V D.duong', 'D.am U.GND1'), 'D')).toEqual(['loi: D thiếu điện trở bảo vệ']));
+  it('hai LED ngược chiều nhau cùng chỗ là cố ý, chỉ nhắc nhẹ', async () => expect(await bao(ban([['P', 'pin-9v'], ['R', 'dien-tro', { giaTri: 470 }], ['X', 'led'], ['Y', 'led']], 'P.duong R.1', 'R.2 X.duong', 'X.am P.am', 'R.2 Y.am', 'Y.duong P.am'), 'Y')).toEqual(['canh-bao: Y đang được đấu ngược cực']));
+  it('hở một nhánh trong khi nhánh khác vẫn chạy', async () => { const m = LED1(470); m.linhKien.push({ ...m.linhKien[1], id: 'Q', ten: 'Q' }); m.day.push({ id: 'q', tu: ['P', 'duong'], den: ['Q', '1'], mau: '#000000' }); expect(await bao(m, 'Q')).toEqual(['canh-bao: Q đang hở một đầu']); });
+  it('hai chân cắm cùng một cột breadboard, nút nhấn nối nhầm hai chân thông nhau', async () => {
+    expect(await bao(ban([['P', 'pin-9v'], ['B', 'breadboard'], ['R', 'dien-tro'], ['D', 'led']], 'P.duong B.a1', 'R.1 B.b1', 'R.2 B.c1', 'D.duong B.d1', 'D.am P.am'), 'R')).toEqual(['canh-bao: R nối sai vị trí']);
+    expect(await bao(ban([['P', 'pin-9v'], ['N', 'nut-nhan'], ['R', 'dien-tro', { giaTri: 470 }], ['D', 'led']], 'P.duong N.1t', 'N.1p R.1', 'R.2 D.duong', 'D.am P.am'), 'N')).toContain('canh-bao: N nối sai vị trí');
+  });
+  it('công tắc đang ngắt: nói rõ ngắt ở đâu, không coi là lỗi', async () => { const r = await chay(BAI_MAU.find((b) => b.ten.includes('Công tắc'))!.tao()); expect(r.bao).toHaveLength(1); expect(r.bao[0].muc).toBe('goi-y'); expect(r.bao[0].chiTiet).toContain('ngắt ở CT1'); });
+  it('vôn kế, ampe kế: đo đúng, không làm đổi mạch, mắc sai thì báo', async () => {
+    const r = await chay(BAI_MAU.find((b) => b.ten.includes('vôn kế'))!.tao()); gan(r.lk.v1.u, r.lk.led1.u); gan(r.lk.a1.i, r.lk.led1.i); expect(r.bao).toEqual([]);
+    gan(r.lk.led1.i, (await chay(LED1(470))).lk.D.i, 0.002);
+    expect(await bao(ban([['P', 'pin-9v'], ['V', 'von-ke'], ['R', 'dien-tro'], ['D', 'led']], 'P.duong V.duong', 'V.am R.1', 'R.2 D.duong', 'D.am P.am'), 'V')).toEqual(['canh-bao: V đang mắc nối tiếp']);
+    expect(await bao(ban([['P', 'nguon-12v'], ['A', 'ampe-ke']], 'P.duong A.duong', 'A.am P.am'), 'A')).toEqual(['loi: A đang làm ngắn mạch']);
+    const v = await chay(ban([['P', 'pin-9v'], ['V', 'von-ke']], 'P.duong V.am', 'P.am V.duong')); gan(v.lk.V.u, -9); expect(v.bao).toEqual([]);
+  });
+});
+
+describe('Điện trở trong bảng số đo', () => it('điện trở lấy giá trị ghi, món khác lấy U chia I, nguồn thì không', () => {
+  expect(dienTro('dien-tro', { giaTri: 4700 }, { u: 0, i: 0 })).toBe('4,7 kΩ'); expect(dienTro('led', {}, { u: 2, i: 0.01 })).toBe('200 Ω');
+  expect(dienTro('pin-9v', {}, { u: 9, i: 0.01 })).toBe('–'); expect(dienTro('led', {}, { u: 2, i: 0 })).toBe('–');
+}));
 
 describe('Nguồn điện, cầu chì, cảm biến chuyển động', () => {
   it.each([['pin-1v5', 1.5], ['pin-3v7', 3.7], ['nguon-5v', 5], ['nguon-12v', 12], ['bo-doi-nguon', 12]])('%s cấp đúng điện áp', async (loai, v) => {

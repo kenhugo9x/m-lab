@@ -2,7 +2,8 @@ import type { BanThietKe } from '../kieu';
 import type { KetQua } from './mach';
 import { giayDut, LED, NGUON, ON_AP, VI_DIEU_KHIEN } from './mach';
 import { taoMangNoi } from './mang-noi';
-import { vietDo } from './so-do';
+import { vietDo, vietOm } from './so-do';
+import { thieuDienTro, troChuan, xetNoi } from './xet-noi';
 
 export interface ThongDiep { muc: 'loi' | 'canh-bao' | 'goi-y'; lk?: string; tieuDe: string; chiTiet: string }
 const TT = { loi: 0, 'canh-bao': 1, 'goi-y': 2 };
@@ -54,6 +55,9 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
         if (kq.bat[l.id]) them('loi', `${ten} đã đứt`, `Cầu chì ${A(Number(t.dongMax))} đã ngắt mạch vì dòng điện quá lớn. Tìm chỗ ngắn mạch hoặc thiết bị ăn quá nhiều điện, sửa xong thì bấm vào cầu chì để thay mới.`, l.id);
         else if (s.iHd > Number(t.dongMax)) them('canh-bao', `${ten} đang quá tải`, `Dòng điện ${A(s.iHd)} vượt mức ghi ${A(Number(t.dongMax))}. ${cho(giayDut(s.iHd / Number(t.dongMax)))}`, l.id);
         break;
+      case 'ampe-ke':
+        if (Math.abs(s.i) > 10) them('loi', `${ten} đang làm ngắn mạch`, `Dòng qua ampe kế là ${A(Math.abs(s.i))}, quá mức 10 A. Ampe kế cho dòng đi qua gần như tự do, nên phải mắc nối tiếp với thiết bị cần đo, không nối thẳng vào hai cực của nguồn.`, l.id);
+        break;
       case 'dien-tro': {
         const max = Number(t.congSuat);
         if (s.p > max) them('loi', `${ten} bị quá tải`, `Điện trở đang tỏa nhiệt ${vietDo(s.p, 'W')}, nhưng chỉ chịu được ${vietDo(max, 'W')}. Hãy dùng giá trị lớn hơn, hoặc loại chịu công suất cao hơn.`, l.id);
@@ -61,10 +65,12 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
       }
       case 'led': {
         const vf = LED[String(t.mau)].vf;
-        if (s.iMax > 0.03) them('loi', `${ten} có nguy cơ cháy`, `Dòng qua LED là ${A(s.iMax)}, trong khi mức an toàn khoảng 20 mA. Hãy mắc thêm điện trở nối tiếp, hoặc tăng giá trị điện trở.`, l.id);
+        const doiDien = ban.linhKien.some((x) => x.id !== l.id && (x.loai === 'led' || x.loai === 'diode') && m.cungDiem([x.id, 'duong'], [l.id, 'am']) && m.cungDiem([x.id, 'am'], [l.id, 'duong']));
+        const du = s.iMax > 5e-3 ? thieuDienTro(ban, m, kq, l) : null, r = du !== null && du > 0.15 ? troChuan(du / 0.015) : 0;
+        if (du !== null) them(s.iMax > 0.021 ? 'loi' : 'canh-bao', `${ten} thiếu điện trở bảo vệ`, `Dòng qua LED là ${A(s.iMax)}${s.iMax > 0.021 ? ', trong khi mức an toàn khoảng 20 mA. LED thật có nguy cơ cháy' : ', nhưng không có gì giữ dòng: điện áp tăng một chút là LED cháy'}. Hãy mắc nối tiếp với LED một điện trở${r ? ` khoảng ${vietOm(r)}` : ''}.`, l.id);
+        else if (s.iMax > 0.03) them('loi', `${ten} có nguy cơ cháy`, `Dòng qua LED là ${A(s.iMax)}, trong khi mức an toàn khoảng 20 mA. Điện trở đang quá nhỏ, hãy tăng giá trị điện trở.`, l.id);
         else if (s.iMax > 0.021) them('canh-bao', `${ten} hơi quá dòng`, `Dòng qua LED là ${A(s.iMax)}, nên giữ dưới 20 mA để LED bền.`, l.id);
-        else if (u('am', 'duong') > 5) them('loi', `${ten} bị nối ngược`, `LED đang chịu ${V(u('am', 'duong'))} ngược chiều, quá mức 5 V thường cho phép. Hãy đổi hai chân cho nhau.`, l.id);
-        else if (u('am', 'duong') > 0.3) them('canh-bao', `${ten} bị nối ngược nên không sáng`, 'Chân dương (dài) phải ở phía cực dương của nguồn. Hãy đổi hai chân cho nhau.', l.id);
+        else if (u('am', 'duong') > 0.3) them(doiDien && u('am', 'duong') <= 5 ? 'canh-bao' : 'loi', `${ten} đang được đấu ngược cực`, `Hãy đổi vị trí chân dương và chân âm. Chân dương (dài) phải ở phía cực dương của nguồn. ${u('am', 'duong') > 5 ? `LED đang chịu ${V(u('am', 'duong'))} ngược chiều, quá mức 5 V cho phép nên có thể hỏng.` : 'Đấu ngược thì LED không sáng.'}`, l.id);
         else if (s.i < 5e-4 && s.u > 0.3 && (s.i > 5e-8 || nguonAp.some((v) => s.u > v * 0.9))) them('goi-y', `${ten} chưa đủ điện để sáng`, `LED ${LED[String(t.mau)].ten} cần khoảng ${V(vf)}. Hiện hai chân LED có ${V(s.u)} và dòng chỉ ${A(Math.max(s.i, 0))}.`, l.id);
         break;
       }
@@ -137,7 +143,23 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
   }
   const coDien = ban.linhKien.some((l) => Math.abs(kq.lk[l.id]?.i ?? 0) > 1e-5);
   const chua = ban.linhKien.filter((l) => !daNoi.has(l.id));
-  if (nguon.length && ban.linhKien.length > 1 && !ban.linhKien.some((l) => l.chuongTrinh && kq.bat[l.id]) && !coDien && !ds.some((d) => d.muc === 'loi' || d.tieuDe.endsWith('chưa đủ điện để sáng'))) them('goi-y', 'Chưa có dòng điện chạy', 'Mạch đang hở. Dòng điện cần một vòng kín từ cực dương, qua thiết bị, rồi về cực âm. Kiểm tra công tắc và các dây còn thiếu.');
+  // Chỉ có vôn kế đo nguồn thì không có dòng là đúng
+  const coTai = ban.linhKien.some((l) => !daNoi.has(l.id) || !(NGUON[l.loai] || l.loai === 'von-ke' || l.loai === 'breadboard' || l.loai === 'dau-noi'));
+  const hoMach = nguon.length > 0 && ban.linhKien.length > 1 && coTai && !ban.linhKien.some((l) => l.chuongTrinh && kq.bat[l.id]) && !coDien && !ds.some((d) => d.muc === 'loi' || d.tieuDe.endsWith('chưa đủ điện để sáng'));
+  const noi = xetNoi(ban, m);
+  for (const l of noi.tat) if (daNoi.has(l.id)) them('canh-bao', `${l.ten} nối sai vị trí`, `Hai chân của ${l.ten} đang thông nhau qua dây hoặc cùng một hàng lỗ, nên dòng điện đi tắt, không qua ${l.ten}. Hãy cắm hai chân vào hai điểm khác nhau của mạch.`, l.id);
+  for (const l of ban.linhKien) if (l.loai === 'nut-nhan') {
+    const c = [1, 2].map((n) => ['t', 'p'].every((b) => ban.day.some((d) => [d.tu, d.den].some(([lk, x]) => lk === l.id && x === n + b))));
+    const kia = (n: number) => ban.day.some((d) => [d.tu, d.den].some(([lk, x]) => lk === l.id && x[0] === String(n)));
+    if ((c[0] && !kia(2)) || (c[1] && !kia(1))) them('canh-bao', `${l.ten} nối sai vị trí`, `Hai dây đang nối vào hai chân ${c[0] ? 1 : 2}, là hai chân luôn thông nhau, nên nhấn nút không có tác dụng. Hãy chuyển một dây sang chân ${c[0] ? 2 : 1}.`, l.id);
+  }
+  const ho = noi.ho.filter((h) => daNoi.has(h.lk.id));
+  if (hoMach && ho.length) them('canh-bao', 'Mạch đang hở, chưa có dòng điện chạy', `Chân chưa nối: ${ho.map((h) => `${h.lk.ten} (${h.chan})`).join(', ')}. Dòng điện cần một vòng kín từ cực dương, qua thiết bị, rồi về cực âm.`, ho[0].lk.id);
+  else if (hoMach) {
+    const ngat = ban.linhKien.filter((l) => daNoi.has(l.id) && ((l.loai === 'cong-tac' && l.thongSo.trangThai !== 'dong') || l.loai === 'nut-nhan')).map((l) => l.ten);
+    them('goi-y', 'Chưa có dòng điện chạy', ngat.length ? `Mạch đang được ngắt ở ${ngat.join(', ')}. Hãy bật công tắc hoặc giữ nút nhấn.` : 'Mạch đang hở. Dòng điện cần một vòng kín từ cực dương, qua thiết bị, rồi về cực âm. Kiểm tra các dây còn thiếu.');
+  } else for (const h of ho) them('canh-bao', `${h.lk.ten} đang hở một đầu`, `Chân chưa nối tới đâu: ${h.chan}. Không có dòng điện nào đi qua ${h.lk.ten}.`, h.lk.id);
+  for (const l of ban.linhKien) if (l.loai === 'von-ke') for (const k of noi.noiTiep(l).slice(0, 1)) them('canh-bao', `${l.ten} đang mắc nối tiếp`, `Vôn kế gần như không cho dòng đi qua, nên nó đang chặn dòng tới ${k.ten}. Hãy nối vôn kế song song: hai đầu vôn kế vào hai chân của món cần đo.`, l.id);
   if (chua.length) them('goi-y', `Chưa nối dây: ${chua.map((l) => l.ten).join(', ')}`, 'Những linh kiện này không tham gia vào mạch.');
   return ds.sort((a, b) => TT[a.muc] - TT[b.muc]);
 }
