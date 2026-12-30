@@ -18,3 +18,9 @@ export function dsChan(bo: string, viec: ViecChan): string[] {
 }
 /** Tên chân trên bo → số chân trong mã Arduino. */
 export const soChan = (c: string) => ({ VP: '36', VN: '39', TX2: '17', RX2: '16' })[c] ?? c.replace(/^D/, '');
+/** Số chân trong mã → tên chân trên bo, không có thì trả về undefined. */
+export function chanTuSo(bo: string, n: number): string | undefined {
+  const ds = timLinhKien(bo)!.chan.filter((c) => c.loai === 'tin-hieu').map((c) => c.id);
+  if (bo === 'arduino-uno') return ds.find((c) => c === (n >= 14 ? `A${n - 14}` : `D${n}`));
+  return ds.find((c) => c === (({ 36: 'VP', 39: 'VN', 17: 'TX2', 16: 'RX2', 1: 'TX0', 3: 'RX0' } as Record<number, string>)[n] ?? `D${n}`));
+}

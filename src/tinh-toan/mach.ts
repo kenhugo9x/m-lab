@@ -6,7 +6,7 @@ import { moiNoi, taoMangNoi } from './mang-noi';
 export type BoTinh = (moTa: string) => Promise<Record<string, number>>;
 
 /** Chân vi điều khiển: xuất ra với mức 0–1 (phần thời gian bật), hoặc đọc vào. */
-export type CheChan = { ra: true; muc: number } | { ra: false; keoLen: boolean };
+export type CheChan = { ra: true; muc: number } | { ra: false; keoLen: boolean; keoXuong?: boolean };
 export interface DauVao {
   /** Nút nhấn đang được giữ */
   nhan: Record<string, boolean>;
@@ -158,6 +158,7 @@ function vietMach(m: Mach, vao: DauVao, nho: BoNho, nguong: number, roLen = fals
           V(`g${c.id}`, `g${k}${c.id}`, n(c.id), 0);
           if (bat && g?.ra) R(`g${c.id}`, g.muc > nguong ? ray : gnd, `g${k}${c.id}`, v.rRa);
           else if (bat && g && !g.ra && g.keoLen) R(`g${c.id}`, ray, `g${k}${c.id}`, 35_000);
+          else if (bat && g && !g.ra && g.keoXuong) R(`g${c.id}`, `g${k}${c.id}`, gnd, 45_000);
           else R(`g${c.id}`, `g${k}${c.id}`, roLen && bat && g ? ray : gnd, 1e8);
         }
         break;
@@ -243,7 +244,7 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
 
   // Chân đọc bị thả nổi: đổi hướng rò rất nhỏ mà điện áp nhảy theo nghĩa là không có gì giữ mức
   const tha: string[] = [];
-  const doc = Object.entries(vao.gpio).flatMap(([lk, g]) => Object.entries(g).flatMap(([c, x]) => (!x.ra && !x.keoLen && m.coDay(lk, c) ? [[lk, c] as const] : [])));
+  const doc = Object.entries(vao.gpio).flatMap(([lk, g]) => Object.entries(g).flatMap(([c, x]) => (!x.ra && !x.keoLen && !x.keoXuong && m.coDay(lk, c) ? [[lk, c] as const] : [])));
   if (doc.length && !daoDong) {
     const r = await tinh(vietMach(m, vao, nho, moc[0], true));
     for (const [lk, c] of doc) if (Math.abs(ap(r, lk, c) - ap(doan[0].r, lk, c)) > 1) tha.push(`${lk}/${c}`);

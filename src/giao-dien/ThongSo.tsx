@@ -13,12 +13,12 @@ const MUC: Record<MucDo, [string, string]> = {
   'tinh-toan': ['Tính toán thật', 'Điện áp và dòng điện được tính bằng ngspice, theo thông số điển hình của linh kiện.'],
 };
 
-export function ThongSo({ lapTrinh }: { lapTrinh(id: string): void }) {
+export function ThongSo({ lapTrinh, vietMa }: { lapTrinh(id: string): void; vietMa(id: string): void }) {
   const s = dungKho();
   const chon = s.nut.filter((n) => n.selected);
   const chonDay = s.day.filter((d) => d.selected);
   if (chon.length > 1) return <div className="noi-dung"><h2>Đang chọn {chon.length} linh kiện</h2><p>Bạn có thể xoay, nhân đôi hoặc xóa cùng lúc bằng thanh công cụ trên bàn.</p></div>;
-  if (chon.length === 1) return <MotLinhKien key={chon[0].id} n={chon[0]} lapTrinh={lapTrinh} />;
+  if (chon.length === 1) return <MotLinhKien key={chon[0].id} n={chon[0]} lapTrinh={lapTrinh} vietMa={vietMa} />;
   if (chonDay.length === 1) {
     const d = chonDay[0];
     const ten = (id: string, chan: string) => { const n = s.nut.find((x) => x.id === id)!; return `${n.data.ten}: ${timLinhKien(n.data.loai)!.chan.find((p) => p.id === chan)!.ten}`; };
@@ -39,7 +39,7 @@ export function ThongSo({ lapTrinh }: { lapTrinh(id: string): void }) {
   return <div className="noi-dung"><h2>Chưa chọn linh kiện</h2><p>Bấm vào một linh kiện hoặc một dây điện trên bàn để xem và đổi thông số.</p></div>;
 }
 
-function MotLinhKien({ n, lapTrinh }: { n: NutLK; lapTrinh(id: string): void }) {
+function MotLinhKien({ n, lapTrinh, vietMa }: { n: NutLK; lapTrinh(id: string): void; vietMa(id: string): void }) {
   const kq = dungMay((s) => s.kq);
   const s = dungKho();
   const l = timLinhKien(n.data.loai)!;
@@ -56,6 +56,8 @@ function MotLinhKien({ n, lapTrinh }: { n: NutLK; lapTrinh(id: string): void }) 
       <div className="ky-hieu"><KyHieu loai={l.loai} /><span>Ký hiệu: <b>{l.kyHieu}</b><small>Hình bên là cách vẽ món này trong sơ đồ mạch.</small></span></div>
       {l.luuY && <p className="luu-y"><b>Lưu ý:</b> {l.luuY}</p>}
       {laViDieuKhien(n.data.loai) && <button className="chinh" onClick={() => { dung(); lapTrinh(n.id); }}>Lập trình bằng khối lệnh</button>}
+      {laViDieuKhien(n.data.loai) && <button onClick={() => { dung(); vietMa(n.id); }}>Viết mã C++</button>}
+      {n.data.chuongTrinh?.ma !== undefined && <div className="chay-bang" role="group" aria-label="Bo mạch chạy bằng"><span>Bo mạch chạy bằng</span>{(['khoi', 'ma'] as const).map((d) => <button key={d} aria-pressed={(n.data.chuongTrinh!.dung ?? 'khoi') === d} onClick={() => { dung(); s.suaNut(n.id, { chuongTrinh: { ...n.data.chuongTrinh, dung: d } }); }}>{d === 'khoi' ? 'Khối lệnh' : 'Mã C++'}</button>)}</div>}
       <label className="o"><span>Tên trên bàn</span><input value={ten} maxLength={40} onChange={(e) => datTen(e.target.value)} onBlur={xongTen} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
       {l.thongSo.map((t) => <OThongSo key={t.id} t={t} v={n.data.thongSo[t.id]} doi={(v) => s.suaNut(n.id, { thongSo: { [t.id]: v } })} />)}
       <h3>Các chân</h3>

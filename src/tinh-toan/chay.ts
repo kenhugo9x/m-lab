@@ -1,14 +1,26 @@
 import type { BanThietKe } from '../kieu';
-import { chayChuongTrinh, cheDoChan, type Chay, type CheDo, type Hoi, type Lenh } from '../khoi-lenh/thong-dich';
+import { chayChuongTrinh, cheDoChan, type Chay, type CheDo, type Cong, type Hoi, type Lenh } from '../khoi-lenh/thong-dich';
+import { LoiMa, bienDich, chayMa } from '../khoi-lenh/cpp/chay-ma';
+import { sangByte, tuByte } from '../khoi-lenh/cpp/gia-tri';
 import { kiemTra, type ThongDiep } from './kiem-tra';
 import { RELAY, VI_DIEU_KHIEN, buocTu, chuanBi, giaiTucThoi, tocDoTu, type DienTu, giayDut, type BoNho, type BoTinh, type CheChan, type KetQua } from './mach';
 
 /** Số lệnh tối đa mỗi nhịp, để chương trình lặp không nghỉ không làm đứng máy. */
 const TOI_DA_LENH = 400;
+/** Mã C++ có nhiều câu lệnh nhỏ hơn khối lệnh nên được nhiều hơn */
+const TOI_DA_CAU = 3000;
 /** Hai lần tính mạch cách nhau ít nhất chừng này, trừ khi chương trình cần đọc chân. */
 const NGHI_TINH = 45;
 
-interface Bo { id: string; loai: string; cd: CheDo; ct: BanThietKe['linhKien'][number]['chuongTrinh']; may: Chay | null; tra: number; luc: number; hong: string }
+interface Bo { id: string; loai: string; cd: CheDo; ct: BanThietKe['linhKien'][number]['chuongTrinh']; may: Chay | null; tra: number; luc: number; hong: string;
+  /** Lúc bo mạch khởi động, để tính millis() */
+  batDau: number;
+  /** Chữ gửi tới bo mà chương trình chưa đọc, từng byte */
+  den: Record<Cong, string>;
+  /** Dòng đang in dở trên màn hình */
+  dongDo: { bo: string; chu: string } | null; byte: string;
+  /** Xung cao vừa phát trên từng chân: lúc lên, lúc xuống */
+  xung: Record<string, { len: number; xuong: number }> }
 
 /** Cảm biến PIR HC-SR501: mất chừng này giây để ổn định sau khi có điện, và nghỉ sau mỗi lần báo. */
 const PIR_ON_DINH: Record<string, number> = { that: 60, ngan: 5 };
@@ -38,7 +50,7 @@ export class MayChay {
   constructor(ban: BanThietKe, private tinh: BoTinh) {
     this.ban = ban;
     this.mach = chuanBi(ban);
-    this.bo = ban.linhKien.filter((l) => VI_DIEU_KHIEN[l.loai]).map((l) => ({ id: l.id, loai: l.loai, ct: l.chuongTrinh, cd: cheDoChan(l.chuongTrinh), may: null, tra: 0, luc: 0, hong: '' }));
+    this.bo = ban.linhKien.filter((l) => VI_DIEU_KHIEN[l.loai]).map((l) => ({ id: l.id, loai: l.loai, ct: l.chuongTrinh, cd: cheDoChan(l.chuongTrinh), may: null, tra: 0, luc: 0, hong: '', batDau: 0, den: { serial: '', bt: '' }, dongDo: null, byte: '', xung: {} }));
   }
   /** Cầu chì vừa được thay: quên việc nó đã đứt, kể cả khi đang tính dở */
   private thay = new Set<string>();
@@ -144,7 +156,14 @@ export class MayChay {
       for (const b of this.bo) {
         const chay = kq.bat[b.id] && !b.hong && !!b.ct;
         if (chay && !b.may) {
-          b.may = chayChuongTrinh(b.ct!); b.tra = 0; b.luc = this.thoiGian; doi = true;
+          b.tra = 0; b.luc = b.batDau = this.thoiGian; b.den = { serial: '', bt: '' }; b.dongDo = null; b.byte = ''; b.xung = {}; doi = true;
+          if (b.ct!.dung === 'ma') {
+            const { ct, loi } = bienDich(b.ct!.ma ?? '', b.loai);
+            if (ct) { b.may = chayMa(ct, b.loai); this.gpio = { ...this.gpio, [b.id]: {} }; }
+            else b.hong = `Mã C++ có lỗi nên chưa chạy được. Dòng ${loi[0].dong}: ${loi[0].chu}`;
+            continue;
+          }
+          b.may = chayChuongTrinh(b.ct!);
           this.gpio = { ...this.gpio, [b.id]: Object.fromEntries([...b.cd.ra.map((c) => [c, { ra: true, muc: 0 }] as const), ...b.cd.vao.map((c) => [c, { ra: false, keoLen: false }] as const), ...b.cd.keoLen.map((c) => [c, { ra: false, keoLen: true }] as const)]) };
         } else if (!chay && b.may) { b.may = null; this.gpio = { ...this.gpio, [b.id]: {} }; doi = true; }
       }
@@ -160,7 +179,7 @@ export class MayChay {
     for (const b of this.bo) {
       const ten = this.ten(b.id);
       if (b.hong) them.push({ muc: 'loi', lk: b.id, tieuDe: `${ten}: chương trình bị dừng`, chiTiet: b.hong });
-      else if (!b.ct) them.push({ muc: 'goi-y', lk: b.id, tieuDe: `${ten} chưa có chương trình`, chiTiet: 'Dừng mô phỏng, chọn bo mạch này rồi bấm “Lập trình bằng khối lệnh”.' });
+      else if (!b.ct) them.push({ muc: 'goi-y', lk: b.id, tieuDe: `${ten} chưa có chương trình`, chiTiet: 'Dừng mô phỏng, chọn bo mạch này rồi bấm “Lập trình bằng khối lệnh” hoặc “Viết mã C++”.' });
     }
     this.bao = [...them.filter((x) => x.muc === 'loi'), ...kiemTra(this.ban, this.kq), ...them.filter((x) => x.muc !== 'loi')];
     if (!this.bo.some((b) => b.ct) && !this.coTu()) return;
@@ -177,7 +196,25 @@ export class MayChay {
   }
   private ten = (id: string) => this.ban.linhKien.find((l) => l.id === id)!.ten;
 
+  /** Người dùng gửi một dòng chữ tới bo mạch */
+  guiChu(id: string, cong: Cong, chu: string) { const b = this.bo.find((x) => x.id === id); if (b?.may) b.den[cong] = (b.den[cong] + sangByte(chu)).slice(-1000); }
+  /** Bo nào đang chạy chương trình */
+  get dangChay() { return this.bo.filter((b) => b.may).map((b) => b.id); }
+  /** In tiếp vào dòng đang dở, gặp ký tự xuống dòng thì sang dòng mới */
+  private inTiep(b: Bo, chu: string) {
+    chu.replace(/\r/g, '').split('\n').forEach((s, i) => {
+      if (i || b.byte.length > 500) { b.dongDo = null; b.byte = ''; }
+      if (!s && (i || b.dongDo)) return;
+      b.byte += s;
+      const moi = { bo: this.ten(b.id), chu: tuByte(b.byte) };
+      this.manHinh = b.dongDo && this.manHinh.includes(b.dongDo) ? this.manHinh.map((x) => (x === b.dongDo ? moi : x)) : [...this.manHinh.slice(-99), moi];
+      b.dongDo = moi;
+    });
+  }
+
   private async dap(b: Bo, h: Hoi): Promise<number> {
+    if (h.hoi === 'gio') return b.luc - b.batDau;
+    if ('cong' in h) { const s = b.den[h.cong]; if (h.hoi === 'con') return s.length; if (h.hoi === 'doc') b.den[h.cong] = s.slice(1); return s ? s.charCodeAt(0) : -1; }
     await this.tienTu(b.luc);
     if (this.ban_doi) await this.giai();
     const v = (c: string) => this.kq.ap[`${b.id}/${c}`] - this.kq.ap[`${b.id}/GND1`];
@@ -200,21 +237,49 @@ export class MayChay {
       }
       return thay(null, `${this.ten(b.id)} không đọc được khoảng cách`, `Chương trình dùng TRIG ở ${h.trig} và ECHO ở ${h.echo}, nhưng không có cảm biến HC-SR04 nào nối đúng hai chân này và có đủ 5 V.`);
     }
+    if (h.hoi === 'xung') {
+      // Cảm biến HC-SR04: chỉ trả lời khi chân TRIG vừa nhận xung cao ít nhất 10 micro giây
+      const cho = () => { b.luc += h.toiDa / 1000; return 0; };
+      let co = false;
+      for (const l of this.ban.linhKien) {
+        if (l.loai !== 'cam-bien-khoang-cach' || !cungDat(l.id) || !(u(l.id) >= 4.5 && u(l.id) < 6)) continue;
+        const trig = Object.keys(b.xung).find((c) => m.cungDiem([l.id, 'trig'], [b.id, c]));
+        const { kq } = await giaiTucThoi(this.mach, this.vao({ [l.id]: true }), this.tinh, this.nho, this.dienTu);
+        if (kq.ap[`${b.id}/${h.chan}`] - kq.ap[`${b.id}/GND1`] <= vdd * 0.6) continue;
+        co = true;
+        const x = trig && b.xung[trig];
+        if (!x || x.xuong - x.len < 0.0099 || b.luc - x.xuong > 1 || !h.muc) continue;
+        delete b.xung[trig];
+        const dai = Math.round(Number(l.thongSo.khoangCach) * 58);
+        thay(0, '', '');
+        if (dai > h.toiDa) return cho();
+        b.luc += 0.45 + dai / 1000; return dai;
+      }
+      thay(co ? 0 : null, `${this.ten(b.id)} không nhận được xung`, `Chương trình dùng pulseIn ở chân ${h.chan}, nhưng không có cảm biến HC-SR04 nào nối chân ECHO vào đó và có đủ 5 V.`);
+      return cho();
+    }
     const l = this.ban.linhKien.find((x) => x.loai === 'cam-bien-nhiet' && m.cungDiem([x.id, 'sda'], [b.id, h.chan]) && cungDat(x.id) && u(x.id) >= 3 && u(x.id) < 6);
     return thay(l ? Number(l.thongSo[h.hoi === 'am' ? 'doAm' : 'nhietDo']) : null, `${this.ten(b.id)} không đọc được DHT22`, `Chương trình đọc DHT22 ở chân ${h.chan}, nhưng không có cảm biến nào nối chân SDA vào đó và có đủ điện.`);
   }
 
   private async chayBo(b: Bo) {
+    const toiDa = b.ct?.dung === 'ma' ? TOI_DA_CAU : TOI_DA_LENH;
     for (let dem = 0; b.may && b.luc <= this.thoiGian; ) {
       let l: Lenh;
-      try { l = b.may.next(b.tra).value as Lenh; } catch (e) { b.hong = (e as Error).message; b.may = null; this.gpio = { ...this.gpio, [b.id]: {} }; this.ban_doi = true; return; }
-      if ('nhip' in l) { if (++dem > TOI_DA_LENH) { b.luc = this.thoiGian + 0.001; return; } }
+      try { l = b.may.next(b.tra).value as Lenh; } catch (e) { b.hong = e instanceof LoiMa ? `Dòng ${e.dong}: ${e.message}` : (e as Error).message; b.may = null; this.gpio = { ...this.gpio, [b.id]: {} }; this.ban_doi = true; return; }
+      if ('nhip' in l) { if (++dem > toiDa) { b.luc = this.thoiGian + 0.001; return; } }
       else if ('cho' in l) b.luc += l.cho;
+      else if ('in' in l && l.noi) this.inTiep(b, l.in);
       else if ('in' in l) this.manHinh = [...this.manHinh.slice(-99), { bo: this.ten(b.id), chu: l.in }];
       else if ('ghi' in l) {
         const cu = this.gpio[b.id][l.ghi];
+        if (l.muc === 1 && !(cu?.ra && cu.muc === 1)) b.xung[l.ghi] = { len: b.luc, xuong: 1e18 };
+        else if (l.muc === 0 && b.xung[l.ghi]?.xuong === 1e18) b.xung[l.ghi].xuong = b.luc;
         if (!cu?.ra || cu.muc !== l.muc) { await this.tienTu(b.luc, true); this.gpio = { ...this.gpio, [b.id]: { ...this.gpio[b.id], [l.ghi]: { ra: true, muc: l.muc } } }; this.ban_doi = true; }
-      } else b.tra = await this.dap(b, l);
+      } else if ('cheDo' in l) {
+        await this.tienTu(b.luc, true);
+        this.gpio = { ...this.gpio, [b.id]: { ...this.gpio[b.id], [l.cheDo]: l.kieu === 'ra' ? { ra: true, muc: l.muc } : { ra: false, keoLen: l.kieu === 'keo', keoXuong: l.kieu === 'keo-xuong' } } }; this.ban_doi = true;
+      } else { if (this.ban_doi) dem += 30; b.tra = await this.dap(b, l); }
     }
   }
   /** Cho thời gian mô phỏng trôi thêm `ms` mili giây. */

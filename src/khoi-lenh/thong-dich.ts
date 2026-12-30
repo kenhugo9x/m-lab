@@ -1,8 +1,12 @@
 import type { ChuongTrinh, Khoi } from '../kieu';
 
 /** Điều chương trình hỏi máy mô phỏng. Trả lời bằng một con số (NaN nếu không đọc được). */
-export type Hoi = { hoi: 'so' | 'nut' | 'analog' | 'nhiet' | 'am'; chan: string } | { hoi: 'cach'; trig: string; echo: string };
-export type Lenh = Hoi | { cho: number } | { nhip: true } | { ghi: string; muc: number } | { in: string };
+export type Hoi = { hoi: 'so' | 'nut' | 'analog' | 'nhiet' | 'am'; chan: string } | { hoi: 'cach'; trig: string; echo: string }
+  | { hoi: 'gio' } | { hoi: 'xung'; chan: string; muc: number; toiDa: number } | { hoi: 'con' | 'doc' | 'xem'; cong: Cong };
+/** Cổng gửi nhận chữ: màn hình máy tính, Bluetooth */
+export type Cong = 'serial' | 'bt';
+export type Lenh = Hoi | { cho: number } | { nhip: true } | { ghi: string; muc: number } | { in: string; cong?: Cong; noi?: true }
+  | { cheDo: string; kieu: 'ra' | 'vao' | 'keo' | 'keo-xuong'; muc: number };
 export type Chay = Generator<Lenh, void, number>;
 
 export const thanChuongTrinh = (ct?: ChuongTrinh) => ct?.blocks?.blocks?.find((k) => k.type === 'ml_chinh');

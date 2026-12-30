@@ -1,0 +1,179 @@
+import type { Lenh as LenhMay } from '../thong-dich';
+import { chanTuSo } from '../chan';
+import { PhepTinh, dinhDang, laChu, laSo, o, tenKieu, type O } from './gia-tri';
+import { LoiMa } from './tach-tu';
+
+/** Những gì một hàm có sẵn cần biết về chương trình đang chạy */
+export interface Canh { t: PhepTinh; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, number>; serial: { mo: boolean; cho: number }; goi(ham: O, ts: O[]): Gen<O> }
+export type Gen<T> = Generator<LenhMay, T, any>;
+export interface HamCoSan { n: [number, number]; chay(c: Canh, ts: O[]): Gen<O> | O; bo?: 'esp32' | 'arduino-uno'; mau: string }
+
+const RONG: O = { k: { k: 'void' }, v: null };
+const so = (c: Canh, x: O | undefined): number => { if (!x || !laSo(x.k)) throw new LoiMa(c.dong, `Ở đây cần một con số, không phải ${x ? tenKieu(x.k) : 'ô trống'}.`); return x.v; };
+const chuTu = (c: Canh, x: O): string => { if (!laChu(x.k)) throw new LoiMa(c.dong, `Ở đây cần chuỗi chữ, không phải ${tenKieu(x.k)}.`); return c.t.chu(x); };
+export function layChan(c: Canh, x: O): string {
+  const n = so(c, x), t = chanTuSo(c.bo, n);
+  if (!t) throw new LoiMa(c.dong, `${c.bo === 'esp32' ? 'ESP32 DevKit V1' : 'Arduino Uno'} không có chân số ${n}.`);
+  return t;
+}
+const CHI_DOC = new Set(['D34', 'D35', 'VP', 'VN']);
+function* datChan(c: Canh, chan: string, kieu: 'ra' | 'vao' | 'keo' | 'keo-xuong'): Gen<void> {
+  if (kieu === 'ra' && CHI_DOC.has(chan)) throw new LoiMa(c.dong, `Chân ${chan} của ESP32 chỉ đọc vào, không xuất tín hiệu ra được. Hãy đổi sang chân khác.`);
+  if (c.chan.get(chan) === kieu) return;
+  c.chan.set(chan, kieu); yield { cheDo: chan, kieu, muc: c.muc.get(chan) ?? 0 };
+}
+function* ghi(c: Canh, chan: string, muc: number): Gen<void> { c.muc.set(chan, muc); yield { ghi: chan, muc }; }
+
+export const INPUT = 0, OUTPUT = 1, PULLUP = 2, PULLDOWN = 9;
+export function hangSo(bo: string): Record<string, O> {
+  const esp = bo === 'esp32', INT = esp ? 'i32' : 'i16', T = esp ? 'f64' : 'f32';
+  const nguyen: Record<string, number> = { HIGH: 1, LOW: 0, INPUT, OUTPUT, INPUT_PULLUP: PULLUP, ...(esp && { INPUT_PULLDOWN: PULLDOWN }), LED_BUILTIN: esp ? 2 : 13, DEC: 10, HEX: 16, OCT: 8, BIN: 2, DHT11: 11, DHT12: 12, DHT21: 21, AM2301: 21, DHT22: 22, AM2302: 22, INT_MAX: esp ? 2147483647 : 32767, RAND_MAX: esp ? 2147483647 : 32767 };
+  (esp ? [36, , , 39, 32, 33, 34, 35] : [14, 15, 16, 17, 18, 19]).forEach((n, i) => { if (n !== undefined) nguyen[`A${i}`] = n; });
+  const thuc: Record<string, number> = { PI: Math.PI, M_PI: Math.PI, HALF_PI: Math.PI / 2, TWO_PI: Math.PI * 2, DEG_TO_RAD: Math.PI / 180, RAD_TO_DEG: 180 / Math.PI, EULER: Math.E, NAN: NaN, INFINITY: Infinity };
+  return { ...Object.fromEntries(Object.entries(nguyen).map(([k, v]) => [k, o(INT, v)])), ...Object.fromEntries(Object.entries(thuc).map(([k, v]) => [k, o(T, k === 'NAN' || !esp ? Math.fround(v) : v)])), Serial: { k: { k: 'lop', ten: 'Serial' }, v: 'Serial' } };
+}
+
+const toan = (f: (x: number, y: number) => number, n: 1 | 2, mau: string): HamCoSan => ({ n: [n, n], mau, chay: (c, ts) => { const x = so(c, ts[0]), y = n === 2 ? so(c, ts[1]) : 0; return o(c.t.THUC, c.t.cat(c.t.THUC, f(x, y))); } });
+const kyTu = (r: RegExp, mau: string): HamCoSan => ({ n: [1, 1], mau, chay: (c, ts) => o('bool', +r.test(String.fromCharCode(so(c, ts[0]) & 255))) });
+const ghiMang = (c: Canh, dich: O, s: string) => {
+  if (dich.k.k !== 'mang' || dich.k.con.k !== 'char') throw new LoiMa(c.dong, 'Chỗ chứa kết quả phải là mảng char, ví dụ char dem[20].');
+  const m = dich.v as O[]; if (s.length + 1 > m.length) throw new LoiMa(c.dong, `Mảng char chỉ có ${m.length} ô, không đủ chứa ${s.length} ký tự và ô kết thúc.`);
+  for (let i = 0; i <= s.length; i++) m[i].v = c.t.cat('char', i < s.length ? s.charCodeAt(i) : 0);
+};
+const docSo = (s: string) => Number(/^\s*[+-]?\d+/.exec(s)?.[0] ?? 0);
+const docThuc = (s: string) => Number(/^\s*[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s)?.[0] ?? 0);
+
+export const HAM: Record<string, HamCoSan> = {
+  pinMode: { n: [2, 2], mau: 'pinMode(chân, OUTPUT)', *chay(c, ts) {
+    const chan = layChan(c, ts[0]), k = so(c, ts[1]), kieu = ({ [INPUT]: 'vao', [OUTPUT]: 'ra', [PULLUP]: 'keo', [PULLDOWN]: 'keo-xuong' } as const)[k];
+    if (!kieu) throw new LoiMa(c.dong, 'Chế độ chân phải là INPUT, OUTPUT hoặc INPUT_PULLUP.');
+    if (kieu.startsWith('keo') && CHI_DOC.has(chan)) throw new LoiMa(c.dong, `Chân ${chan} của ESP32 không có điện trở kéo bên trong. Hãy dùng INPUT kèm điện trở ngoài.`);
+    if (kieu === 'vao') c.muc.set(chan, 0); yield* datChan(c, chan, kieu); return RONG; } },
+  digitalWrite: { n: [2, 2], mau: 'digitalWrite(chân, HIGH)', *chay(c, ts) {
+    const chan = layChan(c, ts[0]), v = +!!so(c, ts[1]);
+    if (c.chan.get(chan) === 'ra') yield* ghi(c, chan, v);
+    else { c.muc.set(chan, v); if (c.bo !== 'esp32') yield* datChan(c, chan, v ? 'keo' : 'vao'); }
+    return RONG; } },
+  digitalRead: { n: [1, 1], mau: 'digitalRead(chân)', *chay(c, ts) { const chan = layChan(c, ts[0]); if (!c.chan.has(chan)) yield* datChan(c, chan, 'vao'); return o(c.t.INT, yield { hoi: 'so', chan }); } },
+  analogRead: { n: [1, 1], mau: 'analogRead(A0)', *chay(c, ts) {
+    let n = so(c, ts[0]); if (c.bo !== 'esp32' && n >= 0 && n < 6) n += 14;
+    const chan = layChan(c, o('i32', n));
+    if (c.bo === 'esp32' ? ![0, 2, 4, 12, 13, 14, 15, 25, 26, 27, 32, 33, 34, 35, 36, 39].includes(n) : n < 14) throw new LoiMa(c.dong, `Chân ${chan} không đọc được mức điện áp. ${c.bo === 'esp32' ? 'Hãy dùng chân 32, 33, 34, 35, VP hoặc VN' : 'Hãy dùng A0 đến A5'}.`);
+    if (!c.chan.has(chan)) yield* datChan(c, chan, 'vao'); return o(c.t.INT, yield { hoi: 'analog', chan }); } },
+  analogWrite: { n: [2, 2], mau: 'analogWrite(chân, 0 đến 255)', *chay(c, ts) {
+    const chan = layChan(c, ts[0]), v = Math.min(255, Math.max(0, so(c, ts[1]))); yield* datChan(c, chan, 'ra');
+    const co = c.bo === 'esp32' || ['D3', 'D5', 'D6', 'D9', 'D10', 'D11'].includes(chan);
+    yield* ghi(c, chan, co ? Math.trunc(v) / 255 : +(v >= 128)); return RONG; } },
+  ledcAttach: { n: [3, 3], bo: 'esp32', mau: 'ledcAttach(chân, tần số, số bit)', *chay(c, ts) { const chan = layChan(c, ts[0]), b = so(c, ts[2]); if (b < 1 || b > 16) throw new LoiMa(c.dong, 'Số bit của ledcAttach phải từ 1 đến 16.'); yield* datChan(c, chan, 'ra'); yield* ghi(c, chan, 0); c.pwm.set(chan, b); return o('bool', 1); } },
+  ledcWrite: { n: [2, 2], bo: 'esp32', mau: 'ledcWrite(chân, giá trị)', *chay(c, ts) { const chan = layChan(c, ts[0]), b = c.pwm.get(chan); if (!b) throw new LoiMa(c.dong, `Phải gọi ledcAttach cho chân ${chan} trước khi dùng ledcWrite.`); yield* ghi(c, chan, Math.min(1, Math.max(0, so(c, ts[1]) / (2 ** b - 1)))); return o('bool', 1); } },
+  analogReadResolution: { n: [1, 1], bo: 'esp32', mau: 'analogReadResolution(12)', chay: (c, ts) => { if (so(c, ts[0]) !== 12) throw new LoiMa(c.dong, 'M-Lab chỉ mô phỏng độ phân giải 12 bit (0 đến 4095) của ESP32.'); return RONG; } },
+  delay: { n: [1, 1], mau: 'delay(mili giây)', *chay(c, ts) { yield { cho: c.t.cat('u32', so(c, ts[0])) }; return RONG; } },
+  delayMicroseconds: { n: [1, 1], mau: 'delayMicroseconds(micro giây)', *chay(c, ts) { yield { cho: c.t.cat(c.t.UINT, so(c, ts[0])) / 1000 }; return RONG; } },
+  millis: { n: [0, 0], mau: 'millis()', *chay(c) { return o('u32', c.t.cat('u32', yield { hoi: 'gio' })); } },
+  micros: { n: [0, 0], mau: 'micros()', *chay(c) { return o('u32', c.t.cat('u32', (yield { hoi: 'gio' }) * 1000)); } },
+  yield: { n: [0, 0], mau: 'yield()', chay: () => RONG },
+  pulseIn: { n: [2, 3], mau: 'pulseIn(chân, HIGH, 30000)', *chay(c, ts) { const chan = layChan(c, ts[0]); if (!c.chan.has(chan)) yield* datChan(c, chan, 'vao'); return o('u32', yield { hoi: 'xung', chan, muc: +!!so(c, ts[1]), toiDa: ts[2] ? so(c, ts[2]) : 1_000_000 }); } },
+  random: { n: [1, 2], mau: 'random(từ, đến)', chay: (c, ts) => { const a = ts[1] ? so(c, ts[0]) : 0, b = so(c, ts[1] ?? ts[0]); return o('i32', b <= a ? Math.trunc(a) : Math.trunc(a) + Math.floor(Math.random() * (Math.trunc(b) - Math.trunc(a)))); } },
+  randomSeed: { n: [1, 1], mau: 'randomSeed(số)', chay: () => RONG },
+  map: { n: [5, 5], mau: 'map(x, a1, a2, b1, b2)', chay: (c, ts) => { const [x, a, b, p, q] = ts.map((v) => c.t.cat('i32', so(c, v))); if (a === b) throw new LoiMa(c.dong, 'Trong map(), hai mốc đầu phải khác nhau.'); return o('i32', c.t.cat('i32', Math.trunc(c.t.cat('i32', (x - a) * (q - p)) / (b - a)) + p)); } },
+  constrain: { n: [3, 3], mau: 'constrain(x, nhỏ nhất, lớn nhất)', chay: (c, ts) => { const [x, a, b] = ts.map((v) => so(c, v)); return x < a ? ts[1] : x > b ? ts[2] : ts[0]; } },
+  min: { n: [2, 2], mau: 'min(a, b)', chay: (c, ts) => { const k = c.t.chung((so(c, ts[0]), ts[0].k.k as 'i32'), (so(c, ts[1]), ts[1].k.k as 'i32')); return o(k, Math.min(ts[0].v, ts[1].v)); } },
+  max: { n: [2, 2], mau: 'max(a, b)', chay: (c, ts) => { const k = c.t.chung((so(c, ts[0]), ts[0].k.k as 'i32'), (so(c, ts[1]), ts[1].k.k as 'i32')); return o(k, Math.max(ts[0].v, ts[1].v)); } },
+  abs: { n: [1, 1], mau: 'abs(x)', chay: (c, ts) => { so(c, ts[0]); const k = c.t.nang(ts[0].k.k as 'i32'); return o(k, c.t.cat(k, Math.abs(ts[0].v))); } },
+  sq: { n: [1, 1], mau: 'sq(x)', chay: (c, ts) => { so(c, ts[0]); return c.t.hai('*', ts[0], ts[0], c.dong); } },
+  round: { n: [1, 1], mau: 'round(x)', chay: (c, ts) => { const x = so(c, ts[0]); return o('i32', c.t.cat('i32', Math.sign(x) * Math.round(Math.abs(x)))); } },
+  fabs: toan(Math.abs, 1, 'fabs(x)'), sqrt: toan(Math.sqrt, 1, 'sqrt(x)'), pow: toan(Math.pow, 2, 'pow(cơ số, số mũ)'), fmod: toan((a, b) => a % b, 2, 'fmod(a, b)'), fmin: toan(Math.min, 2, 'fmin(a, b)'), fmax: toan(Math.max, 2, 'fmax(a, b)'),
+  sin: toan(Math.sin, 1, 'sin(x)'), cos: toan(Math.cos, 1, 'cos(x)'), tan: toan(Math.tan, 1, 'tan(x)'), asin: toan(Math.asin, 1, 'asin(x)'), acos: toan(Math.acos, 1, 'acos(x)'), atan: toan(Math.atan, 1, 'atan(x)'), atan2: toan(Math.atan2, 2, 'atan2(y, x)'),
+  exp: toan(Math.exp, 1, 'exp(x)'), log: toan(Math.log, 1, 'log(x)'), log10: toan(Math.log10, 1, 'log10(x)'), floor: toan(Math.floor, 1, 'floor(x)'), ceil: toan(Math.ceil, 1, 'ceil(x)'), trunc: toan(Math.trunc, 1, 'trunc(x)'), radians: toan((x) => x * Math.PI / 180, 1, 'radians(độ)'), degrees: toan((x) => x * 180 / Math.PI, 1, 'degrees(radian)'),
+  isnan: { n: [1, 1], mau: 'isnan(x)', chay: (c, ts) => o('bool', +Number.isNaN(so(c, ts[0]))) }, isinf: { n: [1, 1], mau: 'isinf(x)', chay: (c, ts) => o('bool', +(Math.abs(so(c, ts[0])) === Infinity)) },
+  bitRead: { n: [2, 2], mau: 'bitRead(x, bit)', chay: (c, ts) => o(c.t.INT, Number((BigInt(so(c, ts[0])) >> BigInt(so(c, ts[1]))) & 1n)) }, bit: { n: [1, 1], mau: 'bit(n)', chay: (c, ts) => o('u32', c.t.cat('u32', 2 ** so(c, ts[0]))) },
+  bitSet: { n: [2, 2], mau: 'bitSet(x, bit)', chay: (c, ts) => datBit(c, ts, 1) }, bitClear: { n: [2, 2], mau: 'bitClear(x, bit)', chay: (c, ts) => datBit(c, ts, 0) }, bitWrite: { n: [3, 3], mau: 'bitWrite(x, bit, 0 hoặc 1)', chay: (c, ts) => datBit(c, ts, +!!so(c, ts[2])) },
+  lowByte: { n: [1, 1], mau: 'lowByte(x)', chay: (c, ts) => o('u8', c.t.cat('u8', so(c, ts[0]))) }, highByte: { n: [1, 1], mau: 'highByte(x)', chay: (c, ts) => o('u8', c.t.cat('u8', Math.floor(so(c, ts[0]) / 256))) },
+  isDigit: kyTu(/\d/, 'isDigit(c)'), isAlpha: kyTu(/[a-z]/i, 'isAlpha(c)'), isAlphaNumeric: kyTu(/[a-z0-9]/i, 'isAlphaNumeric(c)'), isSpace: kyTu(/\s/, 'isSpace(c)'), isWhitespace: kyTu(/[ \t]/, 'isWhitespace(c)'), isUpperCase: kyTu(/[A-Z]/, 'isUpperCase(c)'), isLowerCase: kyTu(/[a-z]/, 'isLowerCase(c)'), isPunct: kyTu(/[!-/:-@[-`{-~]/, 'isPunct(c)'),
+  toupper: { n: [1, 1], mau: 'toupper(c)', chay: (c, ts) => { const x = so(c, ts[0]); return o(c.t.INT, x >= 97 && x <= 122 ? x - 32 : x); } }, tolower: { n: [1, 1], mau: 'tolower(c)', chay: (c, ts) => { const x = so(c, ts[0]); return o(c.t.INT, x >= 65 && x <= 90 ? x + 32 : x); } },
+  F: { n: [1, 1], mau: 'F("chữ")', chay: (c, ts) => o('cstr', chuTu(c, ts[0])) },
+  strlen: { n: [1, 1], mau: 'strlen(chuỗi)', chay: (c, ts) => o(c.t.UINT, chuTu(c, ts[0]).length) },
+  strcmp: { n: [2, 2], mau: 'strcmp(a, b)', chay: (c, ts) => { const a = chuTu(c, ts[0]), b = chuTu(c, ts[1]); return o(c.t.INT, a < b ? -1 : +(a > b)); } },
+  strcpy: { n: [2, 2], mau: 'strcpy(đích, nguồn)', chay: (c, ts) => { ghiMang(c, ts[0], chuTu(c, ts[1])); return ts[0]; } },
+  strncpy: { n: [3, 3], mau: 'strncpy(đích, nguồn, số ký tự)', chay: (c, ts) => { const n = so(c, ts[2]), s = chuTu(c, ts[1]).slice(0, n); if (ts[0].k.k === 'mang' && n <= ts[0].v.length) for (let i = 0; i < n; i++) ts[0].v[i].v = c.t.cat('char', i < s.length ? s.charCodeAt(i) : 0); else ghiMang(c, ts[0], s); return ts[0]; } },
+  strcat: { n: [2, 2], mau: 'strcat(đích, thêm)', chay: (c, ts) => { ghiMang(c, ts[0], chuTu(c, ts[0]) + chuTu(c, ts[1])); return ts[0]; } },
+  atoi: { n: [1, 1], mau: 'atoi(chuỗi)', chay: (c, ts) => o(c.t.INT, c.t.cat(c.t.INT, docSo(chuTu(c, ts[0])))) }, atol: { n: [1, 1], mau: 'atol(chuỗi)', chay: (c, ts) => o('i32', c.t.cat('i32', docSo(chuTu(c, ts[0])))) }, atof: { n: [1, 1], mau: 'atof(chuỗi)', chay: (c, ts) => o(c.t.THUC, c.t.cat(c.t.THUC, docThuc(chuTu(c, ts[0])))) },
+  sprintf: { n: [2, 99], mau: 'sprintf(đích, "%d", số)', chay: (c, ts) => { const s = dinhDang(c.t, chuTu(c, ts[1]), ts.slice(2), c.dong); ghiMang(c, ts[0], s); return o(c.t.INT, s.length); } },
+  snprintf: { n: [3, 99], mau: 'snprintf(đích, cỡ, "%d", số)', chay: (c, ts) => { const s = dinhDang(c.t, chuTu(c, ts[2]), ts.slice(3), c.dong); ghiMang(c, ts[0], s.slice(0, Math.max(0, so(c, ts[1]) - 1))); return o(c.t.INT, s.length); } },
+  dtostrf: { n: [4, 4], mau: 'dtostrf(số, rộng, số lẻ, đích)', chay: (c, ts) => { const w = so(c, ts[1]), s = so(c, ts[0]).toFixed(Math.max(0, so(c, ts[2]))); ghiMang(c, ts[3], w < 0 ? s.padEnd(-w) : s.padStart(w)); return ts[3]; } },
+};
+function datBit(c: Canh, ts: O[], v: number): O { const m = 1n << BigInt(so(c, ts[1])), x = BigInt(so(c, ts[0])); ts[0].v = c.t.cat(ts[0].k.k as 'i32', Number(v ? x | m : x & ~m)); return ts[0]; }
+
+/** Hàm có thật trên Arduino nhưng M-Lab chưa mô phỏng */
+export const CHUA_CO: Record<string, string> = {
+  tone: 'tone(). Còi trong M-Lab là loại tự kêu khi có điện, hãy dùng digitalWrite', noTone: 'noTone(). Còi trong M-Lab là loại tự kêu khi có điện, hãy dùng digitalWrite', attachInterrupt: 'ngắt attachInterrupt(). Hãy đọc chân bằng digitalRead trong loop()', detachInterrupt: 'ngắt', noInterrupts: 'ngắt', interrupts: 'ngắt',
+  shiftOut: 'shiftOut()', shiftIn: 'shiftIn()', pulseInLong: 'pulseInLong(). Hãy dùng pulseIn', analogReference: 'analogReference()', ledcSetup: 'ledcSetup() kiểu cũ. Hãy dùng ledcAttach(chân, tần số, số bit)', ledcAttachPin: 'ledcAttachPin() kiểu cũ. Hãy dùng ledcAttach(chân, tần số, số bit)', touchRead: 'touchRead()', dacWrite: 'dacWrite()', hallRead: 'hallRead()', analogReadMilliVolts: 'analogReadMilliVolts()',
+  xTaskCreate: 'nhiều tác vụ cùng lúc', xTaskCreatePinnedToCore: 'nhiều tác vụ cùng lúc', malloc: 'xin bộ nhớ bằng malloc()', free: 'free()', memset: 'memset()', memcpy: 'memcpy()', strstr: 'strstr(). Hãy dùng String và indexOf', strtok: 'strtok(). Hãy dùng String và substring', strtol: 'strtol(). Hãy dùng atol', Wire: 'giao tiếp I2C (Wire)', SPI: 'giao tiếp SPI', EEPROM: 'bộ nhớ EEPROM', Serial1: 'cổng Serial thứ hai', Serial2: 'cổng Serial thứ hai',
+};
+
+export interface CachGoi { n: [number, number]; sua?: boolean; chay(c: Canh, goc: O, ts: O[]): Gen<O> | O; mau: string; bo?: 'esp32' }
+const chuoi = (s: string) => o('String', s);
+const S = (n: number | [number, number], mau: string, f: (s: string, ts: O[], c: Canh, goc: O) => O, sua = false): CachGoi => ({ n: typeof n === 'number' ? [n, n] : n, mau, sua, chay: (c, g, ts) => f(g.v, ts, c, g) });
+const C = (c: Canh, x: O) => (laChu(x.k) ? c.t.chu(x) : c.t.inRa(x, undefined, c.dong)), hoa = (s: string) => s.replace(/[a-z]/g, (x) => x.toUpperCase()), thuong = (s: string) => s.replace(/[A-Z]/g, (x) => x.toLowerCase());
+const CHUOI: Record<string, CachGoi> = {
+  length: S(0, 'length()', (s, _, c) => o(c.t.UINT, s.length)), isEmpty: S(0, 'isEmpty()', (s) => o('bool', +!s)), c_str: S(0, 'c_str()', (s) => o('cstr', s)), reserve: S(1, 'reserve(n)', () => o('bool', 1)),
+  charAt: S(1, 'charAt(i)', (s, ts, c) => o('char', c.t.cat('char', s.charCodeAt(so(c, ts[0])) || 0))), setCharAt: S(2, 'setCharAt(i, c)', (s, ts, c, g) => { const i = so(c, ts[0]); if (i >= 0 && i < s.length) g.v = s.slice(0, i) + String.fromCharCode(so(c, ts[1]) & 255) + s.slice(i + 1); return RONG; }, true),
+  indexOf: S([1, 2], 'indexOf(chuỗi)', (s, ts, c) => o(c.t.INT, s.indexOf(C(c, ts[0]), ts[1] ? so(c, ts[1]) : 0))), lastIndexOf: S(1, 'lastIndexOf(chuỗi)', (s, ts, c) => o(c.t.INT, s.lastIndexOf(C(c, ts[0])))),
+  substring: S([1, 2], 'substring(từ, đến)', (s, ts, c) => chuoi(s.substring(so(c, ts[0]), ts[1] ? so(c, ts[1]) : undefined))),
+  toInt: S(0, 'toInt()', (s, _, c) => o('i32', c.t.cat('i32', docSo(s)))), toFloat: S(0, 'toFloat()', (s) => o('f32', Math.fround(docThuc(s)))), toDouble: S(0, 'toDouble()', (s, _, c) => o(c.t.THUC, c.t.cat(c.t.THUC, docThuc(s)))),
+  equals: S(1, 'equals(chuỗi)', (s, ts, c) => o('bool', +(s === chuTu(c, ts[0])))), equalsIgnoreCase: S(1, 'equalsIgnoreCase(chuỗi)', (s, ts, c) => o('bool', +(thuong(s) === thuong(chuTu(c, ts[0]))))), compareTo: S(1, 'compareTo(chuỗi)', (s, ts, c) => { const b = chuTu(c, ts[0]); return o(c.t.INT, s < b ? -1 : +(s > b)); }),
+  startsWith: S(1, 'startsWith(chuỗi)', (s, ts, c) => o('bool', +s.startsWith(chuTu(c, ts[0])))), endsWith: S(1, 'endsWith(chuỗi)', (s, ts, c) => o('bool', +s.endsWith(chuTu(c, ts[0])))),
+  replace: S(2, 'replace(cũ, mới)', (s, ts, c, g) => { const a = C(c, ts[0]); if (a) g.v = s.split(a).join(C(c, ts[1])); return RONG; }, true), remove: S([1, 2], 'remove(từ, số ký tự)', (s, ts, c, g) => { const i = so(c, ts[0]); g.v = s.slice(0, i) + (ts[1] ? s.slice(i + so(c, ts[1])) : ''); return RONG; }, true),
+  trim: S(0, 'trim()', (s, _, __, g) => { g.v = s.replace(/^[\s\0]+|[\s\0]+$/g, ''); return RONG; }, true), toUpperCase: S(0, 'toUpperCase()', (s, _, __, g) => { g.v = hoa(s); return RONG; }, true), toLowerCase: S(0, 'toLowerCase()', (s, _, __, g) => { g.v = thuong(s); return RONG; }, true),
+  concat: S(1, 'concat(giá trị)', (s, ts, c, g) => { g.v = s + C(c, ts[0]); return o('bool', 1); }, true), toCharArray: S(2, 'toCharArray(mảng, cỡ)', (s, ts, c) => { ghiMang(c, ts[0], s.slice(0, Math.max(0, so(c, ts[1]) - 1))); return RONG; }),
+};
+
+/** Các lệnh in và đọc dùng chung cho Serial và các cổng chữ khác. `cong` là tên cổng. */
+export function congChu(cong: 'serial' | 'bt', mo: (c: Canh, g: O) => { mo: boolean; cho: number }): Record<string, CachGoi> {
+  const gui = function* (c: Canh, g: O, s: string): Gen<O> { if (mo(c, g).mo && s) yield { in: s, cong, noi: true }; return o(c.t.UINT, s.length); };
+  const in_ = (xuong: string): CachGoi => ({ n: [xuong ? 0 : 1, 2], mau: xuong ? 'println(giá trị)' : 'print(giá trị)', chay: (c, g, ts) => gui(c, g, (ts[0] ? c.t.inRa(ts[0], ts[1] && so(c, ts[1]), c.dong) : '') + xuong) });
+  const doc = function* (c: Canh, dung: string | null, het: (s: string) => boolean = () => false): Gen<string> {
+    let s = ''; const max = c.serial.cho; let doi = 0;
+    for (;;) { const x: number = yield { hoi: 'doc', cong }; if (x >= 0) { doi = 0; if (dung !== null && x === dung.charCodeAt(0)) return s; s += String.fromCharCode(x); if (het(s)) return s; } else { if (doi >= max) return s; yield { cho: 5 }; doi += 5; } }
+  };
+  return {
+    print: in_(''), println: in_('\r\n'),
+    printf: { n: [1, 99], bo: 'esp32', mau: 'printf("%d", số)', chay: (c, g, ts) => gui(c, g, dinhDang(c.t, chuTu(c, ts[0]), ts.slice(1), c.dong)) },
+    write: { n: [1, 1], mau: 'write(giá trị)', chay: (c, g, ts) => gui(c, g, laChu(ts[0].k) ? c.t.chu(ts[0]) : String.fromCharCode(so(c, ts[0]) & 255)) },
+    available: { n: [0, 0], mau: 'available()', *chay(c, g) { return o(c.t.INT, mo(c, g).mo ? yield { hoi: 'con', cong } : 0); } },
+    read: { n: [0, 0], mau: 'read()', *chay(c) { return o(c.t.INT, yield { hoi: 'doc', cong }); } }, peek: { n: [0, 0], mau: 'peek()', *chay(c) { return o(c.t.INT, yield { hoi: 'xem', cong }); } },
+    readString: { n: [0, 0], mau: 'readString()', *chay(c) { return chuoi(yield* doc(c, null)); } }, readStringUntil: { n: [1, 1], mau: "readStringUntil('\\n')", *chay(c, _, ts) { return chuoi(yield* doc(c, String.fromCharCode(so(c, ts[0]) & 255))); } },
+    parseInt: { n: [0, 0], mau: 'parseInt()', *chay(c) { return o('i32', yield* docSoTu(c, cong, false)); } }, parseFloat: { n: [0, 0], mau: 'parseFloat()', *chay(c) { return o('f32', Math.fround(yield* docSoTu(c, cong, true))); } },
+    setTimeout: { n: [1, 1], mau: 'setTimeout(mili giây)', chay: (c, _, ts) => { c.serial.cho = so(c, ts[0]); return RONG; } }, flush: { n: [0, 0], mau: 'flush()', chay: () => RONG },
+  };
+}
+function* docSoTu(c: Canh, cong: 'serial' | 'bt', thuc: boolean): Gen<number> {
+  let s = '', doi = 0;
+  for (;;) {
+    const x: number = yield { hoi: 'xem', cong };
+    if (x < 0) { if (doi >= c.serial.cho) break; yield { cho: 5 }; doi += 5; continue; }
+    const k = String.fromCharCode(x); doi = 0;
+    if (/\d/.test(k) || (k === '-' && !s) || (thuc && k === '.' && !s.includes('.'))) s += k; else if (/\d/.test(s)) break; else s = '';
+    yield { hoi: 'doc', cong };
+  }
+  return Number(s) || 0;
+}
+const doDht = (hoi: 'nhiet' | 'am', mau: string): CachGoi => ({ n: hoi === 'nhiet' ? [0, 2] : [0, 1], mau, *chay(c, g, ts) {
+  if (!g.v.mo) return o('f32', NaN);
+  const x: number = yield { hoi, chan: g.v.chan }; return o('f32', Math.fround(hoi === 'nhiet' && ts[0]?.v ? x * 1.8 + 32 : x));
+} });
+
+/** Lệnh đi sau dấu chấm của từng loại đối tượng */
+export const CACH: Record<string, Record<string, CachGoi>> = {
+  String: CHUOI,
+  Serial: { begin: { n: [1, 2], mau: 'begin(9600)', chay: (c, _, ts) => { so(c, ts[0]); c.serial.mo = true; return RONG; } }, end: { n: [0, 0], mau: 'end()', chay: (c) => { c.serial.mo = false; return RONG; } }, ...congChu('serial', (c) => c.serial) },
+  DHT: {
+    begin: { n: [0, 1], mau: 'begin()', *chay(c, g) { g.v.mo = true; yield* datChan(c, g.v.chan, 'keo'); return RONG; } },
+    readTemperature: doDht('nhiet', 'readTemperature()'), readHumidity: doDht('am', 'readHumidity()'),
+    convertCtoF: { n: [1, 1], mau: 'convertCtoF(độ C)', chay: (c, _, ts) => o('f32', Math.fround(so(c, ts[0]) * 1.8 + 32)) }, convertFtoC: { n: [1, 1], mau: 'convertFtoC(độ F)', chay: (c, _, ts) => o('f32', Math.fround((so(c, ts[0]) - 32) / 1.8)) },
+  },
+};
+/** Tạo đối tượng của thư viện, ví dụ DHT dht(2, DHT22) */
+export const TAO: Record<string, { n: [number, number]; mau: string; tao(c: Canh, ts: O[]): any }> = {
+  DHT: { n: [2, 3], mau: 'DHT dht(chân, DHT22)', tao: (c, ts) => { if (so(c, ts[1]) !== 22) throw new LoiMa(c.dong, 'M-Lab chỉ có cảm biến DHT22. Hãy đổi loại cảm biến trong mã thành DHT22.'); return { chan: layChan(c, ts[0]), mo: false }; } },
+};

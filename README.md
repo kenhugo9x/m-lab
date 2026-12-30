@@ -16,12 +16,13 @@
 - Báo thiếu điện trở cho LED, đấu ngược cực, nối sai vị trí, chỗ còn hở. Bảng số đo có V, A, Ω, W.
 - 11 bài mẫu mở sẵn để thử.
 - Lập trình Arduino Uno, ESP32 bằng khối lệnh, xuất mã cho Arduino IDE.
+- Viết mã C++ ngay trong ứng dụng, chạy không cần mạng: các lệnh Arduino thường dùng, String, mảng, struct, hàm, Serial, thư viện DHT. Lỗi được báo bằng tiếng Việt kèm số dòng.
 - Cảm biến giả lập được: DHT22, quang trở, HC-SR04, PIR.
 - Cầu chì đứt nhanh hay chậm tùy mức quá dòng; PIR có thời gian ổn định, giữ tín hiệu và nghỉ.
 
 Tụ điện nạp, xả theo thời gian thật (phương pháp SDIRK2), có biểu đồ điện áp.
 
-Giới hạn: chưa mô phỏng WiFi, Bluetooth và mã C++ tự viết.
+Giới hạn: chưa mô phỏng WiFi, Bluetooth. Mã C++ được ứng dụng tự đọc và chạy (không biên dịch), chưa có con trỏ, class tự viết, ngắt, tone, Servo, LCD.
 
 Chưa có: robot 3D, cơ khí, tự động hóa, danh sách vật tư.
 
@@ -37,7 +38,7 @@ npm run build && npm run test:web   # kiểm tra trên trình duyệt
 | Thư mục | Nội dung |
 | --- | --- |
 | `src/giao-dien` | Khung màn hình, các bảng |
-| `src/khoi-lenh` | Khối lệnh, thông dịch, xuất mã Arduino |
+| `src/khoi-lenh` | Khối lệnh, thông dịch, xuất mã Arduino; `cpp/` đọc và chạy mã C++ |
 | `src/linh-kien` | Dữ liệu và hình linh kiện |
 | `src/phong-dien-tu` | Bàn thiết kế, dây điện |
 | `src/tinh-toan` | Tính toán, không chứa giao diện |

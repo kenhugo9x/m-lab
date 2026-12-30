@@ -40,7 +40,8 @@ export default function SoanKhoi({ id, dong }: { id: string; dong(): void }) {
       if (w.isDragging()) return;
       if (e.type === Blockly.Events.FINISHED_LOADING) return;
       if (!daGhi) { dungKho.getState().ghiNho(); daGhi = true; }
-      dungKho.getState().luuKhoi(id, Blockly.serialization.workspaces.save(w) as ChuongTrinh);
+      const ma = dungKho.getState().nut.find((n) => n.id === id)?.data.chuongTrinh?.ma; // giữ nguyên mã C++ đã viết
+      dungKho.getState().luuKhoi(id, { ...(Blockly.serialization.workspaces.save(w) as ChuongTrinh), ...(ma !== undefined && { ma, dung: 'khoi' as const }) });
     });
     const co = new ResizeObserver(() => Blockly.svgResize(w));
     co.observe(cho.current!);

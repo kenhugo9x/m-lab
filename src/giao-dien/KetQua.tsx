@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { chay, dungMay } from '../mo-phong';
+import { chay, dungMay, guiChu } from '../mo-phong';
 import { VI_DIEU_KHIEN } from '../tinh-toan/mach';
 import { dienTro, vietDo } from '../tinh-toan/so-do';
 import { BieuDoTu } from './BieuDoTu';
@@ -33,6 +33,7 @@ export function KetQua() {
     );
   }
   const bang = nut.filter((n) => kq.lk[n.id]);
+  const boMa = nut.filter((n) => n.data.chuongTrinh?.dung === 'ma');
   const coBo = nut.some((n) => VI_DIEU_KHIEN[n.data.loai]);
   return (
     <div className="noi-dung ket-qua">
@@ -47,7 +48,11 @@ export function KetQua() {
       <div>
         {coBo && (<>
           <h3>Màn hình chương trình</h3>
-          {manHinh.length ? <ol className="man-hinh" ref={cuoi}>{manHinh.map((d, i) => <li key={i}>{d.chu}</li>)}</ol> : <p className="mo">Dùng khối “ghi ra màn hình” để xem số đo ở đây.</p>}
+          {manHinh.length ? <ol className="man-hinh" ref={cuoi}>{manHinh.map((d, i) => <li key={i}>{d.chu}</li>)}</ol> : <p className="mo">Dùng khối “ghi ra màn hình”, hoặc Serial.println trong mã C++, để xem số đo ở đây.</p>}
+          {boMa.length > 0 && <form className="gui-chu" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); guiChu(String(f.get('bo') ?? boMa[0].id), 'serial', `${f.get('chu')}\n`); e.currentTarget.reset(); }}>
+            {boMa.length > 1 && <select name="bo" aria-label="Gửi tới bo">{boMa.map((n) => <option key={n.id} value={n.id}>{n.data.ten}</option>)}</select>}
+            <input name="chu" aria-label="Chữ gửi tới bo mạch" placeholder="Gõ chữ gửi tới bo (Serial.read)" autoComplete="off" autoCapitalize="off" /><button>Gửi</button>
+          </form>}
         </>)}
         {nut.filter((n) => (doThi[n.id]?.length ?? 0) > 1).map((n) => <BieuDoTu key={n.id} ten={n.data.ten} diem={doThi[n.id]} />)}
         <h3>Số đo</h3>

@@ -9,7 +9,7 @@ export const xuatTep = (ten: string, ban: BanThietKe) => JSON.stringify({ ungDun
 export function nangCap(b: BanThietKe): BanThietKe {
   return { ...b, phienBan: 3, linhKien: b.linhKien.map((l) => { const mau = timLinhKien(l.loai); return mau ? { ...l, thongSo: { ...thongSoMacDinh(mau), ...l.thongSo } } : l; }) };
 }
-const chuongTrinhHopLe = (c: any): c is ChuongTrinh => !!c && typeof c === 'object' && (c.blocks === undefined || (typeof c.blocks === 'object' && Array.isArray(c.blocks?.blocks)));
+const chuongTrinhHopLe = (c: any): c is ChuongTrinh => !!c && typeof c === 'object' && (c.blocks === undefined || (typeof c.blocks === 'object' && Array.isArray(c.blocks?.blocks))) && (c.ma === undefined || (typeof c.ma === 'string' && c.ma.length <= 200_000)) && (c.dung === undefined || c.dung === 'khoi' || c.dung === 'ma');
 
 /** Đọc tệp sao lưu. Tệp hỏng thì báo lỗi, không nhận một nửa. */
 export function docTep(chu: string): { ten: string; ban: BanThietKe } {

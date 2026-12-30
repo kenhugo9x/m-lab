@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Cong } from './khoi-lenh/thong-dich';
 import { MayChay, type TrangThaiPir } from './tinh-toan/chay';
 import type { ThongDiep } from './tinh-toan/kiem-tra';
 import { VI_DIEU_KHIEN, type BoTinh, type KetQua } from './tinh-toan/mach';
@@ -79,6 +80,7 @@ dungKho.subscribe((s, cu) => {
   else if (s.nut !== cu.nut && s.nut.some((n, i) => n.data !== cu.nut[i]?.data)) may?.doiBan(banHienTai());
 });
 
+export const guiChu = (id: string, cong: Cong, chu: string) => may?.guiChu(id, cong, chu);
 export const giuNut = (id: string, giu: boolean) => may?.giuNut(id, giu);
 
 /** Bấm vào một chân: khi dừng thì nối dây, khi chạy thì đo điện áp. */

@@ -35,7 +35,9 @@ export interface LinhKien {
 
 /** Chương trình khối lệnh, đúng dạng Blockly lưu ra. */
 export interface Khoi { type: string; id?: string; fields?: Record<string, any>; inputs?: Record<string, { block?: Khoi; shadow?: Khoi }>; next?: { block?: Khoi }; extraState?: any; x?: number; y?: number }
-export interface ChuongTrinh { blocks?: { languageVersion?: number; blocks?: Khoi[] }; variables?: { name: string; id: string }[] }
+export interface ChuongTrinh { blocks?: { languageVersion?: number; blocks?: Khoi[] }; variables?: { name: string; id: string }[];
+  /** Mã C++ tự viết, và đang chạy bằng khối lệnh hay bằng mã */
+  ma?: string; dung?: 'khoi' | 'ma' }
 
 /** Linh kiện đang cắm trên breadboard: mã bảng, và mỗi chân nằm ở lỗ nào. */
 export interface Cam { bang: string; lo: Record<string, string> }
