@@ -33,7 +33,8 @@ interface Kho {
   luu: TrangThaiLuu;
   truoc: BanThietKe[];
   sau: BanThietKe[];
-  dangNoi: DauDay | null;
+  /** Chân đã chọn, chờ chân thứ hai. Có thayDay nghĩa là đang đổi một đầu của dây đó. */
+  dangNoi: (DauDay & { thayDay?: string }) | null;
   thongBao: string;
   /** Đang chạy mô phỏng: chỉ cho đổi thông số, không cho sửa mạch. */
   khoa: boolean;
@@ -45,7 +46,9 @@ interface Kho {
   doiNut(c: NodeChangeset<NutLK>): void;
   doiDay(c: EdgeChangeset<DayLK>): void;
   them(loai: string, x: number, y: number): void;
-  noi(a: DauDay, b: DauDay): void;
+  noi(a: DauDay, b: DauDay, thayDay?: string): void;
+  /** Giữ một đầu dây, chờ bấm chân mới cho đầu kia. */
+  doiDau(day: string, dau: 'source' | 'target'): void;
   bamChan(d: DauDay): void;
   huyNoi(): void;
   suaNut(id: string, d: { ten?: string; thongSo?: Record<string, GiaTri>; chuongTrinh?: ChuongTrinh }): void;
@@ -137,15 +140,16 @@ export const dungKho = create<Kho>((set, get) => {
         return { nut: [...s.nut.map((n) => ({ ...n, selected: false })), moi], day: s.day.map((d) => ({ ...d, selected: false })) };
       });
     },
-    noi(a, b) {
+    noi(a, b, thayDay) {
       if (biKhoa()) return;
       const { day, bao } = get();
       set({ dangNoi: null });
       if (a.lk === b.lk && a.chan === b.chan) return;
       const khop = (d: DayLK, p: DauDay, q: DauDay) => d.source === p.lk && d.sourceHandle === p.chan && d.target === q.lk && d.targetHandle === q.chan;
-      if (day.some((d) => khop(d, a, b) || khop(d, b, a))) return bao('Hai chân này đã có dây nối rồi.');
+      if (day.some((d) => d.id !== thayDay && (khop(d, a, b) || khop(d, b, a)))) return bao('Hai chân này đã có dây nối rồi.');
       const loai = [loaiChan(a), loaiChan(b)];
       if (loai.includes(undefined)) return;
+      if (thayDay) return sua((s) => ({ day: s.day.map((d) => (d.id === thayDay ? { ...d, source: a.lk, sourceHandle: a.chan, target: b.lk, targetHandle: b.chan } : d)) }));
       const mau = loai.includes('am') ? MAU_DAY[1][0] : loai.includes('duong') ? MAU_DAY[0][0] : MAU_DAY[2 + (day.length % 4)][0];
       sua((s) => ({ day: [...s.day, { id: ma(), type: 'day', source: a.lk, sourceHandle: a.chan, target: b.lk, targetHandle: b.chan, data: { mau } }] }));
     },
@@ -153,7 +157,12 @@ export const dungKho = create<Kho>((set, get) => {
       const cu = get().dangNoi;
       if (!cu) set({ dangNoi: d });
       else if (cu.lk === d.lk && cu.chan === d.chan) set({ dangNoi: null });
-      else get().noi(cu, d);
+      else get().noi(cu, d, cu.thayDay);
+    },
+    doiDau(id, dau) {
+      const d = get().day.find((x) => x.id === id);
+      if (!d || biKhoa()) return;
+      set({ dangNoi: dau === 'source' ? { lk: d.target, chan: d.targetHandle!, thayDay: id } : { lk: d.source, chan: d.sourceHandle!, thayDay: id } });
     },
     huyNoi: () => set({ dangNoi: null }),
     suaNut: (id, d) => sua((s) => ({ nut: s.nut.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...(d.ten !== undefined && { ten: d.ten }), ...(d.chuongTrinh && { chuongTrinh: d.chuongTrinh }), thongSo: { ...n.data.thongSo, ...d.thongSo } } } : n)) })),

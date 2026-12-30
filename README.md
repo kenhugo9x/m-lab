@@ -7,6 +7,7 @@
 ## Đang có (Giai đoạn 2)
 
 - 26 loại linh kiện, kéo thả, nối dây, xoay, đổi thông số.
+- Chạm gần chân là nhận chân đó, chân sát nhau thì có bảng chọn; đổi được đầu dây đã nối.
 - Tự lưu bài trên máy, sao lưu và mở lại bằng tệp.
 - Cài lên điện thoại, máy tính như một ứng dụng.
 

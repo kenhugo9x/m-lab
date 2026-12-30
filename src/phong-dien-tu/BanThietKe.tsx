@@ -1,11 +1,13 @@
 import { Background, BackgroundVariant, ConnectionMode, ReactFlow, useReactFlow, type AriaLabelConfig } from '@xyflow/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ME } from 'react';
 import { timLinhKien } from '../linh-kien/danh-muc';
 import { ThanhCamBien } from '../giao-dien/ThanhCamBien';
-import { chay, dung, dungMay } from '../mo-phong';
+import { bamChan, chay, dung, dungMay } from '../mo-phong';
 import { dungKho } from '../trang-thai';
 import { BieuTuong } from '../giao-dien/BieuTuong';
+import { ChonChan, chanGan, type ChanGan } from './ChonChan';
 import { DayDien } from './DayDien';
+import { ThanhDay } from './ThanhDay';
 import { NutLinhKien } from './NutLinhKien';
 
 /** Chừa chỗ cho thanh công cụ và nút thu phóng. */
@@ -27,6 +29,21 @@ export function BanThietKe({ moKetQua }: { moKetQua(): void }) {
   const khung = useRef<HTMLDivElement>(null);
   const coChon = s.nut.some((n) => n.selected);
   const coChonDay = s.day.some((d) => d.selected);
+  const [ganNhau, datGanNhau] = useState<ChanGan[]>([]);
+  /** Ngón tay to hơn chân linh kiện: chạm gần chân nào thì nhận chân đó, nhiều chân sát nhau thì hỏi lại. */
+  const chamGan = (e: ME) => {
+    if ((e.nativeEvent as PointerEvent).pointerType !== 'touch' || !(e.target as Element).closest('.react-flow')) return;
+    const kho = dungKho.getState(), trung = !!(e.target as Element).closest('.chan');
+    if (kho.khoa && !trung) return;
+    const ds = chanGan(kho.nut, rf.flowToScreenPosition, e.clientX, e.clientY, trung || kho.dangNoi ? 24 : 12);
+    const cu = kho.dangNoi, khac = cu ? ds.filter((c) => c.lk !== cu.lk || c.chan !== cu.chan) : ds;
+    const chon = khac.length ? khac : ds;
+    if (!chon.length) return;
+    e.stopPropagation(); e.preventDefault();
+    const sat = chon.filter((c) => c.xa - chon[0].xa < 12);
+    if (sat.length > 1) datGanNhau(sat.slice(0, 6)); else bamChan(chon[0]);
+  };
+  useEffect(() => datGanNhau([]), [s.dangNoi, s.nut, s.khoa]);
   const vua = () => void rf.fitView({ padding: LE, maxZoom: 1.4, duration: 250 });
 
   useEffect(() => { if (!dungKho.getState().nut.length) return; const t = setTimeout(() => void rf.fitView({ padding: LE, maxZoom: 1.2 }), 80); return () => clearTimeout(t); }, [s.id, rf]);
@@ -60,14 +77,14 @@ export function BanThietKe({ moKetQua }: { moKetQua(): void }) {
   const tom = loi ? 'Chưa chạy được, bấm để xem' : trangThai !== 'chay' ? '' : nLoi || nCanh ? [nLoi && `${nLoi} lỗi`, nCanh && `${nCanh} cảnh báo`].filter(Boolean).join(', ') : bao[0]?.tieuDe ?? 'Mạch chạy bình thường';
 
   return (
-    <div className={`ban${dangChay ? ' dang-chay' : ''}${s.dangNoi ? ' cho-noi' : ''}`} ref={khung} data-vung="ban">
+    <div onClickCapture={chamGan} className={`ban${dangChay ? ' dang-chay' : ''}${s.dangNoi ? ' cho-noi' : ''}`} ref={khung} data-vung="ban">
       <ReactFlow
         nodes={s.nut} edges={s.day} nodeTypes={LOAI_NUT} edgeTypes={LOAI_DAY}
         onNodesChange={s.doiNut} onEdgesChange={s.doiDay}
         onNodeDragStart={s.ghiNho}
         onConnect={(c) => c.sourceHandle && c.targetHandle && s.noi({ lk: c.source, chan: c.sourceHandle }, { lk: c.target, chan: c.targetHandle })}
         nodesDraggable={!dangChay} nodesConnectable={!dangChay}
-        connectionMode={ConnectionMode.Loose} connectOnClick={false} connectionRadius={14}
+        connectionMode={ConnectionMode.Loose} connectOnClick={false} connectionRadius={24}
         deleteKeyCode={null} minZoom={0.2} maxZoom={4} snapToGrid snapGrid={[10, 10]}
         zoomOnDoubleClick={false} ariaLabelConfig={NHAN}
         forceColorMode="light"
@@ -81,7 +98,7 @@ export function BanThietKe({ moKetQua }: { moKetQua(): void }) {
       )}
       {chan && (
         <div className="dang-noi-bao" role="status">
-          <span>Đang nối từ <b>{n!.data.ten}: {chan.ten}</b>. Bấm chân thứ hai.</span>
+          <span>{s.dangNoi?.thayDay ? <>Giữ đầu <b>{n!.data.ten}: {chan.ten}</b>. Bấm chân mới cho đầu kia.</> : <>Đang nối từ <b>{n!.data.ten}: {chan.ten}</b>. Bấm chân thứ hai.</>}</span>
           <button onClick={s.huyNoi}>Hủy</button>
         </div>
       )}
@@ -96,6 +113,8 @@ export function BanThietKe({ moKetQua }: { moKetQua(): void }) {
       <button className={`nut-chay${dangChay ? ' dung' : ''}`} disabled={!s.nut.length} onClick={() => (dangChay ? dung() : void chay())}><BieuTuong ten={dangChay ? 'dung' : 'chay'} />{trangThai === 'nap' ? 'Đang mở…' : dangChay ? 'Dừng' : 'Chạy'}</button>
       {tom && <button className={`tom-tat ${loi || nLoi ? 'loi' : nCanh ? 'canh-bao' : bao.length ? 'goi-y' : 'tot'}`} onClick={moKetQua} aria-live="polite">{tom}</button>}
       <ThanhCamBien />
+      {!dangChay && !s.dangNoi && <ThanhDay />}
+      {ganNhau.length > 0 && <ChonChan ds={ganNhau} chon={(c) => { datGanNhau([]); bamChan(c); }} dong={() => datGanNhau([])} />}
       <div className="thu-phong" role="toolbar" aria-label="Thu phóng">
         <button onClick={() => void rf.zoomIn({ duration: 150 })} aria-label="Phóng to" title="Phóng to"><BieuTuong ten="cong" /></button>
         <button onClick={() => void rf.zoomOut({ duration: 150 })} aria-label="Thu nhỏ" title="Thu nhỏ"><BieuTuong ten="tru" /></button>

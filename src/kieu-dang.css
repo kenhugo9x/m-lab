@@ -65,7 +65,7 @@ input, select { width: 100%; border: 1px solid #a9b7b0; border-radius: 8px; back
 .thanh-cong-cu button, .thu-phong button { border: 0; border-radius: 0; background: none; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
 .thanh-cong-cu button:hover:enabled, .thu-phong button:hover { background: #e4ebe6; }
 .thanh-cong-cu i { width: 1px; background: var(--vien); }
-.dang-noi-bao { position: absolute; z-index: 6; top: 64px; left: 10px; right: 10px; margin: auto; width: fit-content; max-width: 460px; background: var(--dam); color: #fff; border-radius: 10px; padding: 6px 6px 6px 14px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.dang-noi-bao { position: absolute; z-index: 8; top: 10px; left: 10px; right: 10px; margin: auto; width: fit-content; max-width: 460px; background: var(--dam); color: #fff; border-radius: 10px; padding: 6px 6px 6px 14px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .dang-noi-bao button { background: none; color: var(--nhan); border-color: #48655e; }
 
 .noi-dung { padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 15px; }
@@ -103,6 +103,13 @@ input, select { width: 100%; border: 1px solid #a9b7b0; border-radius: 8px; back
 .man-hinh { list-style: none; margin: 0; padding: 8px 12px; background: #152320; color: #d5f2e3; border-radius: 8px; font: 13px/1.5 ui-monospace, monospace; max-height: 150px; overflow-y: auto; }
 .ds-mau { list-style: none; padding: 0; } .ds-mau li { display: flex; align-items: center; gap: 10px; border-top: 1px solid #e4eae6; padding: 8px 0; } .ds-mau span { flex: 1; } .ds-mau small { display: block; color: var(--mo); }
 .phong:has(.dang-chay) .bang-ket-qua { max-height: 280px; }
+
+/* Chọn chân, sửa dây */
+.cho-noi .react-flow__handle.chan { box-shadow: 0 0 0 2px #f6b73caa; }
+.chon-chan, .thanh-day { position: absolute; z-index: 7; left: 10px; bottom: 22px; width: min(420px, calc(100% - 80px)); background: var(--giay); border: 1px solid var(--vien); border-radius: 10px; box-shadow: 0 4px 18px #12352f2e; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.chon-chan > button { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 44px; }
+.thanh-day .mau-day button { width: 34px; min-height: 34px; padding: 0; }
+.thanh-day .hang-nut button { flex: 1 1 auto; font-size: 14px; }
 
 /* Lập trình bằng khối lệnh */
 .soan-khoi { position: fixed; inset: 0; z-index: 50; background: var(--giay); display: flex; flex-direction: column; } .soan-khoi.cho { align-items: center; justify-content: center; }
