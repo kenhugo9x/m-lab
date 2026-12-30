@@ -104,6 +104,9 @@ input, select { width: 100%; border: 1px solid #a9b7b0; border-radius: 8px; back
 .ds-mau { list-style: none; padding: 0; } .ds-mau li { display: flex; align-items: center; gap: 10px; border-top: 1px solid #e4eae6; padding: 8px 0; } .ds-mau span { flex: 1; } .ds-mau small { display: block; color: var(--mo); }
 .phong:has(.dang-chay) .bang-ket-qua { max-height: 280px; }
 
+.bieu-do { margin: 0; } .bieu-do figcaption { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; } .bieu-do figcaption span { font-weight: 400; color: var(--mo); font-variant-numeric: tabular-nums; }
+.bieu-do svg { display: block; width: 100%; height: auto; touch-action: pan-y; } .bieu-do text { font-size: 10px; fill: var(--mo); }
+
 /* Chọn chân, sửa dây */
 .cho-noi .react-flow__handle.chan { box-shadow: 0 0 0 2px #f6b73caa; }
 .chon-chan, .thanh-day { position: absolute; z-index: 7; left: 10px; bottom: 22px; width: min(420px, calc(100% - 80px)); background: var(--giay); border: 1px solid var(--vien); border-radius: 10px; box-shadow: 0 4px 18px #12352f2e; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }

@@ -12,10 +12,11 @@ interface May {
   bao: ThongDiep[];
   manHinh: MayChay['manHinh'];
   pir: Record<string, TrangThaiPir>;
+  doThi: MayChay['doThi'];
   /** Lý do không chạy được, để hiện cho người dùng */
   loi: string;
 }
-export const dungMay = create<May>(() => ({ trangThai: 'dung', kq: null, bao: [], manHinh: [], pir: {}, loi: '' }));
+export const dungMay = create<May>(() => ({ trangThai: 'dung', kq: null, bao: [], manHinh: [], pir: {}, doThi: {}, loi: '' }));
 
 let boTinh: Promise<BoTinh> | null = null;
 /** Bộ tính chỉ được tải khi bấm Chạy lần đầu, sau đó giữ lại để dùng tiếp. */
@@ -61,7 +62,7 @@ export async function chay() {
     truoc = nay;
     try { await m.buoc(dt); } catch { if (cua === luot) dung('Bộ tính không giải được mạch này. Hãy kiểm tra xem có hai nguồn hoặc hai chân xuất nối thẳng vào nhau không.'); return; }
     if (cua !== luot) return;
-    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh, pir: m.pir });
+    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh, pir: m.pir, doThi: m.doThi });
       // Cầu chì đứt thì ghi vào bài, để dừng rồi chạy lại vẫn đứt cho tới khi thay mới
       const { nut, chinhNhanh } = dungKho.getState();
       for (const n of nut) if (n.data.loai === 'cau-chi' && n.data.thongSo.trangThai !== 'dut' && m.kq.bat[n.id]) chinhNhanh(n.id, { trangThai: 'dut' });
@@ -101,7 +102,7 @@ export function hienThi(id: string, loai: string, ts: Record<string, string | nu
   const coDien = s && Math.abs(s.u) > 2.9;
   switch (loai) {
     case 'led': { const sang = s.i > 5e-4; h.thuocTinh = { value: sang, brightness: sang ? Math.round(Math.min(1, 0.25 + 0.75 * Math.sqrt(s.i / 0.02)) * 50) / 50 : 0 }; break; }
-    case 'tu-dien': h.chu = vietDo(s.u, 'V'); break;
+    case 'tu-dien': { const v = s.i / (Number(ts.giaTri) * 1e-6); h.chu = vietDo(s.u, 'V') + (Math.abs(v) < 0.01 ? '' : v * s.u > 0 ? ', đang nạp' : ', đang xả'); break; }
     case 'von-ke': h.so = vietDo(s.u, 'V'); h.chu = ''; break;
     case 'ampe-ke': h.so = vietDo(Math.abs(s.i) < 1e-6 ? 0 : s.i, 'A'); h.chu = ''; break;
     case 'dong-co-dc': { const v = Math.round((s.u / Number(ts.dienAp)) * 100); h.quay = Math.abs(v) < 5 ? 0 : v; h.chu = h.quay ? `${Math.abs(v)}% tốc độ${v < 0 ? ', quay ngược' : ''}` : 'đứng yên'; break; }

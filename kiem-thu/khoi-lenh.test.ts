@@ -140,6 +140,53 @@ describe('Cảm biến chuyển động theo thời gian', () => {
   });
 });
 
+it('relay hút ngay khi mạch không có tụ', async () => {
+  const m = new MayChay(ban([['P', 'nguon-dc', { dienAp: 5 }], ['K', 'relay']], 'P.duong K.cuon1', 'K.cuon2 P.am'), tinh); await m.buoc(20); expect(m.kq.bat.K).toBe(true);
+});
+
+describe('Tụ điện nạp và xả theo thời gian', () => {
+  const rc = (r: number, c: number, them: LK[] = [], ...d: string[]) => ban([['P', 'nguon-dc', { dienAp: 5 }], ['R', 'dien-tro', { giaTri: r }], ['C', 'tu-dien', { giaTri: c }], ...them], 'P.duong R.1', 'R.2 C.duong', 'C.am P.am', ...d);
+  const u = (m: MayChay, id = 'C') => m.kq.lk[id].u;
+  it('nạp đúng đường cong 1 − e^(−t/RC), sai số dưới 0,5%', async () => {
+    for (const [r, c] of [[10_000, 100], [1000, 100], [100_000, 47]]) {
+      const tau = r * c * 1e-6, m = new MayChay(rc(r, c), tinh); await m.buoc(1); expect(u(m)).toBeLessThan(0.1);
+      let t = 0.001;
+      for (const k of [0.5, 1, 2]) { while (t < k * tau - 1e-9) { const h = Math.min(0.016, k * tau - t); await m.buoc(h * 1000); t += h; } expect(Math.abs(u(m) - 5 * (1 - Math.exp(-k)))).toBeLessThan(0.025); }
+    }
+  });
+  it('nạp xong thì hết dòng và không tính lại nữa; nhịp nhanh hay chậm vẫn ra như nhau', async () => {
+    const m = new MayChay(rc(1000, 100), tinh); await troi(m, 3000); expect(u(m)).toBeCloseTo(5, 2); expect(Math.abs(m.kq.lk.C.i)).toBeLessThan(1e-7); expect(m.bao).toEqual([]);
+    const lan = m.lan; await troi(m, 2000); expect(m.lan).toBe(lan);
+    const a = new MayChay(rc(10_000, 100), tinh), b = new MayChay(rc(10_000, 100), tinh);
+    for (let i = 0; i < 100; i++) await a.buoc(10); for (let i = 0; i < 10; i++) await b.buoc(100); expect(Math.abs(u(a) - u(b))).toBeLessThan(0.01);
+  });
+  it('tụ rất nhỏ hoặc nối thẳng vào pin vẫn tính được, có nhắc dòng vọt', async () => {
+    const nho = new MayChay(rc(100, 0.001), tinh); await troi(nho, 100); expect(u(nho)).toBeCloseTo(5, 2);
+    const m = new MayChay(ban([['P', 'pin-9v'], ['C', 'tu-dien', { giaTri: 1000 }]], 'P.duong C.duong', 'C.am P.am'), tinh); await m.buoc(1); expect(m.bao.map((x) => x.tieuDe)).toContain('P cấp dòng lớn trong lúc tụ nạp');
+    await troi(m, 3000); expect(u(m)).toBeCloseTo(9, 1); expect(m.bao).toEqual([]);
+  });
+  it('ngắt công tắc thì tụ nuôi LED sáng thêm rồi mờ dần', async () => {
+    const b = (trangThai: string) => ban([['P', 'pin-9v'], ['S', 'cong-tac', { trangThai }], ['C', 'tu-dien', { giaTri: 1000 }], ['R', 'dien-tro', { giaTri: 470 }], ['D', 'led']], 'P.duong S.1', 'S.2 C.duong', 'C.am P.am', 'S.2 R.1', 'R.2 D.duong', 'D.am P.am');
+    const m = new MayChay(b('dong'), tinh); await troi(m, 1000); const dau = m.kq.lk.D.i; expect(dau).toBeGreaterThan(0.013);
+    m.doiBan(b('mo')); await troi(m, 100); expect(m.kq.lk.D.i).toBeGreaterThan(dau * 0.7); await troi(m, 900); expect(m.kq.lk.D.i).toBeLessThan(dau * 0.3); expect(m.kq.lk.D.i).toBeGreaterThan(1e-4);
+    await troi(m, 6000); expect(m.kq.lk.D.i).toBeLessThan(5e-4);
+  });
+  it('chương trình đo được thời gian nạp: analogRead giữa hai lần chờ', async () => {
+    const b = ban([['U', 'arduino-uno', {}, ct([bat('D8'), cho(0.1), in_('v', k('ml_analog', { CHAN: 'A0' })), cho(0.1), in_('v', k('ml_analog', { CHAN: 'A0' }))], [cho(1)])], ['R', 'dien-tro', { giaTri: 10_000 }], ['C', 'tu-dien', { giaTri: 10 }]], 'U.D8 R.1', 'R.2 C.duong', 'C.duong U.A0', 'C.am U.GND1');
+    const m = new MayChay(b, tinh); for (let i = 0; i < 6; i++) await m.buoc(90);
+    const [x, y] = m.manHinh.map((d) => Number(d.chu.split(' ')[1])); expect(Math.abs(x - 1023 * 0.632)).toBeLessThan(8); expect(Math.abs(y - 1023 * 0.865)).toBeLessThan(8);
+  });
+  it('tụ lọc chân bật tắt nhanh thành điện áp trung bình', async () => {
+    const b = ban([['U', 'arduino-uno', {}, ct([k('ml_manh', { CHAN: 'D9' }, { V: n(40) })], [cho(1)])], ['R', 'dien-tro', { giaTri: 1000 }], ['C', 'tu-dien', { giaTri: 100 }]], 'U.D9 R.1', 'R.2 C.duong', 'C.am U.GND1');
+    const m = new MayChay(b, tinh); await troi(m, 2000); expect(Math.abs(u(m) - 2)).toBeLessThan(0.02);
+  });
+  it('tụ và relay tự ngắt tạo thành mạch nhấp nháy, không bị báo treo', async () => {
+    const b = ban([['P', 'nguon-dc', { dienAp: 5 }], ['K', 'relay'], ['C', 'tu-dien', { giaTri: 4700 }]], 'P.duong K.com', 'K.nc K.cuon1', 'K.cuon2 P.am', 'K.cuon1 C.duong', 'C.am P.am');
+    const m = new MayChay(b, tinh); let doi = 0, cu = false; for (let i = 0; i < 200; i++) { await m.buoc(20); if (m.kq.bat.K !== cu) { doi++; cu = m.kq.bat.K; } }
+    expect(doi).toBeGreaterThan(3); expect(m.bao.map((x) => x.tieuDe)).not.toContain('Mạch bật tắt liên tục');
+  });
+});
+
 export const CT_DAY_DU = ct(
   [k('variables_set', x, { VALUE: n(0) }), k('ml_in', { CHU: 'Bắt đầu "M-Lab"' })],
   [bat('D13'), cho(0.5), k('ml_manh', { CHAN: 'D9' }, { V: k('variables_get', x) }), k('ml_cho', {}, { S: k('math_arithmetic', { OP: 'DIVIDE' }, { A: n(1), B: n(4) }) }),

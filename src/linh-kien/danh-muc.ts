@@ -114,7 +114,7 @@ export const DANH_MUC: LinhKien[] = [
   },
   {
     loai: 'tu-dien', ten: 'Tụ điện', kyHieu: 'C', nhom: 'Linh kiện cơ bản', mucDo: 'tinh-toan', rong: 50, cao: 84,
-    moTa: 'Tích điện rồi nhả ra, giúp điện áp ổn định hơn. Đây là tụ hóa, có phân biệt cực.',
+    moTa: 'Tích điện rồi nhả ra, giúp điện áp ổn định hơn. Điện trở và điện dung càng lớn thì nạp, xả càng chậm. Đây là tụ hóa, có phân biệt cực.',
     luuY: 'Nối ngược cực tụ hóa có thể làm tụ phồng hoặc nổ.',
     chan: [c('duong', 'Chân dương (+), chân dài', 16, 80, 'duong'), c('am', 'Chân âm (−), có vạch', 34, 80, 'am')],
     thongSo: [{ id: 'giaTri', ten: 'Điện dung', kieu: 'so', macDinh: 100, donVi: 'µF', min: 0.000001, max: 100_000, giaiThich: 'Điện dung là sức chứa điện của tụ.' },

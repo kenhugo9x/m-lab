@@ -13,12 +13,14 @@
 
 - Bấm Chạy để tính điện áp, dòng điện, công suất (ngspice) và báo lỗi đấu nối bằng tiếng Việt.
 - Báo thiếu điện trở cho LED, đấu ngược cực, nối sai vị trí, chỗ còn hở. Bảng số đo có V, A, Ω, W.
-- 8 bài mẫu mở sẵn để thử.
+- 10 bài mẫu mở sẵn để thử.
 - Lập trình Arduino Uno, ESP32 bằng khối lệnh, xuất mã cho Arduino IDE.
 - Cảm biến giả lập được: DHT22, quang trở, HC-SR04, PIR.
 - Cầu chì đứt nhanh hay chậm tùy mức quá dòng; PIR có thời gian ổn định, giữ tín hiệu và nghỉ.
 
-Giới hạn: chỉ tính trạng thái đã ổn định (chưa mô phỏng lúc tụ nạp, xả), chưa mô phỏng WiFi, Bluetooth và mã C++ tự viết.
+Tụ điện nạp, xả theo thời gian thật (phương pháp SDIRK2), có biểu đồ điện áp.
+
+Giới hạn: chưa mô phỏng WiFi, Bluetooth và mã C++ tự viết.
 
 Chưa có: robot 3D, cơ khí, tự động hóa, danh sách vật tư.
 

@@ -42,6 +42,16 @@ export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [
       ['p1', 'duong', 'nn1', '1t', DO], ['nn1', '2p', 'r1', '1', DO], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'p1', 'am', DEN]),
   },
   {
+    ten: 'Mẫu: Tụ điện nạp từ từ', moTa: 'Bấm Chạy, mở Kết quả để xem điện áp tụ tăng nhanh lúc đầu rồi chậm dần.',
+    tao: () => ban([['P1', 'pin-9v', 0, 110], ['R1', 'dien-tro', 60, 20, { giaTri: 10_000 }], ['C1', 'tu-dien', 200, 60, { giaTri: 220 }], ['V1', 'von-ke', 290, 50]],
+      ['p1', 'duong', 'r1', '1', DO], ['r1', '2', 'c1', 'duong', CAM], ['c1', 'am', 'p1', 'am', DEN], ['c1', 'duong', 'v1', 'duong', DO], ['c1', 'am', 'v1', 'am', DEN]),
+  },
+  {
+    ten: 'Mẫu: Đèn tắt từ từ nhờ tụ', moTa: 'Bấm Chạy, giữ nút để nạp tụ. Thả nút ra, đèn vẫn sáng thêm rồi mờ dần.',
+    tao: () => ban([['P1', 'pin-9v', 0, 140], ['NN1', 'nut-nhan', 50, 10], ['R1', 'dien-tro', 170, 30, { giaTri: 47, congSuat: '1' }], ['C1', 'tu-dien', 180, 120, { giaTri: 2200 }], ['R2', 'dien-tro', 280, 60, { giaTri: 470 }], ['LED1', 'led', 310, 130]],
+      ['p1', 'duong', 'nn1', '1t', DO], ['nn1', '2p', 'r1', '1', DO], ['r1', '2', 'c1', 'duong', CAM], ['c1', 'am', 'p1', 'am', DEN], ['c1', 'duong', 'r2', '1', CAM], ['r2', '2', 'led1', 'duong', CAM], ['led1', 'am', 'c1', 'am', DEN]),
+  },
+  {
     ten: 'Mẫu: Đo LED bằng vôn kế, ampe kế', moTa: 'Vôn kế mắc song song với LED, ampe kế mắc nối tiếp trong mạch.',
     tao: () => ban([['P1', 'pin-9v', 0, 120], ['R1', 'dien-tro', 60, 30, { giaTri: 470 }], ['LED1', 'led', 210, 0], ['V1', 'von-ke', 300, 60], ['A1', 'ampe-ke', 150, 160]],
       ['p1', 'duong', 'r1', '1', DO], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'a1', 'duong', CAM], ['a1', 'am', 'p1', 'am', DEN], ['led1', 'duong', 'v1', 'duong', DO], ['led1', 'am', 'v1', 'am', DEN]),

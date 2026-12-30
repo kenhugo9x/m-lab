@@ -13,6 +13,8 @@ export interface DauVao {
   gpio: Record<string, Record<string, CheChan>>;
   /** Cảm biến khoảng cách đang phát xung ở chân ECHO */
   echo?: Record<string, boolean>;
+  /** Tụ điện trong một bước thời gian: nguồn `vb` nối tiếp điện trở `r`. Bỏ trống thì tính như tụ đã nạp đầy. */
+  tu?: Record<string, { vb: number; r: number }>;
 }
 export interface SoDo { u: number; i: number; p: number; iMax: number; /** Dòng hiệu dụng: dòng đều tạo ra cùng lượng nhiệt */ iHd: number }
 export interface KetQua {
@@ -33,6 +35,8 @@ export interface KetQua {
 /** Bộ nhớ trạng thái giữa các lần tính (relay có độ trễ giữa mức hút và mức nhả). */
 export type BoNho = Record<string, boolean>;
 
+/** Điện trở trong của tụ (Ω). */
+export const TRO_TU = 0.2;
 const HO = 1e9; // coi như hở mạch
 export const LED: Record<string, { vf: number; ten: string }> = {
   red: { vf: 1.95, ten: 'đỏ' }, yellow: { vf: 2.1, ten: 'vàng' }, green: { vf: 2.2, ten: 'xanh lá' }, blue: { vf: 3.1, ten: 'xanh dương' }, white: { vf: 3.1, ten: 'trắng' },
@@ -74,7 +78,7 @@ export function giayDut(lan: number) {
 const DUT_NGAY = 10;
 /** Điện trở trong của đồng hồ đo (Ω). */
 export const DONG_HO = { von: 1e7, ampe: 0.05 };
-const RELAY = { r: 70, hut: 3.75, nha: 0.5 };
+export const RELAY = { r: 70, hut: 3.75, nha: 0.5 };
 const quangTro = (lux: number) => 50_000 * (lux / 10) ** -0.7;
 
 /** Nhóm chân có liên hệ điện với nhau bên trong linh kiện. */
@@ -129,7 +133,8 @@ function vietMach(m: Mach, vao: DauVao, nho: BoNho, nguong: number, roLen = fals
       case 'cam-bien-chuyen-dong': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 77_000); if (nho[l.id] && nho[`${l.id}/ra`]) { V('o', `o${k}`, n('gnd'), 3.3); d.push(`Fo_${k} i${k} ${n('gnd')} Vo_${k} -1`); R('o', `o${k}`, n('out'), 1000); } else R('o', n('out'), n('gnd'), 1000); break;
       case 'dien-tro': V('m', n('1'), `i${k}`, 0); R('m', `i${k}`, n('2'), Number(t.giaTri)); break;
       case 'von-ke': case 'ampe-ke': V('m', n('duong'), `i${k}`, 0); R('m', `i${k}`, n('am'), l.loai === 'von-ke' ? DONG_HO.von : DONG_HO.ampe); break;
-      case 'tu-dien': d.push(`Cm_${k} ${n('duong')} ${n('am')} ${Number(t.giaTri) * 1e-6}`); break;
+      case 'tu-dien': if (vao.tu?.[l.id]) { V('m', n('duong'), `i${k}`, 0); V('t', `t${k}`, n('am'), vao.tu[l.id].vb); R('m', `i${k}`, `t${k}`, vao.tu[l.id].r); break; }
+        d.push(`Cm_${k} ${n('duong')} ${n('am')} ${Number(t.giaTri) * 1e-6}`); break;
       case 'diode': V('m', n('duong'), `i${k}`, 0); d.push(`Dm_${k} i${k} ${n('am')} D${t.ma}`); break;
       case 'led': V('m', n('duong'), `i${k}`, 0); d.push(`Dm_${k} i${k} ${n('am')} LED_${t.mau}`); break;
       case 'cong-tac': V('m', n('1'), `i${k}`, 0); R('m', `i${k}`, n('2'), t.trangThai === 'dong' ? 0.01 : HO); break;
@@ -201,7 +206,8 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
     for (const l of m.ban.linhKien) {
       if (LOAI_NHANH.has(l.loai) !== nhanh) continue;
       const u = (a: string, b: string) => ap(r, l.id, a) - ap(r, l.id, b);
-      if (l.loai === 'relay') { const v = Math.abs(u('cuon1', 'cuon2')); moi[l.id] = nho[l.id] ? v > RELAY.nha : v >= RELAY.hut; }
+      // Có tụ thì mạch biến đổi theo thời gian: MayChay quyết định lúc relay hút, nhả (cần vài mili giây)
+      if (l.loai === 'relay' && !Object.keys(vao.tu ?? {}).length) { const v = Math.abs(u('cuon1', 'cuon2')); moi[l.id] = nho[l.id] ? v > RELAY.nha : v >= RELAY.hut; }
       if (l.loai === 'cau-chi') moi[l.id] = daDut(l, nho) || Math.abs(r[`i(vm_${m.ban.linhKien.indexOf(l)})`] ?? 0) > DUT_NGAY * Number(l.thongSo.dongMax);
       if (l.loai === 'cam-bien-chuyen-dong') moi[l.id] = u('vcc', 'gnd') >= 4.5;
       const v = VI_DIEU_KHIEN[l.loai];
@@ -269,4 +275,29 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
     if (l.loai === 'l298n') for (const x of ['ena', 'enb']) kq.bat[`${l.id}/${x}`] = !!nho[`${l.id}/${x}`];
   });
   return { kq, nho };
+}
+
+/** Điện tích còn trên tụ, tính bằng vôn, khóa là mã linh kiện. */
+export type DienTu = Record<string, number>;
+const farad = (l: BanThietKe['linhKien'][number]) => Number(l.thongSo.giaTri) * 1e-6;
+const dsTu = (m: Mach) => m.ban.linhKien.filter((l) => l.loai === 'tu-dien');
+/** Tính mạch tại đúng thời điểm này, tụ giữ nguyên điện áp đang có. */
+export const giaiTucThoi = (m: Mach, vao: DauVao, tinh: BoTinh, nho: BoNho, dt: DienTu) =>
+  giaiMach(m, { ...vao, tu: Object.fromEntries(dsTu(m).map((l) => [l.id, { vb: dt[l.id] ?? 0, r: TRO_TU }])) }, tinh, nho);
+/** Tốc độ đổi điện áp nhanh nhất của các tụ (V mỗi giây). */
+export const tocDoTu = (m: Mach, kq: KetQua) => Math.max(0, ...dsTu(m).map((l) => Math.abs(kq.lk[l.id].i) / farad(l)));
+
+const G = 1 - Math.SQRT1_2;
+/** Cho tụ nạp hoặc xả trong `h` giây. Phương pháp SDIRK2: chính xác bậc hai và luôn ổn định, kể cả khi tụ nạp nhanh hơn nhiều so với bước tính. */
+export async function buocTu(m: Mach, vao: DauVao, tinh: BoTinh, nho: BoNho, dt: DienTu, h: number) {
+  const ds = dsTu(m);
+  const giai = (vb: DienTu) => giaiMach(m, { ...vao, tu: Object.fromEntries(ds.map((l) => [l.id, { vb: vb[l.id], r: TRO_TU + (G * h) / farad(l) }])) }, tinh, nho);
+  const dau = Object.fromEntries(ds.map((l) => [l.id, dt[l.id] ?? 0]));
+  const a = (await giai(dau)).kq;
+  const giua = Object.fromEntries(ds.map((l) => [l.id, dau[l.id] + (((1 - G) * h) / farad(l)) * a.lk[l.id].i]));
+  const b = await giai(giua);
+  const moi: DienTu = Object.fromEntries(ds.map((l) => [l.id, giua[l.id] + ((G * h) / farad(l)) * b.kq.lk[l.id].i]));
+  // Chân bật tắt nhanh: hai nửa chu kỳ phải được tính với cùng một điện áp trên tụ
+  const nhanh = Object.values(vao.gpio).some((g) => Object.values(g).some((c) => c.ra && c.muc > 0 && c.muc < 1));
+  return { dt: moi, ...(nhanh ? await giaiTucThoi(m, vao, tinh, b.nho, moi) : b) };
 }

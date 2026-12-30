@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react';
 import { chay, dungMay } from '../mo-phong';
 import { VI_DIEU_KHIEN } from '../tinh-toan/mach';
 import { dienTro, vietDo } from '../tinh-toan/so-do';
+import { BieuDoTu } from './BieuDoTu';
 import { dungKho } from '../trang-thai';
 
 const TEN_MUC = { loi: 'Lỗi', 'canh-bao': 'Cảnh báo', 'goi-y': 'Gợi ý' };
 
 export function KetQua() {
   const { nut, day, chonMot } = dungKho();
-  const { trangThai, kq, bao, manHinh, loi } = dungMay();
+  const { trangThai, kq, bao, manHinh, loi, doThi } = dungMay();
   const cuoi = useRef<HTMLOListElement>(null);
   useEffect(() => { const o = cuoi.current; if (o) o.scrollTop = o.scrollHeight; }, [manHinh]);
 
@@ -48,6 +49,7 @@ export function KetQua() {
           <h3>Màn hình chương trình</h3>
           {manHinh.length ? <ol className="man-hinh" ref={cuoi}>{manHinh.map((d, i) => <li key={i}>{d.chu}</li>)}</ol> : <p className="mo">Dùng khối “ghi ra màn hình” để xem số đo ở đây.</p>}
         </>)}
+        {nut.filter((n) => (doThi[n.id]?.length ?? 0) > 1).map((n) => <BieuDoTu key={n.id} ten={n.data.ten} diem={doThi[n.id]} />)}
         <h3>Số đo</h3>
         {bang.length ? (
           <table><thead><tr><th>Linh kiện</th><th>Điện áp</th><th>Dòng điện</th><th>Điện trở</th><th>Công suất</th></tr></thead>

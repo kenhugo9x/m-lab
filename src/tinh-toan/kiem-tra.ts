@@ -37,6 +37,7 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
         const max = Number(t.dongMax ?? NGUON[l.loai].max);
         if (m.cungDiem([l.id, 'duong'], [l.id, 'am'])) them('loi', `${ten} bị ngắn mạch`, `Cực dương và cực âm của ${ten} đang nối thẳng với nhau. Ngoài đời, nguồn sẽ rất nóng và có thể cháy. Hãy bỏ dây nối tắt này.`, l.id);
         else if (s.i < -1e-3) them('loi', `${ten} đang bị nguồn khác đẩy điện ngược vào`, `Có ${A(-s.i)} chạy ngược vào ${ten}. Hai nguồn khác điện áp đang nối song song. Hãy bỏ bớt một nguồn.`, l.id);
+        else if (s.iMax > max && Math.max(0, ...ban.linhKien.map((x) => (x.loai === 'tu-dien' ? Math.abs(kq.lk[x.id].i) : 0))) > s.iMax / 2) them('canh-bao', `${ten} cấp dòng lớn trong lúc tụ nạp`, `Dòng vọt lên ${A(s.iMax)}, vượt mức ${A(max)} nên có. Tụ rỗng hút dòng rất mạnh lúc đầu. Hãy mắc điện trở nối tiếp để tụ nạp chậm hơn.`, l.id);
         else if (s.iMax > max * 4) them('loi', `${ten} gần như bị ngắn mạch`, `Dòng điện lên tới ${A(s.iMax)}, vượt xa mức ${A(max)} mà nguồn chịu được. Tìm chỗ điện đi từ cực dương về cực âm mà không qua điện trở hay thiết bị nào.`, l.id);
         else if (s.iMax > max) them('canh-bao', `${ten} phải cấp quá nhiều điện`, `Mạch cần ${A(s.iMax)}, trong khi nguồn này chỉ nên cấp tối đa ${A(max)}. Điện áp thật sẽ tụt xuống.`, l.id);
         break;
@@ -83,7 +84,6 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
       case 'tu-dien':
         if (s.u < -0.5) them('loi', `${ten} bị nối ngược cực`, `Chân âm đang cao hơn chân dương ${V(-s.u)}. Tụ hóa nối ngược có thể phồng hoặc nổ. Hãy đổi hai chân.`, l.id);
         else if (s.u > Number(t.dienApMax)) them('loi', `${ten} chịu điện áp quá cao`, `Tụ đang có ${V(s.u)}, chỉ chịu được ${V(Number(t.dienApMax))}.`, l.id);
-        them('goi-y', `${ten}: chỉ tính khi đã nạp đầy`, 'Mô phỏng hiện cho biết kết quả sau khi mạch ổn định, chưa mô phỏng lúc tụ đang nạp hoặc xả.', l.id);
         break;
       case 'dong-co-dc': {
         const r = Math.abs(s.u) / Number(t.dienAp);
@@ -145,7 +145,7 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
   const chua = ban.linhKien.filter((l) => !daNoi.has(l.id));
   // Chỉ có vôn kế đo nguồn thì không có dòng là đúng
   const coTai = ban.linhKien.some((l) => !daNoi.has(l.id) || !(NGUON[l.loai] || l.loai === 'von-ke' || l.loai === 'breadboard' || l.loai === 'dau-noi'));
-  const hoMach = nguon.length > 0 && ban.linhKien.length > 1 && coTai && !ban.linhKien.some((l) => l.chuongTrinh && kq.bat[l.id]) && !coDien && !ds.some((d) => d.muc === 'loi' || d.tieuDe.endsWith('chưa đủ điện để sáng'));
+  const hoMach = nguon.length > 0 && ban.linhKien.length > 1 && coTai && !ban.linhKien.some((l) => l.loai === 'tu-dien' && Math.abs(kq.lk[l.id].u) > 0.05) && !ban.linhKien.some((l) => l.chuongTrinh && kq.bat[l.id]) && !coDien && !ds.some((d) => d.muc === 'loi' || d.tieuDe.endsWith('chưa đủ điện để sáng'));
   const noi = xetNoi(ban, m);
   for (const l of noi.tat) if (daNoi.has(l.id)) them('canh-bao', `${l.ten} nối sai vị trí`, `Hai chân của ${l.ten} đang thông nhau qua dây hoặc cùng một hàng lỗ, nên dòng điện đi tắt, không qua ${l.ten}. Hãy cắm hai chân vào hai điểm khác nhau của mạch.`, l.id);
   for (const l of ban.linhKien) if (l.loai === 'nut-nhan') {
