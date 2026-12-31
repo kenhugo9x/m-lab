@@ -3,7 +3,7 @@ import { kichThuoc, timLinhKien } from './danh-muc';
 
 export interface Khung { x: number; y: number; rong: number; cao: number }
 /** Khoảng hở giữa hai món, và chỗ chừa cho dòng tên ở dưới mỗi món. */
-const HO = 20, TEN = 26, BUOC = 20, VONG = 80;
+const HO = 20, TEN = 46, BUOC = 20, VONG = 80;
 export const khungNut = (n: Pick<NutLK, 'position' | 'data'>): Khung => { const k = kichThuoc(timLinhKien(n.data.loai)!, n.data.xoay); return { x: n.position.x, y: n.position.y, rong: k.rong, cao: k.cao }; };
 export const chongNhau = (a: Khung, b: Khung) => a.x < b.x + b.rong + HO && b.x < a.x + a.rong + HO && a.y < b.y + b.cao + TEN && b.y < a.y + a.cao + TEN;
 /** Phải dời `moi` đi bao nhiêu để không đè lên món nào. Chọn chỗ trống gần nhất. */

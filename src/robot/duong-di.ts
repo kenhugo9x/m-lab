@@ -4,7 +4,8 @@ import { DongHoc } from './dong-hoc';
 import { DongTac } from './dong-tac';
 import { keCham, timCach, type BoiCanh, type Cach, type KetQuaDiem, type LoiDiem } from './giai-diem';
 import { timOm } from './gap-hop';
-import { xemKep } from './kep';
+import { canhDung, doNghieng, xemKep } from './kep';
+import { hopCum } from './lap-rap';
 import type { Buoc, Goc, HuongTay, Mon, TuThe, V3 } from './kieu';
 import type { TrangThaiVat, XetDong } from './xet-dong';
 
@@ -51,7 +52,11 @@ function luiRa(dh: DongHoc, q: number[], nhac: boolean): Goc[] {
 export function* timDuong(c: BoiCanh, dh: DongHoc, p: V3, huong: HuongTay, kieu: KieuDi, hop?: Mon): Generator<void, KetQuaDi> {
   const nay = xemKep(c.xet, c.goc, c.vat), thang = kieu === 'thang', tay = dh.xuoi(dh.q(c.goc)); if (nay?.hop.id === hop?.id) hop = undefined;
   // Đang cầm hộp thì cố giữ nguyên độ nghiêng của tay để đặt hộp xuống cho phẳng
-  const { ds, ...kq } = hop ? yield* om(c, dh, p, hop, huong) : yield* timCach(c, dh, p, huong, nay?.cam && huong === 'tu-chon' ? { az: tay.a.z, bz: tay.b.z } : undefined); if (kq.loi || !kq.cach) return { ...kq, chang: [], duong: [], nhac: false };
+  const camQ = nay?.cam ? c.vat.cho[nay.hop.id]?.q ?? nay.hop.q : null, u = camQ && canhDung(camQ);
+  const { ds: moi, ...kq } = hop ? yield* om(c, dh, p, hop, huong) : yield* timCach(c, dh, p, huong, nay?.cam && huong === 'tu-chon' ? { az: tay.a.dot(u!), bz: tay.b.dot(u!) } : undefined); if (kq.loi || !kq.cach) return { ...kq, chang: [], duong: [], nhac: false };
+  // Đặt hộp xuống bàn mà tay buộc phải nghiêng thì hộp sẽ chênh vênh, nên không nhận những tư thế đó
+  const id = nay?.cam ? nay.hop.id : '', lech = (x: Cach) => { const q = x.vat.cho[id]?.q; return !id || !q || hopCum([{ ...nay!.hop, ...x.vat.cho[id] }], [id]).min.z > 40 ? 0 : doNghieng(q); }, ds = moi.filter((x) => lech(x) < 8);
+  if (!ds.length) return { ...kq, loi: { loai: 'hop', chu: `Muốn đặt ${nay!.hop.ten} ở đây, tay phải nghiêng hộp ${Math.round(Math.min(...moi.map(lech)))} độ nên hộp không nằm phẳng được.`, goiY: 'Chọn chỗ khác gần đó, hoặc dùng cánh tay nhiều khớp hơn.' }, chang: [], duong: [], nhac: false };
   const kep = dh.tay.id, them = (x: Cach): Goc => (hop ? { [kep]: x.goc[kep] } : {}), an = ds.filter((x) => !x.loi), dich = (x: Cach, t = thang): Chang => ({ goc: { ...dh.goc(x.q), ...them(x) }, thang: t }); let dau: Thu | null = null;
   const mo = (x: Cach): Chang[] => (hop ? [{ goc: { ...dh.goc(dh.q(c.goc)), ...them(x) }, thang: false }] : []);
   if (!hop) for (const x of an.slice(0, 6)) { const chang = [dich(x)], r = yield* diThu(c, dh, chang, huong); if (!r.loi) return { ...kq, cach: x, chang, duong: r.duong, nhac: false }; dau ??= r; }

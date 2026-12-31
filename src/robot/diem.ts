@@ -96,7 +96,7 @@ export function datDeGap(id: string) {
 /** Nút “Dời hộp tới chỗ gắp được”. Đổi trong bài, Hoàn tác được. */
 export function doiHop(id: string) {
   if (dangChay()) return; dat({ tim: true });
-  timCho(id, (c) => { const h = dungRobot.getState().mon.find((m) => m.id === id)!; if (!c) return bao(`Chưa tìm được chỗ nào để tay gắp được ${h.ten}.`); dungRobot.getState().ghiNho(); datCho(id, c); datDiem([c.p[0], c.p[1], CAO_BAN], false, id); bao(`Đã dời ${h.ten} tới chỗ gắp được.`); });
+  timCho(id, (c) => { const h = dungRobot.getState().mon.find((m) => m.id === id)!; if (!c) { const b = bo(), n = 'loi' in b.dh ? 0 : b.dh.khop.length; return bao(`Đã thử nhiều chỗ quanh robot mà tay không gắp được ${h.ten}.${n && n < 4 ? ` Cánh tay ${n} khớp không cúi xuống bàn được, hãy dùng cánh tay từ 4 khớp.` : ''}`); } dungRobot.getState().ghiNho(); datCho(id, c); datDiem([c.p[0], c.p[1], CAO_BAN], false, id); bao(`Đã dời ${h.ten} tới chỗ gắp được.`); });
 }
 /** Chạm một món thì lấy chỗ chạm, riêng hộp thì lấy tâm hộp để hai ngón ôm vào giữa. */
 export function chamDiem(x: number, y: number, z: number, mon: Mon | null, tam: V3) {

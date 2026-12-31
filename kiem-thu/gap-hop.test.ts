@@ -3,7 +3,7 @@ import { ktMacDinh, timLoai } from '../src/robot/danh-muc';
 import { DongHoc, het } from '../src/robot/dong-hoc';
 import { DongTac } from '../src/robot/dong-tac';
 import { timDuong, type Chang } from '../src/robot/duong-di';
-import { xemKep } from '../src/robot/kep';
+import { doNghieng, xemKep } from '../src/robot/kep';
 import type { DieuKhien, Goc, Mon, V3 } from '../src/robot/kieu';
 import { dungCanhTay } from '../src/robot/mau';
 import { MAU_DU } from '../src/robot/mau-day-du';
@@ -31,4 +31,9 @@ describe('Tự gắp hộp: chỉ vào hộp, đi tới, kẹp, sang chỗ mới
   it('hộp nằm xéo mà cánh tay 4 khớp không ôm được: nói xéo bao nhiêu, xoay đúng góc đó thì gắp được', () => { const { mon, dk } = dungCanhTay(4), h = hop('HG1', [60, 170, 0]), l = new Tay([...mon, h], { ...dk, batChat: true }).tim([60, 170, 25], h).loi!; expect(l).toMatchObject({ loai: 'hop', chu: expect.stringMatching(/HG1 đang nằm xéo \d+ độ/) }); const v = hop('HG1', [60, 170, 0], l.xoay!.goc); chuyen(new Tay([...mon, v], { ...dk, batChat: true }), v); });
   it('hộp to hơn độ mở của tay gắp thì nói rõ', () => { const { mon, dk } = dungCanhTay(4), h = hop('HG1', [144, 108, 0], 0, { dai: 60, rong: 60 }); expect(new Tay([...mon, h], dk).tim([144, 108, 25], h).loi!.chu).toMatch(/HG1 rộng 60 mm, tay gắp chỉ mở được \d+ mm/); });
   it('không có hộp giữa hai ngón thì không có gì để kẹp', () => { const { mon, dk } = MAU_DU[3].tao(); expect(new Tay(mon, dk).kep()).toBe('không có hộp'); });
+  it.each([4, 5, 6])('cánh tay %i khớp đặt hộp quanh bàn: đặt được thì hộp nằm phẳng, không thì báo trước', (n) => {
+    const { mon, dk } = dungCanhTay(n), h = hop('HG1', n === 6 ? [126, 5, 0] : [166, 5, 0]), t = new Tay([...mon, h], { ...dk, batChat: true }), r0 = t.tim([h.p[0], h.p[1], 25], h); if (r0.loi?.xoay) { const a = r0.loi.xoay.goc / 114.592; h.q = [0, 0, Math.sin(a), Math.cos(a)]; } expect(t.toi([h.p[0], h.p[1], 25], h)).toBe('xong'); t.kep(); expect(t.cam).toEqual(['HG1']); const g = t.goc, v = t.vat; let dat = 0;
+    for (const R of [140, 170]) for (let a = -30; a <= 120; a += 30) { t.goc = g; t.vat = v; const r = t.toi([Math.round(R * Math.cos(a / 57.3)), Math.round(R * Math.sin(a / 57.3)), t.cao('HG1')]); if (r !== 'xong') { expect(r.length).toBeGreaterThan(10); continue; } expect(t.kep()).toBe('xong'); expect(t.cam).toEqual([]); expect(doNghieng(t.vat.cho.HG1.q)).toBeLessThan(8); expect(t.vat.cho.HG1.p[2]).toBeLessThan(3); dat++; }
+    expect(dat).toBeGreaterThan(n === 6 ? 9 : 2);
+  }, 60000);
 });
