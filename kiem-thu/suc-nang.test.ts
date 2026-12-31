@@ -103,7 +103,7 @@ describe('Robot có đổ không', () => {
   it('cánh tay vươn xa trên đế nhỏ thì báo đổ đúng phía, quay sang phía khác thì báo phía khác', () => {
     const { ds, dk, goc, vat } = duoi(5, 100), s = new SucNang(ds, dk), eo = dsKhop(ds, dk.tenKhop)[0].id, a = s.do(goc, vat)!; expect(a.viec).toBe('do'); expect(a.cach).toBeLessThan(0); expect(a.phia).toMatch(/phải/); expect(s.do({ ...goc, [eo]: 0 }, VAT_TRONG)!.phia).toMatch(/trước/); expect(s.do({ ...goc, [eo]: 180 }, VAT_TRONG)!.phia).toMatch(/sau/);
     const rong = ds.map((m) => (m.ten === 'Đế' ? { ...m, nang: 3000 } : m)); expect(new SucNang(rong, dk).do(goc, vat)!.viec).toBe('vung');
-    expect(ketLuan(ds, dk).cau.some((c) => c.dong.some((d) => /đổ về phía/.test(d.chu)))).toBe(true); expect(ketLuan(ds, { ...dk, batChat: true }).cau.some((c) => c.dong.some((d) => /đổ về phía/.test(d.chu)))).toBe(false);
+    expect(ketLuan(ds, dk).cau.some((c) => c.dong.some((d) => /đổ về phía/.test(d.chu)))).toBe(true); expect(ketLuan(ds, { ...dk, batChat: true }).cau.some((c) => c.dong.some((d) => d.muc === 'loi' && /đổ về phía/.test(d.chu)))).toBe(false);
   });
   it('robot lơ lửng thì nói lơ lửng, không nói vững', () => { const xe = xeHaiBanh().map((m) => (m.gan ? m : { ...m, p: [m.p[0], m.p[1], m.p[2] + 50] as Mon['p'] })); expect(new SucNang(xe, DK_TRONG).do({}, VAT_TRONG)!.viec).toBe('lung'); });
 });

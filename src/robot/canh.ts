@@ -71,7 +71,7 @@ export class Canh {
     this.doiCo(); this.datLaiGoc();
     this.go.push(dungRobot.subscribe((s, cu) => { if (s.mon !== cu.mon || s.chon !== cu.chon || s.lap !== cu.lap || s.cham !== cu.cham) this.capNhat(); if (s.id !== cu.id) { this.datLaiGoc(); this.vua(); } else if (s.dk !== cu.dk) { this.veSuc(); this.ve(); } }));
     this.go.push(dungXem.subscribe((s, cu) => { if (s.dauHieu !== cu.dauHieu) { this.veSuc(); this.ve(); } }));
-    this.go.push(dungThu.subscribe((s, cu) => { if (s.chamDong !== cu.chamDong) this.capNhat(); else if (s.xe !== cu.xe && !s.xe.vet.length) { this.capNhatGoc(); if (dungXem.getState().theoXe) this.vua(); } else if (s.goc !== cu.goc || s.vat !== cu.vat) this.capNhatGoc(); }));
+    this.go.push(dungThu.subscribe((s, cu) => { if (s.xe !== cu.xe && !s.xe.vet.length) { this.capNhat(); if (dungXem.getState().theoXe) this.vua(); } else if (s.chamDong !== cu.chamDong) this.capNhat(); else if (s.goc !== cu.goc || s.vat !== cu.vat) this.capNhatGoc(); }));
     this.capNhat(); if (dungRobot.getState().mon.length) this.vua();
   }
   huy() { cancelAnimationFrame(this.hen); this.go.forEach((f) => f()); this.dk.dispose(); this.luoi.forEach((m) => m.dispose()); this.vl.dispose(); this.r.dispose(); this.r.forceContextLoss(); this.r.domElement.remove(); }
@@ -111,7 +111,7 @@ export class Canh {
     const dat = (o: LineSegments | Points, vi: number[], ma?: number[]) => { o.geometry.dispose(); o.geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(vi), 3)); if (ma) o.geometry.setAttribute('color', new BufferAttribute(new Float32Array(ma), 3)); o.visible = vi.length > 0; };
     dat(this.net, d, m); dat(this.cham3, p, pm); dat(this.vetXe, xe.vet.slice(1).flatMap((b, i) => [xe.vet[i][0], xe.vet[i][1], 0.3, b[0], b[1], 0.3])); this.sanXe.visible = coXe;
     // Góc nhìn đi theo xe
-    const nay = v3Xe(this.suc, this.w), { theoXe } = dungXem.getState(); if (nay && this.xeCu && theoXe && xe.vet.length) { const doi = nay.clone().sub(this.xeCu).setZ(0); if (doi.lengthSq() > 1e-6) { this.dk.target.add(doi); this.may.position.add(doi); this.dk.update(); } } this.xeCu = nay;
+    const nay = v3Xe(this.suc, this.w), { theoXe } = dungXem.getState(); if (nay && this.xeCu && theoXe && xe.vet.length) { const doi = nay.clone().sub(this.xeCu).setZ(0); if (doi.lengthSq() > 1e-6) { /* kéo dần xe vào giữa màn hình */ doi.add(this.xeCu.clone().sub(this.dk.target).setZ(0).multiplyScalar(0.06)); this.dk.target.add(doi); this.may.position.add(doi); this.dk.update(); } } this.xeCu = nay;
   }
 
   /* ---------- Vẽ món ---------- */

@@ -1,7 +1,7 @@
 {
   "name": "m-lab",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "postinstall": "node cong-cu/chuan-bi-ngspice.mjs",

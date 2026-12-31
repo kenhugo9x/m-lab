@@ -4,7 +4,7 @@
 
 **Mở ứng dụng:** https://kenhugo9x.github.io/m-lab/
 
-## Đang có (Giai đoạn 3B)
+## Đang có (Giai đoạn 3C)
 
 - 31 loại linh kiện, có vôn kế và ampe kế, kéo thả, nối dây, xoay, đổi thông số.
 - Chạm gần chân là nhận chân đó, chân sát nhau thì có bảng chọn; đổi được đầu dây đã nối.
@@ -34,7 +34,7 @@ Giới hạn: Bluetooth là loại cổ điển (BluetoothSerial), chưa có BLE
 
 ### Phòng Robot 3D
 
-- Bàn 3D theo mm (Three.js), chỉ tải khi mở phòng. 33 loại món: servo, cánh servo, giá đỡ, khung, ốc vít, ống đệm, N20, động cơ bước, bánh xe, trục, khớp nối, tay gắp, ESP32, Arduino, hộp để gắp.
+- Bàn 3D theo mm (Three.js), chỉ tải khi mở phòng. 34 loại món: servo, cánh servo, giá đỡ, khung, ốc vít, ống đệm, N20, động cơ bước, bánh xe, trục, khớp nối, tay gắp, ESP32, Arduino, hộp pin, hộp để gắp.
 - Mỗi kích thước ghi rõ nguồn: nhà sản xuất, tham khảo, chưa xác minh, tự chọn. Sửa được theo món thật.
 - Lắp bằng điểm nối thật (lỗ vít, trục, mặt lắp). Không vừa thì báo lý do. Khớp cố định, xoay, trượt có giới hạn.
 - Lưu riêng trong kho `m-lab-robot`, tệp sao lưu `.mlab-robot.json`. Hai mẫu bắt đủ ốc: cánh tay 3 khớp, xe hai bánh.
@@ -43,9 +43,14 @@ Giới hạn: Bluetooth là loại cổ điển (BluetoothSerial), chưa có BLE
 - Xét va chạm cả lúc khớp đang quay (mỗi 3 độ): sắp vướng thì chậm lại, chạm thì dừng và chỉ đúng món.
 - Tự lắp cánh tay 2 đến 6 khớp kèm ba tư thế mẫu.
 - Ghép servo, động cơ DC của robot với bài mạch rồi chạy chương trình: mạch sai thì robot đứng yên và báo lý do.
-- Gắp hộp theo quy tắc đơn giản: hai ngón chạm hai bên thì hộp đi theo. Chưa tính trọng lực, ma sát, lực giữ.
-- Hai bài mẫu đủ robot, mạch, chương trình: Cánh tay gắp đồ, Xe hai bánh.
-- Chưa có: trọng lực, va đập (các món đẩy nhau), sức nâng, xe chạy trên bàn (chỉ bánh quay), điều khiển robot thật, động cơ bước quay, cơ cấu khép vòng, nhập xuất mô hình 3D.
+- Gắp hộp theo quy tắc đơn giản: hai ngón chạm hai bên thì hộp đi theo, thả ra thì rơi thẳng xuống mặt đỡ phía dưới. Chưa tính ma sát và lực kẹp.
+- Khối lượng từng món (số của hãng, tham khảo, bạn cân, hoặc ước lượng từ thể tích và vật liệu), trọng tâm, vùng chân đế, nguy cơ đổ.
+- Mô-men tải của từng servo so với mô-men trong tài liệu, có màu cảnh báo; tìm tư thế nặng nhất; quá tải thì robot dừng.
+- Xe đi trên mặt bàn theo số vòng × chu vi bánh, có vệt đường, dừng khi gặp hộp hoặc mép bàn.
+- Trang “Kết luận trước khi mua linh kiện” trả lời từng câu hỏi, kèm nguồn số liệu.
+- Ba bài mẫu: Cánh tay gắp đồ, Xe hai bánh (đủ mạch và chương trình), và Cánh tay quá dài (cố ý sai để tập sửa).
+- Các phép tính là lúc đứng yên hoặc cử động chậm. Chưa có: rung, quán tính, va đập, lăn, nảy, độ võng của khung.
+- Chưa có: điều khiển robot thật, động cơ bước quay, cơ cấu khép vòng, nhập xuất mô hình 3D.
 
 Chưa có: cơ khí, tự động hóa, danh sách vật tư.
 

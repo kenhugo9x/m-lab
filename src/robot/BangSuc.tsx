@@ -96,7 +96,7 @@ export function ThuSuc() {
 }
 /** Dòng báo trên bàn: servo quá sức hoặc robot dễ đổ. Bấm vào để mở bảng Khớp. */
 export function BaoSuc({ mo }: { mo(): void }) {
-  const { tai, do: v } = useSuc(), dk = dungRobot((s) => s.dk), coKhop = tai.length > 0 || dungRobot((s) => s.mon.some((m) => m.loai.startsWith('banh-xe'))); if (dk.tatCanh || !coKhop) return null;
+  const { tai, do: v } = useSuc(), dk = dungRobot((s) => s.dk), coXe = dungRobot((s) => s.mon.some((m) => m.loai.startsWith('banh-xe'))), coKhop = tai.length > 0 || coXe; if (dk.tatCanh || !coKhop) return null;
   const q = tai.filter((t) => t.pct !== null && t.pct > 100).sort((a, b) => b.pct! - a.pct!)[0], doXau = v && !dk.batChat && (v.viec === 'do' || v.viec === 'sat-mep') ? v : null; if (!q && !doXau) return null;
   return <div className="bao-suc" role="status">{q && <button className="do" onClick={mo}>{q.ten} quá tải {Math.round(q.pct!)}%</button>}{doXau && <button className={doXau.viec === 'do' ? 'do' : 'vang'} onClick={mo}>{doXau.viec === 'do' ? `Dễ đổ về phía ${doXau.phia}` : `Sát mép phía ${doXau.phia}`}</button>}</div>;
 }
