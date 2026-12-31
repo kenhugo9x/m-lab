@@ -37,7 +37,7 @@ export default function PhongRobot({ dauTrang }: { dauTrang: HTMLElement | null 
           <div className="tab-phai" role="tablist">{(['thong-so', 'khop', 'chay', 'tro-ly'] as const).map((t) => <button key={t} role="tab" aria-selected={phai === t} onClick={() => datPhai(t)}>{TAB.find((x) => x[0] === t)![1]}</button>)}</div>
           {khung('thong-so', 'Thông số', <ThongSoRobot dong={dong} />, phai !== 'thong-so')}
           {khung('khop', 'Khớp', <BangKhop />, phai !== 'khop')}
-          {khung('chay', 'Chạy', <BangChay />, phai !== 'chay')}
+          {khung('chay', 'Chạy', <BangChay dong={dong} />, phai !== 'chay')}
           {khung('tro-ly', 'Hướng dẫn', <HuongDan dong={dong} />, phai !== 'tro-ly')}
         </div>
         {khung('bai', 'Bài làm', <BaiLamRobot dong={dong} />)}

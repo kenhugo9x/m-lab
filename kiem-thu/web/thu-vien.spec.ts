@@ -47,7 +47,7 @@ test('cầu chì đứt, chạy lại vẫn đứt, bấm thay thì có điện'
   await chay(page);
   await expect(nhan(page, 'F')).toHaveText('đã đứt, bấm để thay');
   await anh(page, 'cau-chi');
-  await page.getByRole('button', { name: 'Dừng' }).click(); await chay(page);
+  await page.getByRole('button', { name: 'Dừng', exact: true }).click(); await chay(page);
   await expect(nhan(page, 'F')).toHaveText('đã đứt, bấm để thay');
   await page.getByRole('switch', { name: 'S', exact: true }).click(); // bỏ chỗ ngắn mạch
   await page.getByRole('button', { name: 'Thay F mới' }).click();

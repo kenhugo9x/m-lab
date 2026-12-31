@@ -4,6 +4,7 @@ import { timLoai } from './danh-muc';
 import { hopBao, layHinh, maTranDong } from './hinh';
 import { bao, dungRobot, monHien, type DangLap } from './kho';
 import { dungThu } from './thu';
+import { vatCua } from './va-cham';
 import { XetDong } from './xet-dong';
 import { cum, diemCua, gocCum, hopCum, theGioi, xetHop, type Dau } from './lap-rap';
 import type { Diem, Mon, V3 } from './kieu';
@@ -25,6 +26,8 @@ export interface NhanDiem { mon: string; diem: Diem; hop: string | null }
 /** Bàn 3D. Chỉ vẽ lại khi có gì thay đổi, để máy không nóng. */
 export class Canh {
   private r: WebGLRenderer; private s = new Scene(); private may = new PerspectiveCamera(40, 1, 5, 12000); private dk: OrbitControls;
+  /** Vừa canh cả robot xong mà người dùng chưa đổi góc nhìn: khung đổi cỡ thì canh lại. */
+  private tuVua = false;
   private luoi = new Map<string, InstancedMesh>(); private aiO = new Map<InstancedMesh, string[]>(); private phan = new Map<InstancedMesh, number>(); private bo: XetDong | null = null; private vl = vatLieu();
   private vien = duong([], '#e08a00'); private cham: Points; private dsCham: NhanDiem[] = [];
   private w = new Map<string, Matrix4>(); private hen = 0; private tia = new Raycaster(); private go: (() => void)[] = [];
@@ -53,7 +56,7 @@ export class Canh {
     nghe(khung, 'pointerdown', (e) => e.target === c && this.xuong(e), true);
     nghe(window, 'pointermove', (e) => this.di(e)); nghe(window, 'pointerup', (e) => this.len(e)); nghe(window, 'pointercancel', (e) => this.len(e, true));
     this.dk = new OrbitControls(this.may, c); this.dk.enableDamping = false; this.dk.minDistance = 25; this.dk.maxDistance = 1800; this.dk.maxPolarAngle = Math.PI * 0.98; this.dk.zoomToCursor = true;
-    this.dk.addEventListener('change', () => this.ve());
+    this.dk.addEventListener('change', () => this.ve()); this.dk.addEventListener('start', () => { this.tuVua = false; });
     const ro = new ResizeObserver(() => this.doiCo()); ro.observe(khung); this.go.push(() => ro.disconnect());
     c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.noi('Bàn 3D tạm mất hình vì máy thiếu bộ nhớ. Hãy đóng bớt ứng dụng khác rồi chờ một chút.'); }); c.addEventListener('webglcontextrestored', () => { this.noi(''); this.ve(); });
     this.doiCo(); this.datLaiGoc();
@@ -62,18 +65,19 @@ export class Canh {
     this.capNhat(); if (dungRobot.getState().mon.length) this.vua();
   }
   huy() { cancelAnimationFrame(this.hen); this.go.forEach((f) => f()); this.dk.dispose(); this.luoi.forEach((m) => m.dispose()); this.vl.dispose(); this.r.dispose(); this.r.forceContextLoss(); this.r.domElement.remove(); }
-  private doiCo() { const { clientWidth: w, clientHeight: h } = this.khung; if (!w || !h) return; this.r.setSize(w, h); this.may.aspect = w / h; this.may.updateProjectionMatrix(); this.r.render(this.s, this.may); }
+  private doiCo() { const { clientWidth: w, clientHeight: h } = this.khung; if (!w || !h) return; this.r.setSize(w, h); this.may.aspect = w / h; this.may.updateProjectionMatrix(); if (this.tuVua) this.vua(); this.r.render(this.s, this.may); }
   ve() { if (!this.hen) this.hen = requestAnimationFrame(() => { this.hen = 0; this.lanVe++; this.r.render(this.s, this.may); }); }
   thongKe() { return { lanVe: this.lanVe, lanGoi: this.r.info.render.calls, tamGiac: this.r.info.render.triangles }; }
 
   /* ---------- Góc nhìn ---------- */
   datLaiGoc() { this.nhin(new Vector3(-0.62, -1, 0.72), new Vector3(20, 10, 20), 330); }
-  private nhin(huong: Vector3, tam: Vector3, xa: number) { this.dk.target.copy(tam); this.may.position.copy(tam).addScaledVector(huong.normalize(), xa); this.dk.update(); this.ve(); }
+  private nhin(huong: Vector3, tam: Vector3, xa: number) { this.tuVua = false; this.dk.target.copy(tam); this.may.position.copy(tam).addScaledVector(huong.normalize(), xa); this.dk.update(); this.ve(); }
   /** Đưa cả robot vào giữa màn hình, giữ hướng nhìn. */
   vua() {
     const { mon } = dungRobot.getState(); if (!mon.length) return this.datLaiGoc();
-    const h = hopCum(monHien(), mon.map((m) => m.id), this.w), tam = h.getCenter(new Vector3()), bk = h.getSize(new Vector3()).length() / 2, goc = (this.may.fov * Math.PI) / 360;
-    this.nhin(this.may.position.clone().sub(this.dk.target), tam, Math.max(110, (bk * 1.12) / Math.sin(Math.min(goc, Math.atan(Math.tan(goc) * this.may.aspect)))));
+    const h = hopCum(monHien(), mon.map((m) => m.id), this.w); for (const m of monHien()) if (timLoai(m.loai)?.dong) h.union(vatCua(m).hop.clone().applyMatrix4(this.w.get(m.id)!));
+    const tam = h.getCenter(new Vector3()), bk = h.getSize(new Vector3()).length() / 2, goc = (this.may.fov * Math.PI) / 360;
+    this.nhin(this.may.position.clone().sub(this.dk.target), tam, Math.max(110, (bk * 1.12) / Math.sin(Math.min(goc, Math.atan(Math.tan(goc) * this.may.aspect))))); this.tuVua = true;
   }
   nhinTu(huong: 'truoc' | 'tren' | 'phai') { const xa = this.may.position.distanceTo(this.dk.target); this.nhin(new Vector3(...({ truoc: [0, -1, 0.0001], tren: [0, -0.0001, 1], phai: [1, 0, 0.0001] } as const)[huong]), this.dk.target.clone(), xa); }
   phong(he: number) { const v = this.may.position.clone().sub(this.dk.target), d = Math.min(this.dk.maxDistance, Math.max(this.dk.minDistance, v.length() * he)); this.nhin(v, this.dk.target.clone(), d); }

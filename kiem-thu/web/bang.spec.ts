@@ -15,7 +15,7 @@ test('điện thoại: mở bảng nào cũng không che mạch, đóng lại v�
     expect(ban.y + ban.height).toBeLessThanOrEqual(bang.y + 18);
     for (const n of await page.locator('.react-flow__node').all()) { const r = (await n.boundingBox())!; expect(r.y + r.height).toBeLessThanOrEqual(bang.y); expect(r.y).toBeGreaterThan(ban.y + 50); }
     if (t === 'Linh kiện') await page.screenshot({ path: 'test-results/e-linh-kien.png' });
-    if (t === 'Kết quả') { await page.getByRole('button', { name: 'Chạy', exact: true }).click(); await expect(page.locator('.tom-tat')).toHaveText('Mạch chạy bình thường'); await page.screenshot({ path: 'test-results/e-ket-qua.png' }); await page.getByRole('button', { name: 'Dừng' }).click(); }
+    if (t === 'Kết quả') { await page.getByRole('button', { name: 'Chạy', exact: true }).click(); await expect(page.locator('.tom-tat')).toHaveText('Mạch chạy bình thường'); await page.screenshot({ path: 'test-results/e-ket-qua.png' }); await page.getByRole('button', { name: 'Dừng', exact: true }).click(); }
     await nut(t).click(); await page.waitForTimeout(150);
     expect(await goc()).toBe(cu);
   }

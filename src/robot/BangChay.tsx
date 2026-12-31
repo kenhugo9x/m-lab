@@ -30,7 +30,7 @@ export function ThanhChay({ moChay }: { moChay(): void }) {
           {viec !== 'nghi' && <span><b>{CHE[che]}{viec === 'tam-dung' ? ', đang tạm dừng' : viec === 'nap' ? ', đang kiểm tra…' : ''}</b>{che === 'chuoi' && ` Bước ${buoc + 1} trên ${tong}: ${tenBuoc}`}{che === 'tu-the' && ` Tới “${tenBuoc}”`}{chamLai && ' Sắp vướng, đang chạy chậm lại.'}</span>}
           <Rpm />
           {(loi || tin) && <span>{loi || tin}</span>}
-          {viec !== 'nghi' ? <NutDangChay /> : <div className="hang-nut">{chamDong.length > 0 && <button onClick={() => dungRobot.setState({ chon: chamDong.flatMap((c) => [c.a, c.b]).filter((id) => id !== 'mat-ban'), lap: null })}>Chọn món vướng</button>}{loi && che === 'chuong-trinh' && <button onClick={moChay}>Xem lỗi</button>}<button onClick={xoa}>Đóng</button></div>}
+          {viec !== 'nghi' ? <NutDangChay /> : <div className="hang-nut">{chamDong.length > 0 && <button onClick={() => dungRobot.setState({ chon: chamDong.flatMap((c) => [c.a, c.b]).filter((id) => id !== 'mat-ban'), lap: null })}>Chọn món vướng</button>}{loi && (che === 'chuong-trinh' || che === 'chuoi') && !chamDong.length && <button onClick={moChay}>Xem lỗi</button>}<button onClick={xoa}>Đóng</button></div>}
         </div>
       )}
     </>
@@ -43,7 +43,7 @@ function OGiay({ v, i, doi }: { v: number; i: number; doi(v: number): void }) {
   const so = docSo(chu), sai = so === null || so < 0.1 || so > 60;
   return <label className="giay"><input inputMode="decimal" aria-label={`Thời gian bước ${i + 1}, giây`} value={chu} aria-invalid={sai} onChange={(e) => datChu(e.target.value)} onBlur={() => (sai ? datChu(vietSo(v)) : so !== v && doi(so!))} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /> giây</label>;
 }
-function ChuoiDongTac() {
+function ChuoiDongTac({ dong }: { dong(): void }) {
   const { mon, dk, datDk } = dungRobot(), { viec, che, buoc } = dungThu(), chay = viec !== 'nghi', ds = dsKhop(mon, dk.tenKhop), xet = xetChuoi(ds, dk.tuThe, dk.chuoi, dk.lap), [them, datThem] = useState(''), [keo, datKeo] = useState(-1), [tren, datTren] = useState(-1);
   const dat = (chuoi: Buoc[]) => datDk({ chuoi }), sua = (i: number, d: Partial<Buoc>) => dat(dk.chuoi.map((b, j) => (j === i ? { ...b, ...d } : b)));
   const doiCho = (tu: number, den: number) => { if (den < 0 || den >= dk.chuoi.length || tu === den) return; const c = [...dk.chuoi]; c.splice(den, 0, ...c.splice(tu, 1)); dat(c); };
@@ -64,7 +64,7 @@ function ChuoiDongTac() {
         </li>))}</ol>
       <div className="so"><select aria-label="Tư thế muốn thêm" value={chon} onChange={(e) => datThem(e.target.value)}>{dk.tuThe.map((t) => <option key={t.id} value={t.id}>{t.ten}</option>)}</select><button disabled={chay} onClick={themBuoc}>Thêm bước</button></div>
       <label className="lap-lai"><input type="checkbox" checked={dk.lap} disabled={chay} onChange={(e) => datDk({ lap: e.target.checked })} /> Lặp lại từ đầu khi chạy hết</label>
-      {!chay && <button className="chinh" disabled={!dk.chuoi.length} onClick={chayChuoi}><BieuTuong ten="chay" />Chạy thử chuỗi</button>}
+      {!chay && <button className="chinh" disabled={!dk.chuoi.length} onClick={() => { chayChuoi(); dong(); }}><BieuTuong ten="chay" />Chạy thử chuỗi</button>}
       {(che === 'chuoi' || che === 'tu-the') && <NutDangChay />}
     </section>
   );
@@ -87,7 +87,7 @@ function DongCoThu({ ds }: { ds: KhopDong[] }) {
 
 /* ---------- Ghép với mạch và chạy chương trình ---------- */
 const VIEC = ['Bài robot', 'Danh sách khớp', 'Bảng ghép', 'Chương trình', 'Giới hạn góc và tốc độ', 'Kết nối mạch'];
-function GhepMach() {
+function GhepMach({ dong }: { dong(): void }) {
   const { mon, dk, datDk, chon, chonMot } = dungRobot(), { viec, che, soat, daQua, loi } = dungThu(), chay = viec !== 'nghi', [bai, datBai] = useState<BaiLam[] | null>(null), g = dk.ghep, khop = khopCanGhep(mon, dk.tenKhop);
   useEffect(() => { void dsBaiMach().then(datBai, () => datBai([])); }, []);
   if (!khop.length) return <p className="mo">Robot chưa có khớp nào do servo hoặc động cơ DC quay, nên chưa có gì để ghép.</p>;
@@ -104,7 +104,7 @@ function GhepMach() {
           return <tr key={k.id} className={chon.includes(k.dongCo!.id) ? 'dang' : ''} onClick={() => chonMot(k.dongCo!.id, false)}><td><button className="ten-khop" aria-label={`Làm nổi bật ${k.dongCo!.ten} trên bàn`}><b>{k.dongCo!.ten}</b><small>{k.ten}</small></button></td><td><select aria-label={`Ghép ${k.dongCo!.ten} với`} value={c?.lk ?? ''} disabled={chay} className={c && !mat ? '' : 'chua'} onChange={(e) => ghep(k, e.target.value)}><option value="">Chưa ghép</option>{mat && <option value={c.lk}>{c.ten} (đã bị xóa)</option>}{lua.map((l) => <option key={l.id} value={l.id}>{tenLk(l)}</option>)}</select>{!lua.length && <small className="mo">Mạch này chưa có {loaiCan(k) === 'servo' ? 'servo' : 'động cơ DC'} nào.</small>}</td></tr>;
         })}</tbody></table>
       )}
-      {!chay && <button className="chinh" onClick={() => void chayChuongTrinh()}><BieuTuong ten="chay" />Chạy chương trình</button>}
+      {!chay && <button className="chinh" onClick={() => { void chayChuongTrinh(); dong(); }}><BieuTuong ten="chay" />Chạy chương trình</button>}
       {che === 'chuong-trinh' && <NutDangChay />}
       {che === 'chuong-trinh' && daQua.length > 0 && <p className="mo da-qua">{VIEC.map((v) => <span key={v}>{daQua.includes(v) ? '✓' : '○'} {v}</span>)}</p>}
       {ds.length > 0 && <ul className="ds-soat" aria-label="Kết quả kiểm tra">{ds.map((s, i) => <li key={i}><button className={`tin ${s.muc}`} onClick={() => { const k = khop.find((x) => x.id === s.khop); if (k) chonMot(k.dongCo!.id, false); }}><b>{s.muc === 'loi' ? 'Lỗi' : 'Chú ý'}</b><span>{s.chu}</span></button></li>)}</ul>}
@@ -124,7 +124,8 @@ function VatGap() {
     </section>
   );
 }
-export function BangChay() {
+/** `dong` đóng bảng trên điện thoại khi bấm chạy, để thấy trọn robot. */
+export function BangChay({ dong }: { dong(): void }) {
   const { mon, dk } = dungRobot(), ds = dsKhop(mon, dk.tenKhop), quay = ds.filter((k) => k.kieu === 'quay');
   if (!ds.length) return <div className="noi-dung"><h2>Chạy robot</h2><p>Robot chưa có khớp nào để chạy. Hãy lắp một khớp servo hoặc bánh xe, hoặc mở robot mẫu trong Hướng dẫn.</p></div>;
   return (
@@ -132,12 +133,12 @@ export function BangChay() {
       <h2>A. Chạy thử động tác</h2>
       <p className="mo">Không cần mạch điện. Phần này chỉ để xem robot cử động ra sao, không phải là đã chạy chương trình.</p>
       {quay.length > 0 && <DongCoThu ds={quay} />}
-      {quay.length < ds.length && <ChuoiDongTac />}
+      {quay.length < ds.length && <ChuoiDongTac dong={dong} />}
       <VatGap />
       <hr />
       <h2>B. Chạy chương trình</h2>
       <p className="mo">Chương trình trong Arduino hoặc ESP32 ảo điều khiển robot qua bài mạch bạn đã ghép. Mạch sai thì robot đứng yên và báo lỗi. Đây vẫn là mô phỏng, không phải robot thật.</p>
-      <GhepMach />
+      <GhepMach dong={dong} />
     </div>
   );
 }

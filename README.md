@@ -4,7 +4,7 @@
 
 **Mở ứng dụng:** https://kenhugo9x.github.io/m-lab/
 
-## Đang có (Giai đoạn 3A)
+## Đang có (Giai đoạn 3B)
 
 - 31 loại linh kiện, có vôn kế và ampe kế, kéo thả, nối dây, xoay, đổi thông số.
 - Chạm gần chân là nhận chân đó, chân sát nhau thì có bảng chọn; đổi được đầu dây đã nối.
@@ -12,6 +12,7 @@
 - Tự lưu bài trên máy, sao lưu và mở lại bằng tệp.
 - Cài lên điện thoại, máy tính như một ứng dụng.
 
+- Tạm dừng rồi chạy tiếp mô phỏng từ đúng chỗ đang dừng.
 - Bấm Chạy để tính điện áp, dòng điện, công suất (ngspice) và báo lỗi đấu nối bằng tiếng Việt.
 - Báo thiếu điện trở cho LED, đấu ngược cực, nối sai vị trí, chỗ còn hở. Bảng số đo có V, A, Ω, W.
 - Ngắt (attachInterrupt): chân đổi mức là xử lý ngay, kể cả lúc chương trình đang chờ.
@@ -22,7 +23,7 @@
 - Bluetooth cho ESP32: điện thoại ảo kết nối, gửi và nhận chữ.
 - Cảm biến giả lập được: DHT22, quang trở, HC-SR04, PIR.
 - Arduino, ESP32, DHT22, HC-SR04, cảm biến ánh sáng tiêu thụ dòng khác nhau giữa lúc nghỉ và lúc đo, phát sóng (số điển hình theo bảng dữ liệu; đợt phát ngắn được giữ 0,2 giây để kịp thấy).
-- Servo SG90: đọc xung trên dây lệnh, quay đúng góc theo tốc độ thật, dòng khác nhau lúc quay và lúc giữ yên. Có khối lệnh, thư viện Servo và ESP32Servo.
+- Servo SG90, MG90S, MG996R (chọn loại, sửa được tốc độ): đọc xung trên dây lệnh, quay đúng góc theo tốc độ thật, dòng khác nhau lúc quay và lúc giữ yên. Có khối lệnh, thư viện Servo và ESP32Servo.
 - Màn hình LCD 16×2 loại I2C: nhận từng byte như chip HD44780 (con trỏ, cuộn, chữ tự vẽ, đèn nền). Có khối lệnh, thư viện LiquidCrystal_I2C và Wire để dò địa chỉ.
 - Còi thụ động và chủ động, phát tiếng ra loa: `tone`, `noTone`, `ledcWriteTone`, tên nốt trong `pitches.h`, khối phát nốt nhạc.
 - Cầu chì đứt nhanh hay chậm tùy mức quá dòng; PIR có thời gian ổn định, giữ tín hiệu và nghỉ.
@@ -33,12 +34,18 @@ Giới hạn: Bluetooth là loại cổ điển (BluetoothSerial), chưa có BLE
 
 ### Phòng Robot 3D
 
-- Bàn 3D theo mm (Three.js), chỉ tải khi mở phòng. 32 loại món: servo, cánh servo, giá đỡ, khung, ốc vít, ống đệm, N20, động cơ bước, bánh xe, trục, khớp nối, tay gắp, ESP32, Arduino.
+- Bàn 3D theo mm (Three.js), chỉ tải khi mở phòng. 33 loại món: servo, cánh servo, giá đỡ, khung, ốc vít, ống đệm, N20, động cơ bước, bánh xe, trục, khớp nối, tay gắp, ESP32, Arduino, hộp để gắp.
 - Mỗi kích thước ghi rõ nguồn: nhà sản xuất, tham khảo, chưa xác minh, tự chọn. Sửa được theo món thật.
 - Lắp bằng điểm nối thật (lỗ vít, trục, mặt lắp). Không vừa thì báo lý do. Khớp cố định, xoay, trượt có giới hạn.
 - Lưu riêng trong kho `m-lab-robot`, tệp sao lưu `.mlab-robot.json`. Hai mẫu bắt đủ ốc: cánh tay 3 khớp, xe hai bánh.
 - Báo đỏ khi hai món xuyên vào nhau, kèm tên hai món và độ sâu. Servo lắp dưới tay gắp thì kéo được ngón.
-- Chưa có: trọng lực, va đập (các món đẩy nhau), sức nâng, cho chương trình Arduino điều khiển robot, cơ cấu khép vòng, nhập xuất mô hình 3D.
+- Đặt tên khớp, lưu tư thế, nối tư thế thành chuỗi động tác. Kéo khớp chỉ là thử, bấm ghi mới đổi bài.
+- Xét va chạm cả lúc khớp đang quay (mỗi 3 độ): sắp vướng thì chậm lại, chạm thì dừng và chỉ đúng món.
+- Tự lắp cánh tay 2 đến 6 khớp kèm ba tư thế mẫu.
+- Ghép servo, động cơ DC của robot với bài mạch rồi chạy chương trình: mạch sai thì robot đứng yên và báo lý do.
+- Gắp hộp theo quy tắc đơn giản: hai ngón chạm hai bên thì hộp đi theo. Chưa tính trọng lực, ma sát, lực giữ.
+- Hai bài mẫu đủ robot, mạch, chương trình: Cánh tay gắp đồ, Xe hai bánh.
+- Chưa có: trọng lực, va đập (các món đẩy nhau), sức nâng, xe chạy trên bàn (chỉ bánh quay), điều khiển robot thật, động cơ bước quay, cơ cấu khép vòng, nhập xuất mô hình 3D.
 
 Chưa có: cơ khí, tự động hóa, danh sách vật tư.
 
@@ -57,7 +64,7 @@ npm run build && npm run test:web   # kiểm tra trên trình duyệt
 | `src/khoi-lenh` | Khối lệnh, thông dịch, xuất mã Arduino; `cpp/` đọc và chạy mã C++ |
 | `src/linh-kien` | Dữ liệu và hình linh kiện |
 | `src/phong-dien-tu` | Bàn thiết kế, dây điện |
-| `src/robot` | Phòng Robot: dữ liệu món, điểm nối, lắp ráp, bàn 3D |
+| `src/robot` | Phòng Robot: dữ liệu món, điểm nối, lắp ráp, bàn 3D, tư thế, chuỗi động tác, ghép mạch |
 | `src/tinh-toan` | Tính toán, không chứa giao diện |
 | `src/luu-tru` | Lưu trên máy, tệp sao lưu |
 | `kiem-thu` | Kiểm thử tự động |

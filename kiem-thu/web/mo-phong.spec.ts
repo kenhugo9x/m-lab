@@ -51,7 +51,7 @@ test('mạch đúng: LED sáng, có số đo; khóa sửa khi chạy; dừng th�
   await expect(page.getByText('Không thấy lỗi đấu nối.')).toBeVisible();
   await anh(page, 'ket-qua');
   await dongBang(page);
-  await page.getByRole('button', { name: 'Dừng' }).click();
+  await page.getByRole('button', { name: 'Dừng', exact: true }).click();
   expect(await denSang(page, 'D')).toBe(false);
 });
 
@@ -82,11 +82,11 @@ test('động cơ quay, đổi thông số khi đang chạy', async ({ page }) =
   await moBai(page, [['V', 'nguon-dc', 0, 0, { dienAp: 6 }], ['M', 'dong-co-dc', 200, 10]], ['V.duong M.1', 'V.am M.2']);
   await chay(page);
   await expect(page.locator('.canh-quat')).toBeVisible();
-  await expect(page.locator('[data-id="M"] .nhan em')).toHaveText('100% tốc độ');
+  await expect(page.locator('[data-id="M"] .nhan em')).toHaveText('100% tốc độ, khoảng 290 vòng/phút');
   await chon(page, 'V');
   await moBang(page, 'Thông số');
   await page.getByLabel('Điện áp').fill('3'); await page.getByLabel('Điện áp').press('Enter');
-  await expect(page.locator('[data-id="M"] .nhan em')).toHaveText('50% tốc độ');
+  await expect(page.locator('[data-id="M"] .nhan em')).toHaveText('50% tốc độ, khoảng 145 vòng/phút');
 });
 
 test('bài mẫu nháy LED: chạy, sửa khối, xem mã, tải lại vẫn còn', async ({ page }) => {
@@ -174,4 +174,10 @@ test('ESP32: mở đủ các nhóm khối, đặt chân có trên bo', async ({ 
     await page.locator('.blocklyToolboxCategory', { hasText: nhom }).click();
     await expect(page.locator('.blocklyFlyout').getByText(chu, { exact: true }).first()).toBeVisible();
   }
+});
+
+test('đổi loại servo: tốc độ theo loại, ghi chú nguồn điện, MG996R lấy điện từ bo thì cảnh báo', async ({ page }) => {
+  await moMau(page, /Servo/); const id = await page.locator('.react-flow__node', { has: page.locator('wokwi-servo') }).getAttribute('data-id'); await chon(page, id!); await moBang(page, 'Thông số');
+  const loai = page.getByLabel(/^Loại servo/), toc = page.getByLabel(/^Thời gian quay 60 độ/); await expect(loai).toHaveValue('sg90'); await expect(toc).toHaveValue('0,1'); await loai.selectOption('mg996r'); await expect(toc).toHaveValue('0,17'); await expect(page.getByText(/MG996R/).last()).toBeVisible(); await anh(page, 'loai-servo');
+  await dongBang(page); await chay(page); await expect(page.locator('.tom-tat')).toContainText(/chú ý|cảnh báo/i); await page.getByRole('button', { name: 'Dừng', exact: true }).click();
 });

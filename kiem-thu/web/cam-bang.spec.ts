@@ -17,12 +17,12 @@ test('cắm sẵn thì chạy; kéo LED sang cột khác thì hở; cắm lại 
   expect(await trung(page, ['led1', 'am'], ['bb1', 'b8'])).toBe(true); expect(await trung(page, ['r1', '2'], ['bb1', 'e9'])).toBe(true);
   await chay(page); await expect(page.locator('.tom-tat')).toHaveText('Mạch chạy bình thường'); await expect(page.locator('[data-id="led1"] .nhan em')).toHaveText(/1[45](,\d)? mA/);
   await page.screenshot({ path: `test-results/g-bb-${test.info().project.name}.png` });
-  await page.getByRole('button', { name: 'Dừng' }).click();
+  await page.getByRole('button', { name: 'Dừng', exact: true }).click();
   // Chờ khung nhìn thu phóng xong mới đo khoảng cách giữa hai lỗ
   let cuoi = ''; await expect.poll(async () => { const nay = String([await tam(page, 'bb1', 'a1'), await tam(page, 'bb1', 'a2')]), yen = nay === cuoi; cuoi = nay; return yen; }, { intervals: [200] }).toBe(true);
   const [x0] = await tam(page, 'bb1', 'a1'), [x1] = await tam(page, 'bb1', 'a2'), buoc = x1 - x0;
   await keo(page, 'led1', buoc * 4, 0); await expect(page.locator('.thong-bao')).toContainText(/Đã cắm LED1 vào lỗ b1[123], b1[234]/);
-  await chay(page); await expect(page.locator('.tom-tat')).toContainText('cảnh báo'); await page.getByRole('button', { name: 'Dừng' }).click();
+  await chay(page); await expect(page.locator('.tom-tat')).toContainText('cảnh báo'); await page.getByRole('button', { name: 'Dừng', exact: true }).click();
   await page.getByRole('button', { name: 'Hoàn tác', exact: true }).click(); expect(await trung(page, ['led1', 'am'], ['bb1', 'b8'])).toBe(true);
   // Dời bảng: nắm vào rãnh giữa, phía không có linh kiện
   const b = (await page.locator('[data-id="bb1"] .hinh').boundingBox())!, [gx, gy] = [b.x + b.width * 0.97, b.y + b.height * 0.5];
