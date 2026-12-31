@@ -124,6 +124,7 @@ export class Canh {
   /** Chấm đích, mũi tên, robot mờ của mục Đi tới điểm. */
   private veDiem() {
     const { mo, p, mo3, kq } = dungDiem.getState(), chay = dungThu.getState().viec !== 'nghi'; this.diem.datDiem(mo ? p : null, !chay);
+    this.diem.datDuong(mo && !chay ? kq?.duong ?? [] : mo ? this.diem.duongCu : [], kq?.chan);
     if (!mo || !mo3) { this.diem.datMo([]); return; }
     const vat = kq?.cach?.vat ?? dungThu.getState().vat, w = boDiem().c.xet.theGioi(mo3, vat.cho), tay = new Map(monHien().filter((m) => m.loai === 'tay-gap').map((m) => [m.id, timLoai(m.loai)!.dong!(m.kt)])), do_ = new Set([...(kq?.loi?.cham ?? []).flatMap((c) => [c.a, c.b]), ...(kq?.loi?.loai === 'qua-tai' ? kq.cach!.tai.filter((t) => t.pct !== null && t.pct > 100).map((t) => t.servo.id) : [])]);
     this.diem.datMo([...this.aiO].map(([l, ids]) => { const i = this.phan.get(l) ?? -1, ds = ids.filter((id) => w.has(id) && this.w.has(id) && (do_.has(id) || w.get(id)!.elements.some((x, j) => Math.abs(x - this.w.get(id)!.elements[j]) > 0.05))); return { hinh: l.geometry, w: ds.map((id) => (i >= 0 ? w.get(id)!.clone().multiply(maTranDong(tay.get(id)![i])) : w.get(id)!)), do_: ds.map((id) => do_.has(id)) }; }));

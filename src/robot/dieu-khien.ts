@@ -76,13 +76,14 @@ export function giayNhoNhat(ds: KhopDong[], tu: Goc, den: Goc): { giay: number; 
 }
 export interface XetBuoc { loi?: string; can?: number }
 /** Xét từng bước của chuỗi: tư thế còn không, thời gian có đủ không. Bước đầu đi từ góc đang đứng nên không chặn, chỉ kéo dài ra khi chạy. */
-export function xetChuoi(ds: KhopDong[], tuThe: TuThe[], chuoi: Buoc[], lap: boolean): XetBuoc[] {
+export function xetChuoi(ds: KhopDong[], tuThe: TuThe[], chuoi: Buoc[], lap: boolean, thang?: (b: Buoc, tu: Goc, den: Goc, t: TuThe) => XetBuoc | null): XetBuoc[] {
   const den = chuoi.map((b) => { const t = tuThe.find((x) => x.id === b.tuThe); return t && dichTuThe(ds, t); }), day = (i: number): Goc => { const g: Goc = {}; for (let j = 0; j <= i; j++) Object.assign(g, den[j]); return g; };
   return chuoi.map((b, i) => {
     if (!den[i]) return { loi: 'Tư thế này đã bị xóa. Hãy chọn tư thế khác hoặc bỏ bước này.' };
     if (!(i || lap)) return {};
     if (i === 0 && chuoi.length < 2) return {};
-    const { giay, khop } = giayNhoNhat(ds, { ...day(chuoi.length - 1), ...(i ? day(i - 1) : {}) }, den[i]!);
+    const tu = { ...day(chuoi.length - 1), ...(i ? day(i - 1) : {}) }, x = thang?.(b, tu, den[i]!, tuThe.find((t) => t.id === b.tuThe)!); if (x) return x;
+    const { giay, khop } = giayNhoNhat(ds, tu, den[i]!);
     return b.giay < giay - 1e-6 ? { can: giay, loi: `Quá nhanh: ${khop!.ten} cần ít nhất ${String(giay).replace('.', ',')} giây.` } : {};
   });
 }

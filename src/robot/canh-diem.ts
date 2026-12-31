@@ -47,6 +47,7 @@ export class LopDiem {
     for (const g of ds) if (g.w.length) { const m = new InstancedMesh(g.hinh, this.vlMo, g.w.length); g.w.forEach((w, i) => { m.setMatrixAt(i, w); m.setColorAt(i, g.do_[i] ? do_ : thuong); }); m.renderOrder = 4; m.frustumCulled = false; this.s.add(m); this.ma.push(m); }
   }
   /** Đường tâm kẹp sẽ đi. Từ chỗ `chan` trở đi là màu đỏ. */
-  datDuong(ds: V3[], chan = Infinity) { const vi: number[] = [], mau: number[] = [], xanh = new Color('#2563b8'), do_ = new Color('#d3241a'); for (let i = 1; i < ds.length; i++) { vi.push(...ds[i - 1], ...ds[i]); const c = i >= chan ? do_ : xanh; mau.push(c.r, c.g, c.b, c.r, c.g, c.b); } this.dat(this.duong, vi, mau); }
+  duongCu: V3[] = [];
+  datDuong(ds: V3[], chan = Infinity) { if (ds === this.duongCu && ds.length) return; this.duongCu = ds; const vi: number[] = [], mau: number[] = [], xanh = new Color('#2563b8'), do_ = new Color('#d3241a'); for (let i = 1; i < ds.length; i++) { vi.push(...ds[i - 1], ...ds[i]); const c = i >= chan ? do_ : xanh; mau.push(c.r, c.g, c.b, c.r, c.g, c.b); } this.dat(this.duong, vi, mau); }
   thongKe() { return { mo: this.ma.reduce((s, m) => s + m.count, 0), diem: this.p?.toArray() ?? null, duong: this.duong.visible ? this.duong.geometry.getAttribute('position').count / 2 : 0 }; }
 }

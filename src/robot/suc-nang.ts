@@ -5,7 +5,8 @@ import type { DieuKhien, Goc, Mon, TuThe } from './kieu';
 import { timDiem } from './lap-rap';
 import { soLieu } from './so-lieu';
 import { diemThap } from './va-cham';
-import { soBuocXet, VAT_TRONG, XetDong, type TrangThaiVat } from './xet-dong';
+import { doanBuoc, doanKhop } from './doan';
+import { VAT_TRONG, XetDong, type TrangThaiVat } from './xet-dong';
 
 /* Sức nặng ở từng servo và robot có đổ không. Tính bằng công thức ở lúc đứng yên hoặc cử động chậm, không tính quán tính, rung lắc và ma sát. */
 
@@ -134,8 +135,8 @@ export const xetTuThe = (s: SucNang, ds: TuThe[], vat: TrangThaiVat = VAT_TRONG)
 export function xetCaChuoi(s: SucNang, dk: DieuKhien, goc0: Goc, vat0: TrangThaiVat): { buoc: Dinh[]; doXau: { ten: string; v: Vung } | null } {
   const ds = khopTuThe(s.xet.khop); let goc: Goc = { ...Object.fromEntries(ds.map((k) => [k.id, k.gt])), ...goc0 }, vat = vat0, doXau: { ten: string; v: Vung } | null = null; const buoc: Dinh[] = [];
   dk.chuoi.forEach((b, i) => {
-    const t = dk.tuThe.find((x) => x.id === b.tuThe); if (!t) return; const den = dichTuThe(s.xet.khop, t), tu = goc, n = soBuocXet(ds, tu, den), ten = `Bước ${i + 1}: ${t.ten}`; let tot: Dinh | null = null;
-    for (let j = 1; j <= n; j++) { const g = { ...tu }; for (const id in den) g[id] = tu[id] + ((den[id] - tu[id]) * j) / n; const r = s.xet.gap(g, vat); goc = r.goc; vat = r.vat; const x = nangNhat(s.tai(goc, vat)); if (x && (!tot || x.pct! > tot.tai.pct!)) tot = { ten, tai: x, goc, vat }; if (j % 3 === 0 || j === n) { const v = s.do(goc, vat); if (v && (!doXau || v.cach < doXau.v.cach)) doXau = { ten, v }; } }
+    const t = dk.tuThe.find((x) => x.id === b.tuThe); if (!t) return; const den = dichTuThe(s.xet.khop, t), th = doanBuoc(s.xet, vat.cho, goc, den, b, t), d = 'loi' in th ? doanKhop(s.xet.khop, goc, den) : th, { n } = d, ten = `Bước ${i + 1}: ${t.ten}`; let tot: Dinh | null = null;
+    for (let j = 1; j <= n; j++) { const r = s.xet.gap(d.noi(j / n), vat); goc = r.goc; vat = r.vat; const x = nangNhat(s.tai(goc, vat)); if (x && (!tot || x.pct! > tot.tai.pct!)) tot = { ten, tai: x, goc, vat }; if (j % 3 === 0 || j === n) { const v = s.do(goc, vat); if (v && (!doXau || v.cach < doXau.v.cach)) doXau = { ten, v }; } }
     if (tot) buoc.push(tot);
   });
   return { buoc, doXau };
@@ -159,7 +160,7 @@ export interface TuThuTai { /** Gam, 0 là không cầm nổi gì */ toi50: numb
 /** Vật nặng tối đa tay gắp cầm được mà không servo nào vượt 50% và 100%, xét trên mọi tư thế đã lưu, đường đi của chuỗi và tư thế nặng nhất dò được. */
 export function vatToiDa(s: SucNang, dk: DieuKhien): TuThuTai | null {
   if (!s.mon.some((m) => m.loai === 'tay-gap')) return null; const xa = timNangNhat(s, VAT_TRONG, {}, 50), ds: Goc[] = [{}, ...dk.tuThe.map((t) => dichTuThe(s.xet.khop, t)), ...(xa ? [xa.goc] : [])];
-  let truoc: Goc = {}; for (const b of dk.chuoi) { const t = dk.tuThe.find((x) => x.id === b.tuThe); if (!t) continue; const den = dichTuThe(s.xet.khop, t), tu = { ...Object.fromEntries(s.xet.khop.map((k) => [k.id, k.gt])), ...truoc }, n = soBuocXet(s.xet.khop, tu, den); for (let i = 1; i <= n; i++) ds.push({ ...tu, ...Object.fromEntries(Object.entries(den).map(([id, v]) => [id, tu[id] + ((v - tu[id]) * i) / n])) }); truoc = { ...truoc, ...den }; }
+  let truoc: Goc = {}; for (const b of dk.chuoi) { const t = dk.tuThe.find((x) => x.id === b.tuThe); if (!t) continue; const den = dichTuThe(s.xet.khop, t), tu = { ...Object.fromEntries(s.xet.khop.map((k) => [k.id, k.gt])), ...truoc }, th = doanBuoc(s.xet, {}, tu, den, b, t), d = 'loi' in th ? doanKhop(s.xet.khop, tu, den) : th; for (let i = 1; i <= d.n; i++) ds.push(d.noi(i / d.n)); truoc = { ...truoc, ...den }; }
   const w = ds.map((g) => s.xet.theGioi(g)); let khop = '';
   const cao = (them: number) => { let m = 0; ds.forEach((g, i) => { for (const t of s.tai(g, VAT_TRONG, {}, w[i], them)) { if (t.pct === null) { m = Infinity; continue; } if (t.pct > m) { m = t.pct; khop = t.ten; } } }); return m; };
   if (cao(0) === Infinity) return null; const tim = (muc: number) => { if (cao(0) > muc) return 0; let a = 0, b = 5000; if (cao(b) <= muc) return b; for (let i = 0; i < 14; i++) { const g = (a + b) / 2; if (cao(g) <= muc) a = g; else b = g; } return Math.floor(a); };

@@ -6,6 +6,8 @@ import { nangCap } from '../luu-tru/tep';
 import { GiuGoc } from './BangTuThe';
 import { chayChuoi, chayChuongTrinh, dungKhan, quayThu, tamDung, tiepTuc, traHop, datXeVe } from './dieu-hanh';
 import { dsKhop, giayNhoNhat, dichTuThe, xetChuoi, type KhopDong } from './dieu-khien';
+import { giayThang } from './doan';
+import { XetDong } from './xet-dong';
 import { khopCanGhep, lkGhepDuoc, loaiCan, tenLk, xetGhep } from './ghep';
 import { OSo } from './BangRobot';
 import { bao, dungRobot } from './kho';
@@ -30,7 +32,7 @@ export function ThanhChay({ moChay }: { moChay(): void }) {
   return (
     <>
       {!chiDiem && <GiuGoc />}
-      {(viec !== 'nghi' || loi || tin) && (
+      {(viec !== 'nghi' || loi || (tin && !(chiDiem && che === 'diem'))) && (
         <div className={`thanh-chay${loi ? ' loi' : ''}`} role="status">
           {viec !== 'nghi' && <span><b>{CHE[che]}{viec === 'tam-dung' ? ', đang tạm dừng' : viec === 'nap' ? ', đang kiểm tra…' : ''}</b>{che === 'chuoi' && ` Bước ${buoc + 1} trên ${tong}: ${tenBuoc}`}{che === 'tu-the' && ` Tới “${tenBuoc}”`}{chamLai && ' Sắp vướng, đang chạy chậm lại.'}</span>}
           <Rpm />
@@ -49,7 +51,7 @@ function OGiay({ v, i, doi }: { v: number; i: number; doi(v: number): void }) {
   return <label className="giay"><input inputMode="decimal" aria-label={`Thời gian bước ${i + 1}, giây`} value={chu} aria-invalid={sai} onChange={(e) => datChu(e.target.value)} onBlur={() => (sai ? datChu(vietSo(v)) : so !== v && doi(so!))} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /> giây</label>;
 }
 function ChuoiDongTac({ dong }: { dong(): void }) {
-  const { mon, dk, datDk } = dungRobot(), { viec, che, buoc } = dungThu(), chay = viec !== 'nghi', ds = dsKhop(mon, dk.tenKhop), xet = xetChuoi(ds, dk.tuThe, dk.chuoi, dk.lap), [them, datThem] = useState(''), [keo, datKeo] = useState(-1), [tren, datTren] = useState(-1);
+  const { mon, dk, datDk } = dungRobot(), { viec, che, buoc } = dungThu(), chay = viec !== 'nghi', ds = dsKhop(mon, dk.tenKhop), xet = useMemo(() => xetChuoi(ds, dk.tuThe, dk.chuoi, dk.lap, dk.chuoi.some((b) => b.thang) ? giayThang(new XetDong(mon)) : undefined), [mon, dk]), [them, datThem] = useState(''), [keo, datKeo] = useState(-1), [tren, datTren] = useState(-1);
   const dat = (chuoi: Buoc[]) => datDk({ chuoi }), sua = (i: number, d: Partial<Buoc>) => dat(dk.chuoi.map((b, j) => (j === i ? { ...b, ...d } : b)));
   const doiCho = (tu: number, den: number) => { if (den < 0 || den >= dk.chuoi.length || tu === den) return; const c = [...dk.chuoi]; c.splice(den, 0, ...c.splice(tu, 1)); dat(c); };
   const chon = dk.tuThe.some((t) => t.id === them) ? them : dk.tuThe[0]?.id ?? '';
