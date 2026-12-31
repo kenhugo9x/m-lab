@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, SphereGeometry, Vector3, type PerspectiveCamera, type Ray, type Scene } from 'three';
+import { BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, SphereGeometry, Vector3, type PerspectiveCamera, type Ray, type Scene } from 'three';
 import type { V3 } from './kieu';
 
 const MAU: [string, V3][] = [['#c8372d', [1, 0, 0]], ['#1f8a4c', [0, 1, 0]], ['#2563b8', [0, 0, 1]]];
@@ -9,16 +9,17 @@ export type TruKeo = 0 | 1 | 2 | 'tam';
 export class LopDiem {
   private nhom = new Group(); private ten: Group[] = []; private bi: Mesh; private bo: Mesh; private moc = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ color: '#40504a', depthTest: false, transparent: true, opacity: 0.7 }));
   private vlMo = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }); private ma: InstancedMesh[] = []; private duong = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ vertexColors: true, depthTest: false }));
+  private hat = new Points(new BufferGeometry(), new PointsMaterial({ size: 5 * Math.min(devicePixelRatio, 2), sizeAttenuation: false, vertexColors: true, depthTest: false }));
   p: Vector3 | null = null; private keoDuoc = false; private rac: { dispose(): void }[] = [];
   constructor(private s: Scene, private may: PerspectiveCamera) {
     const vl = (mau: string) => { const m = new MeshBasicMaterial({ color: mau, depthTest: false, transparent: true }); this.rac.push(m); return m; }, hinh = <T extends BufferGeometry>(g: T) => { this.rac.push(g); return g; };
     this.bi = new Mesh(hinh(new SphereGeometry(0.1, 20, 14)), vl('#e08a00')); this.bo = new Mesh(hinh(new SphereGeometry(0.13, 20, 14)), vl('#ffffff')); this.bo.renderOrder = 8; this.bi.renderOrder = 9;
     const than = hinh(new CylinderGeometry(0.022, 0.022, 0.72, 10)), mui = hinh(new ConeGeometry(0.075, 0.22, 16));
     for (const [mau, h] of MAU) { const g = new Group(), v = vl(mau), a = new Mesh(than, v), b = new Mesh(mui, v); a.position.y = 0.44; b.position.y = 0.89; a.renderOrder = b.renderOrder = 8; g.add(a, b); g.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...h)); this.ten.push(g); this.nhom.add(g); }
-    this.nhom.add(this.bo, this.bi); this.nhom.visible = this.moc.visible = this.duong.visible = false; this.moc.renderOrder = this.duong.renderOrder = 7; this.moc.frustumCulled = this.duong.frustumCulled = false; s.add(this.nhom, this.moc, this.duong);
+    this.nhom.add(this.bo, this.bi); this.nhom.visible = this.moc.visible = this.duong.visible = false; this.moc.renderOrder = this.duong.renderOrder = 7; this.moc.frustumCulled = this.duong.frustumCulled = false; this.hat.renderOrder = 7; this.hat.frustumCulled = false; this.hat.visible = false; s.add(this.nhom, this.moc, this.duong, this.hat);
   }
   huy() { this.boMo(); this.rac.forEach((x) => x.dispose()); this.vlMo.dispose(); }
-  private dat(o: LineSegments, vi: number[], mau?: number[]) { o.geometry.dispose(); o.geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(vi), 3)); if (mau) o.geometry.setAttribute('color', new BufferAttribute(new Float32Array(mau), 3)); o.visible = vi.length > 0; }
+  private dat(o: LineSegments | Points, vi: number[], mau?: number[]) { o.geometry.dispose(); o.geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(vi), 3)); if (mau) o.geometry.setAttribute('color', new BufferAttribute(new Float32Array(mau), 3)); o.visible = vi.length > 0; }
   datDiem(p: V3 | null, keoDuoc: boolean) {
     this.p = p && new Vector3(...p); this.keoDuoc = keoDuoc; this.nhom.visible = !!p; this.ten.forEach((g) => (g.visible = keoDuoc)); if (p) this.nhom.position.set(...p);
     // Đường dóng xuống bàn để thấy điểm nằm ở đâu, cao bao nhiêu
@@ -48,6 +49,8 @@ export class LopDiem {
   }
   /** Đường tâm kẹp sẽ đi. Từ chỗ `chan` trở đi là màu đỏ. */
   duongCu: V3[] = [];
-  datDuong(ds: V3[], chan = Infinity) { if (ds === this.duongCu && ds.length) return; this.duongCu = ds; const vi: number[] = [], mau: number[] = [], xanh = new Color('#2563b8'), do_ = new Color('#d3241a'); for (let i = 1; i < ds.length; i++) { vi.push(...ds[i - 1], ...ds[i]); const c = i >= chan ? do_ : xanh; mau.push(c.r, c.g, c.b, c.r, c.g, c.b); } this.dat(this.duong, vi, mau); }
+  datDuong(ds: V3[], chan = Infinity) { if (ds === this.duongCu && ds.length) return; this.duongCu = ds; const vi: number[] = [], mau: number[] = [], xanh = new Color('#2563b8'), do_ = new Color('#d3241a'); for (let i = 1; i < ds.length; i++) { vi.push(...ds[i - 1], ...ds[i]); const c = i >= chan ? do_ : xanh; mau.push(c.r, c.g, c.b, c.r, c.g, c.b); } this.dat(this.duong, vi, mau);
+    // Chấm cách nhau 10 mm cho dễ thấy đường
+    const hv: number[] = [], hm: number[] = []; let xa = 10; for (let i = 1; i < ds.length; i++) { xa += Math.hypot(...ds[i].map((v, j) => v - ds[i - 1][j])); if (xa >= 10) { xa = 0; const c = i >= chan ? do_ : xanh; hv.push(...ds[i]); hm.push(c.r, c.g, c.b); } } this.dat(this.hat, hv, hm); }
   thongKe() { return { mo: this.ma.reduce((s, m) => s + m.count, 0), diem: this.p?.toArray() ?? null, duong: this.duong.visible ? this.duong.geometry.getAttribute('position').count / 2 : 0 }; }
 }

@@ -55,6 +55,7 @@ function ChuoiDongTac({ dong }: { dong(): void }) {
   const dat = (chuoi: Buoc[]) => datDk({ chuoi }), sua = (i: number, d: Partial<Buoc>) => dat(dk.chuoi.map((b, j) => (j === i ? { ...b, ...d } : b)));
   const doiCho = (tu: number, den: number) => { if (den < 0 || den >= dk.chuoi.length || tu === den) return; const c = [...dk.chuoi]; c.splice(den, 0, ...c.splice(tu, 1)); dat(c); };
   const chon = dk.tuThe.some((t) => t.id === them) ? them : dk.tuThe[0]?.id ?? '';
+  const coThang = mon.some((m) => m.loai === 'tay-gap') && ds.some((k) => k.kieu === 'xoay');
   const themBuoc = () => { const t = dk.tuThe.find((x) => x.id === chon)!, cuoi = dk.tuThe.find((x) => x.id === dk.chuoi[dk.chuoi.length - 1]?.tuThe); dat([...dk.chuoi, { tuThe: t.id, giay: Math.max(1, cuoi ? giayNhoNhat(ds, dichTuThe(ds, cuoi), dichTuThe(ds, t)).giay : 1) }]); };
   if (!dk.tuThe.length) return <><h3>Chuỗi động tác</h3><p className="mo">Chuỗi động tác là nhiều tư thế nối nhau. Hãy mở bảng Khớp và lưu ít nhất một tư thế trước.</p></>;
   return (
@@ -66,6 +67,7 @@ function ChuoiDongTac({ dong }: { dong(): void }) {
             <select aria-label={`Tư thế bước ${i + 1}`} value={dk.tuThe.some((t) => t.id === b.tuThe) ? b.tuThe : ''} disabled={chay} onChange={(e) => sua(i, { tuThe: e.target.value })}>{!dk.tuThe.some((t) => t.id === b.tuThe) && <option value="">Tư thế đã xóa</option>}{dk.tuThe.map((t) => <option key={t.id} value={t.id}>{t.ten}</option>)}</select>
             <OGiay v={b.giay} i={i} doi={(giay) => sua(i, { giay })} /></div>
           <div className="hang-nut"><button disabled={chay || i === 0} aria-label={`Đưa bước ${i + 1} lên`} onClick={() => doiCho(i, i - 1)}><BieuTuong ten="len" /></button><button disabled={chay || i === dk.chuoi.length - 1} aria-label={`Đưa bước ${i + 1} xuống`} onClick={() => doiCho(i, i + 1)}><BieuTuong ten="xuong" /></button><button disabled={chay} aria-label={`Bỏ bước ${i + 1}`} onClick={() => dat(dk.chuoi.filter((_, j) => j !== i))}><BieuTuong ten="xoa" /></button>
+            {coThang && <button aria-pressed={!!b.thang} aria-label={`Bước ${i + 1} đi thẳng`} title="Tay gắp đi theo đường thẳng tới tư thế này" disabled={chay} onClick={() => dat(dk.chuoi.map(({ thang, ...x }, j) => ({ ...x, ...((j === i ? !thang : thang) && { thang: true as const }) })))}>Đi thẳng</button>}
             {xet[i].can && <button onClick={() => sua(i, { giay: xet[i].can! })}>Đặt {vietSo(xet[i].can!)} giây</button>}</div>
           {xet[i].loi && <small className="loi">{xet[i].loi}</small>}
         </li>))}</ol>

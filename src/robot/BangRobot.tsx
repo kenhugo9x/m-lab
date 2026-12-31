@@ -179,7 +179,7 @@ export function HuongDan({ dong }: { dong(): void }) {
       <ol className="buoc">{buoc.map(([t, ok]) => <li key={t} className={ok ? 'xong' : ''}><i aria-hidden="true">{ok ? '✓' : ''}</i><span>{t}<span className="an">{ok ? ' (đã xong)' : ' (chưa xong)'}</span></span></li>)}</ol>
       {buoc.every((b) => b[1]) && <p className="muc dieu-khien" role="status"><b>Xong khớp đầu tiên!</b> Hãy lắp thêm một thanh nối vào cánh servo để làm cánh tay.</p>}
       <h2>Bài mẫu hoàn chỉnh</h2>
-      <p className="mo">Hai bài đầu có sẵn robot, mạch điện, chương trình và bảng ghép. Bài thứ ba để tập tìm và sửa chỗ thiếu sức. Mở ra là bài mới, sửa thoải mái.</p>
+      <p className="mo">Hai bài đầu có sẵn robot, mạch điện, chương trình và bảng ghép. Bài thứ ba để tập tìm và sửa chỗ thiếu sức. Bài thứ tư cho robot tự tính góc khớp từ điểm. Mở ra là bài mới, sửa thoải mái.</p>
       <ul className="ds-mau du">{MAU_DU.map((b) => <li key={b.ten}><span><b>{b.ten}</b><small>{b.moTa}</small><details><summary>Các bước làm</summary><ol>{b.buoc.map((t) => <li key={t}>{t}</li>)}</ol></details></span><button aria-label={`Mở bài mẫu ${b.ten}`} onClick={() => void moMauDu(b).then(() => { dong(); bao('Đã mở bài mẫu. Mở bảng Chạy để cho robot chạy.'); }, () => bao('Trình duyệt không cho lưu bài trên máy.'))}>Mở</button></li>)}</ul>
       <h2>Tạo cánh tay robot</h2>
       <div className="tao-tay">
@@ -197,6 +197,7 @@ export function HuongDan({ dong }: { dong(): void }) {
         <li><b>Dời góc nhìn:</b> kéo bằng hai ngón tay, hoặc chuột phải.</li>
         <li><b>Dời một món:</b> bấm để chọn (viền cam), rồi kéo chính món đó. Các món đã gắn với nó đi theo.</li>
         <li><b>Lắp nhanh:</b> kéo món tới gần chỗ nối hợp với nó, thấy dòng “Thả tay để gắn” thì thả.</li>
+        <li><b>Đi tới điểm:</b> mở bảng Khớp, bấm “Chỉ điểm trên bàn”, chạm chỗ muốn tới. Kéo mũi tên đỏ, xanh lá, xanh dương để chỉnh điểm, kéo chấm cam để dời ngang.</li>
         <li><b>Món màu đỏ:</b> hai món đang xuyên vào nhau, ngoài đời không lắp được như vậy. Bấm dòng báo đỏ trên bàn để xem là những món nào.</li>
         <li><b>Lưới trên bàn:</b> mỗi ô nhỏ 10 mm, ô đậm 50 mm. Trục X đỏ, Y xanh lá, Z xanh dương hướng lên.</li>
       </ul>

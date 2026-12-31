@@ -12,12 +12,12 @@ export const docBai = (id: string) => db.bai.get(id);
 export const xoaBai = (id: string) => db.bai.delete(id);
 export const dsBai = () => db.bai.orderBy('suaLuc').reverse().toArray();
 
-export const xuatTep = (ten: string, mon: Mon[], dk?: DieuKhien) => JSON.stringify({ ungDung: 'M-Lab Robot', phienBan: 3, ten, mon, ...(dk && { dk }) }, null, 1);
+export const xuatTep = (ten: string, mon: Mon[], dk?: DieuKhien) => JSON.stringify({ ungDung: 'M-Lab Robot', phienBan: 4, ten, mon, ...(dk && { dk }) }, null, 1);
 export function docTep(chu: string): { ten: string; mon: Mon[]; dk: DieuKhien } {
   let d: any;
   try { d = JSON.parse(chu); } catch { throw new Error('Tệp này không đọc được. Hãy chọn đúng tệp sao lưu robot của M-Lab.'); }
   if (d?.ungDung === 'M-Lab') throw new Error('Đây là bài mạch điện. Hãy mở tệp này ở phòng Điện tử.');
   if (d?.ungDung !== 'M-Lab Robot') throw new Error('Đây không phải tệp sao lưu robot của M-Lab.');
-  if (![1, 2, 3].includes(d.phienBan)) throw new Error('Tệp này được tạo từ phiên bản M-Lab mới hơn. Hãy cập nhật ứng dụng rồi thử lại.');
+  if (![1, 2, 3, 4].includes(d.phienBan)) throw new Error('Tệp này được tạo từ phiên bản M-Lab mới hơn. Hãy cập nhật ứng dụng rồi thử lại.');
   try { return { ten: String(d.ten || 'Robot mở từ tệp').slice(0, 60), mon: chuanHoa(d.mon), dk: chuanHoaDk(d.dk) }; } catch { throw new Error('Tệp sao lưu bị hỏng nên chưa mở được. Bài hiện tại vẫn giữ nguyên.'); }
 }

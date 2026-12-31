@@ -102,7 +102,7 @@ describe('Robot mẫu và tệp', () => {
   });
   it('sao lưu rồi mở lại y nguyên; tệp hỏng, tệp mạch điện bị từ chối; chỗ nối sai được tách ra', () => {
     for (const m of MAU) { const ds = m.tao(), r = docTep(xuatTep(m.ten, ds)); expect(moi(r.mon)).toEqual(moi(ds)); expect(r.mon.map((x) => x.gan?.cha)).toEqual(ds.map((x) => x.gan?.cha)); }
-    expect(() => docTep('x')).toThrow('không đọc được'); expect(() => docTep('{"ungDung":"M-Lab","linhKien":[],"day":[]}')).toThrow('phòng Điện tử'); expect(() => docTep('{"ungDung":"M-Lab Robot","phienBan":4}')).toThrow('mới hơn'); expect(() => docTep('{"ungDung":"M-Lab Robot","phienBan":1,"mon":[{"id":"a","loai":"la"}]}')).toThrow('hỏng'); expect(() => docTepDien(xuatTep('a', []))).toThrow('không phải tệp sao lưu của M-Lab');
+    expect(() => docTep('x')).toThrow('không đọc được'); expect(() => docTep('{"ungDung":"M-Lab","linhKien":[],"day":[]}')).toThrow('phòng Điện tử'); expect(() => docTep('{"ungDung":"M-Lab Robot","phienBan":5}')).toThrow('mới hơn'); expect(() => docTep('{"ungDung":"M-Lab Robot","phienBan":1,"mon":[{"id":"a","loai":"la"}]}')).toThrow('hỏng'); expect(() => docTepDien(xuatTep('a', []))).toThrow('không phải tệp sao lưu của M-Lab');
     const ds = canhTay(), v = ds.map((m, i) => (i === 0 ? { ...m, gan: { ...ds[1].gan!, cha: ds[1].id, diemCha: 'de2d', diemCon: 'l1-1t' } } : m)); expect(R.chuanHoa(v).filter((m) => !m.gan).length).toBeGreaterThan(0);
     expect(R.chuanHoa([{ ...mon('S', 'servo-sg90', { dai: 9999 }) }])[0].kt.dai).toBe(23.1);
   });

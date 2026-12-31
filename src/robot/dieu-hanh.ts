@@ -82,7 +82,8 @@ export function luuTuThe(ten = '') {
 }
 export function suaTuThe(id: string, d: { ten?: string; ghiGoc?: boolean }) {
   const { mon, dk, datDk } = robot(), khac = dk.tuThe.filter((t) => t.id !== id);
-  datDk({ tuThe: dk.tuThe.map((t) => (t.id !== id ? t : { ...t, ...(d.ten?.trim() && { ten: tenMoi(d.ten.trim().slice(0, 40), khac) }), ...(d.ghiGoc && { goc: { ...t.goc, ...chupTuThe(dsKhop(mon), thu().goc) } }) })) });
+  // Ghi góc bằng tay thì tư thế không còn gắn với điểm đã tính
+  datDk({ tuThe: dk.tuThe.map(({ diem, ...t }) => (t.id !== id ? { ...t, ...(diem && { diem }) } : { ...t, ...(diem && !d.ghiGoc && { diem }), ...(d.ten?.trim() && { ten: tenMoi(d.ten.trim().slice(0, 40), khac) }), ...(d.ghiGoc && { goc: { ...t.goc, ...chupTuThe(dsKhop(mon), thu().goc) } }) })) });
 }
 export const xoaTuThe = (id: string) => robot().datDk({ tuThe: robot().dk.tuThe.filter((t) => t.id !== id) });
 export const datTenKhop = (id: string, ten: string) => { const { [id]: _, ...con } = robot().dk.tenKhop, t = ten.trim().slice(0, 40); robot().datDk({ tenKhop: t ? { ...con, [id]: t } : con }); };

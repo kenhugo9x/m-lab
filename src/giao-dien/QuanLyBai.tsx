@@ -49,7 +49,7 @@ export function QuanLyBai({ dong }: { dong(): void }) {
           </li>
         ))}
       </ul>
-      <p className="mo phien-ban">M-Lab 0.6.0, Giai đoạn 3A. Tính mạch: ngspice. Hình linh kiện: wokwi-elements. Hình 3D: three.js. <a href={`${import.meta.env.BASE_URL}giay-phep.txt`} target="_blank" rel="noreferrer">Phần mềm mã nguồn mở đã dùng</a>.</p>
+      <p className="mo phien-ban">M-Lab 0.7.0, Giai đoạn 4A. Tính mạch: ngspice. Hình linh kiện: wokwi-elements. Hình 3D: three.js. <a href={`${import.meta.env.BASE_URL}giay-phep.txt`} target="_blank" rel="noreferrer">Phần mềm mã nguồn mở đã dùng</a>.</p>
     </div>
   );
 }

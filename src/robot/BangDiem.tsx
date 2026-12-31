@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { BieuTuong } from '../giao-dien/BieuTuong';
 import { vietSo } from '../giao-dien/chu';
 import { OSo } from './BangRobot';
-import { CAO_BAN, chanDi, datDiem, datHuong, datKieu, diToiDiem, dongDiem, dungDiem, HAN, moDiem } from './diem';
+import { CAO_BAN, chanDi, datDiem, datHuong, datKieu, diToiDiem, dongDiem, dungDiem, HAN, luuDiem, moDiem } from './diem';
 import { dangChay } from './dieu-hanh';
 import { dsKhop } from './dieu-khien';
 import { TEN_HUONG, type LoiDiem } from './giai-diem';
@@ -33,6 +33,7 @@ export function ThanhDiem({ moKhop }: { moKhop(): void }) {
 /** Mục Đi tới điểm trong bảng Khớp. */
 export function BangDiem({ dong }: { dong(): void }) {
   const s = dungDiem(), { mon, dk } = dungRobot(), chay = dungThu(dangChay), goc = dungThu((t) => t.goc), ds = useMemo(() => dsKhop(mon, dk.tenKhop), [mon, dk.tenKhop]);
+  const [ten, datTen] = useState(''), dangSua = dk.tuThe.find((t) => t.id === s.sua), luu = (chuoi: boolean) => { luuDiem(ten, chuoi); datTen(''); };
   if (!mon.some((m) => m.loai === 'tay-gap') || !ds.some((k) => k.kieu !== 'gap')) return null;
   const { p, kq, huong, kieu } = s, c = kq?.cach, v = c?.vung;
   return (
@@ -47,6 +48,10 @@ export function BangDiem({ dong }: { dong(): void }) {
         {!chay && c && <><table className="bang-goc"><thead><tr><th>Khớp</th><th>Đang ở</th><th>Sẽ tới</th><th>Tải servo</th></tr></thead><tbody>{ds.filter((k) => k.kieu === 'xoay').map((k) => { const t = c.tai.find((x) => x.id === k.id); return <tr key={k.id}><td>{k.ten}</td><td>{tron(goc[k.id] ?? k.gt)}°</td><td><b>{tron(c.goc[k.id] ?? k.gt)}°</b></td><td className={`tai ${mucTai(t?.pct ?? null)}`}>{!t || t.pct === null ? 'thiếu số' : `${Math.round(t.pct)}%`}</td></tr>; })}</tbody></table>
           {v && <p className="mo">{dk.batChat ? 'Đế đang bắt chặt vào bàn nên không xét đổ.' : v.viec === 'lung' ? 'Robot đang lơ lửng, chưa xét được nguy cơ đổ.' : v.cach < 0 ? `Trọng tâm ra ngoài chân đế ${tron(-v.cach)} mm.` : `Trọng tâm còn cách mép chân đế ${tron(v.cach)} mm.`}</p>}</>}
         <div className="hang-nut"><NutDi /><button onClick={dongDiem}>Đóng mục này</button></div>
+        {!chay && <div className="luu-diem">{dangSua && <button className="chinh" disabled={!!chanDi(s)} onClick={() => luu(false)}>Ghi vào tư thế “{dangSua.ten}”</button>}
+          {!dangSua && <div className="so"><input aria-label="Tên của điểm" placeholder="Ví dụ: Trên hộp" value={ten} maxLength={30} onChange={(e) => datTen(e.target.value)} /></div>}
+          <div className="hang-nut">{!dangSua && <button disabled={!!chanDi(s)} onClick={() => luu(false)}>Lưu thành tư thế</button>}<button disabled={!!chanDi(s)} onClick={() => luu(true)}>Thêm vào chuỗi</button></div>
+          <small className="mo">Tư thế lưu cả điểm và góc khớp đã tính, cùng độ mở hiện tại của tay gắp. Khi chạy lại, robot dùng đúng các góc này.</small></div>}
       </>}
     </section>
   );

@@ -154,10 +154,10 @@ export const dungRobot = create<KhoRobot>((set, get) => {
     doiTen: (ten) => set((s) => ({ ten, lanSua: s.lanSua + 1 })),
     async luuNgay() {
       const { id, ten, mon, dk, lanSua, sanSang } = get(); if (!sanSang || !id) return;
-      try { await luuBai({ id, ten: ten.trim() || 'Robot chưa đặt tên', suaLuc: Date.now(), ban: { phienBan: 3, mon, dk } }); if (get().id === id && get().lanSua === lanSua) set({ luu: 'da-luu' }); } catch { set({ luu: 'loi' }); }
+      try { await luuBai({ id, ten: ten.trim() || 'Robot chưa đặt tên', suaLuc: Date.now(), ban: { phienBan: 4, mon, dk } }); if (get().id === id && get().lanSua === lanSua) set({ luu: 'da-luu' }); } catch { set({ luu: 'loi' }); }
     },
     async moBai(id) { if (get().luu === 'dang-luu') await get().luuNgay(); const b = await docBai(id); if (b) nap(b.id, b.ten, b.ban.mon, b.ban.dk); },
-    async taoBai(ten, mon = [], dk = DK_TRONG) { if (get().luu === 'dang-luu') await get().luuNgay(); const b = { id: ma(), ten, suaLuc: Date.now(), ban: { phienBan: 3 as const, mon, dk } }; await luuBai(b); nap(b.id, b.ten, mon, dk); },
+    async taoBai(ten, mon = [], dk = DK_TRONG) { if (get().luu === 'dang-luu') await get().luuNgay(); const b = { id: ma(), ten, suaLuc: Date.now(), ban: { phienBan: 4 as const, mon, dk } }; await luuBai(b); nap(b.id, b.ten, mon, dk); },
     async boBai(id) { await xoaBai(id); if (id !== get().id) return; set({ luu: 'da-luu' }); const con = (await dsBai())[0]; if (con) nap(con.id, con.ten, con.ban.mon, con.ban.dk); else await get().taoBai('Robot mới'); },
   };
 });

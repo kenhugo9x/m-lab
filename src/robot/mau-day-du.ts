@@ -2,9 +2,12 @@ import { ban, CAM, DEN, DO, XANH } from '../khoi-lenh/bai-mau';
 import type { BanThietKe } from '../kieu';
 import { ktMacDinh, timLoai } from './danh-muc';
 import { DK_TRONG, dsKhop } from './dieu-khien';
-import type { DieuKhien, Goc, LoaiMon, Mon } from './kieu';
+import type { DieuKhien, Goc, LoaiMon, Mon, TuThe, V3 } from './kieu';
 import { doiMon, theGioi } from './lap-rap';
+import { Vector3 } from 'three';
+import { DongHoc, het } from './dong-hoc';
 import { dungCanhTay, xeHaiBanh } from './mau';
+import { XetDong } from './xet-dong';
 
 /** Góc các khớp khi gắp hộp: eo, vai, khuỷu, cổ tay (độ) và độ mở của ngón (mm). Hai chỗ đặt hộp chỉ khác góc eo. */
 const TREN = [125, 145, 180], DUOI = [130, 162, 158], A = 90, B = 50, MO = 36, KEP = 14;
@@ -130,6 +133,16 @@ export const MAU_DU: MauDu[] = [
     tao() {
       const { mon, dk } = dungCanhTay(3, { canh: 150, thanh: 184, kt: { day: 8, rong: 16 } }), khuyu = mon.find((m) => m.loai === 'servo-mg90s')!;
       return { mon: doiMon(mon, khuyu.id, { loai: 'servo-sg90', kt: ktMacDinh(timLoai('servo-sg90')!) }).ds.map((m) => (m.loai === 'thanh-noi' || m.loai === 'tay-gap' ? { ...m, vl: 'nhom' as const } : m)), dk };
+    },
+  },
+  {
+    ten: 'Gắp theo điểm', moTa: 'Cánh tay 4 khớp gắp hộp mà không ai phải chỉnh từng khớp: mỗi tư thế là một điểm trên bàn, M-Lab tự tính góc. Không cần mạch điện.',
+    buoc: ['Bấm Mở, rồi mở bảng Chạy và bấm “Chạy thử chuỗi”. Tay gắp tới trên hộp, đi thẳng xuống, kẹp, nhấc lên rồi đặt sang chỗ khác.', 'Mở bảng Khớp. Dưới tên các tư thế có ghi điểm: X, Y và độ cao.', 'Bấm “Chỉ điểm trên bàn”, chạm vào một chỗ trên bàn. Robot mờ cho thấy tay sẽ đứng thế nào khi tới đó.', 'Kéo ba mũi tên để chỉnh điểm, rồi bấm “Đi tới”.', 'Thử một điểm thật xa để xem M-Lab báo xa hơn tầm với bao nhiêu, rồi bấm “Dời về chỗ gần nhất”.', 'Tự làm một chuyến gắp: tới điểm trên hộp và bấm “Thêm vào chuỗi”, hạ thấp điểm xuống và thêm nữa, khép tay gắp ở thanh kéo rồi thêm nữa.'],
+    tao() {
+      const { mon: tay, dk } = dungCanhTay(4), mon: Mon[] = [...tay, { id: 'hop-1', loai: 'hop-gap', ten: 'HG1', kt: ktMacDinh(timLoai('hop-gap')!), nang: 20, p: [144, 108, 0], q: [0, 0, 0, 1] }], dh = DongHoc.tao(new XetDong(mon)), kep = dsKhop(mon).find((k) => k.kieu === 'gap')!; if ('loi' in dh) throw new Error(dh.loi);
+      const the = (id: string, ten: string, p: V3, mo: number): TuThe => ({ id, ten, goc: { ...Object.fromEntries(Object.entries(dh.goc(het(dh.moiCach(new Vector3(...p), [A, ...DUOI], 'xuong')).ds[0])).map(([k, v]) => [k, Math.round(v * 100) / 100])), [kep.id]: mo }, diem: { p, huong: 'xuong' } });
+      const them = [the('d1', 'Trên hộp', [144, 108, 50], MO), the('d2', 'Xuống hộp', [144, 108, 25], MO), the('d3', 'Kẹp hộp', [144, 108, 25], KEP), the('d4', 'Nhấc hộp', [144, 108, 50], KEP), the('d5', 'Trên chỗ mới', [45, 167, 50], KEP), the('d6', 'Đặt xuống', [45, 167, 25], KEP), the('d7', 'Thả hộp', [45, 167, 25], MO), the('d8', 'Nhấc tay lên', [45, 167, 50], MO)], thang = ['d2', 'd4', 'd6', 'd8'];
+      return { mon, dk: { ...dk, batChat: true, tuThe: [...dk.tuThe, ...them], chuoi: [...them.map((t) => ({ tuThe: t.id, giay: t.id === 'd1' ? 1.5 : 1, ...(thang.includes(t.id) && { thang: true as const }) })), { tuThe: 'mau-1', giay: 1.5 }] } };
     },
   },
 ];

@@ -4,7 +4,7 @@
 
 **Mở ứng dụng:** https://kenhugo9x.github.io/m-lab/
 
-## Đang có (Giai đoạn 3C)
+## Đang có (Giai đoạn 4A)
 
 - 31 loại linh kiện, có vôn kế và ampe kế, kéo thả, nối dây, xoay, đổi thông số.
 - Chạm gần chân là nhận chân đó, chân sát nhau thì có bảng chọn; đổi được đầu dây đã nối.
@@ -48,7 +48,10 @@ Giới hạn: Bluetooth là loại cổ điển (BluetoothSerial), chưa có BLE
 - Mô-men tải của từng servo so với mô-men trong tài liệu, có màu cảnh báo; tìm tư thế nặng nhất; quá tải thì robot dừng.
 - Xe đi trên mặt bàn theo số vòng × chu vi bánh, có vệt đường, dừng khi gặp hộp hoặc mép bàn.
 - Trang “Kết luận trước khi mua linh kiện” trả lời từng câu hỏi, kèm nguồn số liệu.
-- Ba bài mẫu: Cánh tay gắp đồ, Xe hai bánh (đủ mạch và chương trình), và Cánh tay quá dài (cố ý sai để tập sửa).
+- Đi tới điểm: chỉ một điểm trên bàn 3D, M-Lab tự tính góc khớp (dò dần có giảm chấn, lệch dưới 0,5 mm trong phép tính), cho cánh tay 2 đến 6 khớp servo. Xét giới hạn khớp, tầm với, va chạm, tải servo và nguy cơ đổ ở đích và trên đường đi; không tới được thì nói lý do.
+- Hai kiểu đi: quay khớp, hoặc tay gắp đi theo đường thẳng. Tư thế lưu cả điểm lẫn góc khớp, đưa vào chuỗi động tác rồi chạy lại đúng góc đó.
+- Bốn bài mẫu: Cánh tay gắp đồ, Xe hai bánh (đủ mạch và chương trình), Cánh tay quá dài (cố ý sai để tập sửa), Gắp theo điểm.
+- Đi tới điểm chưa hỗ trợ khớp trượt và robot có nhiều tay gắp. Tránh vật cản mới chỉ có cách đổi tư thế đích và nhấc tay lên cao, chưa tự tìm đường qua chỗ chật. Robot thật sẽ lệch nhiều hơn 0,5 mm vì servo rơ và khung võng.
 - Các phép tính là lúc đứng yên hoặc cử động chậm. Chưa có: rung, quán tính, va đập, lăn, nảy, độ võng của khung.
 - Chưa có: điều khiển robot thật, động cơ bước quay, cơ cấu khép vòng, nhập xuất mô hình 3D.
 
@@ -69,7 +72,7 @@ npm run build && npm run test:web   # kiểm tra trên trình duyệt
 | `src/khoi-lenh` | Khối lệnh, thông dịch, xuất mã Arduino; `cpp/` đọc và chạy mã C++ |
 | `src/linh-kien` | Dữ liệu và hình linh kiện |
 | `src/phong-dien-tu` | Bàn thiết kế, dây điện |
-| `src/robot` | Phòng Robot: dữ liệu món, điểm nối, lắp ráp, bàn 3D, tư thế, chuỗi động tác, ghép mạch |
+| `src/robot` | Phòng Robot: dữ liệu món, điểm nối, lắp ráp, bàn 3D, tư thế, chuỗi động tác, ghép mạch, tính góc khớp từ điểm |
 | `src/tinh-toan` | Tính toán, không chứa giao diện |
 | `src/luu-tru` | Lưu trên máy, tệp sao lưu |
 | `kiem-thu` | Kiểm thử tự động |
