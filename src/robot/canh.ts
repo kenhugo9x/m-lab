@@ -81,7 +81,7 @@ export class Canh {
   }
   huy() { cancelAnimationFrame(this.hen); this.go.forEach((f) => f()); this.diem.huy(); this.dk.dispose(); this.luoi.forEach((m) => m.dispose()); this.vl.dispose(); this.r.dispose(); this.r.forceContextLoss(); this.r.domElement.remove(); }
   /** Trên điện thoại, dải Đi tới điểm che phần dưới bàn, nên đẩy hình lên để điểm và mũi tên không nằm khuất. */
-  private chuaCho() { const { clientWidth: w, clientHeight: h } = this.khung; if (dungDiem.getState().mo && w < 900) this.may.setViewOffset(w, h, 0, Math.min(100, h * 0.16), w, h); else this.may.clearViewOffset(); }
+  private chuaCho() { const { clientWidth: w, clientHeight: h } = this.khung; if (dungDiem.getState().mo && w < 900) this.may.setViewOffset(w, h, 0, Math.min(70, h * 0.11), w, h); else this.may.clearViewOffset(); }
   private doiCo() { const { clientWidth: w, clientHeight: h } = this.khung; if (!w || !h) return; this.r.setSize(w, h); this.may.aspect = w / h; this.chuaCho(); this.may.updateProjectionMatrix(); if (this.tuVua) this.vua(); this.diem.canhCo(); this.r.render(this.s, this.may); }
   ve() { if (!this.hen) this.hen = requestAnimationFrame(() => { this.hen = 0; this.lanVe++; this.diem.canhCo(); this.r.render(this.s, this.may); }); }
   thongKe() { return { lanVe: this.lanVe, lanGoi: this.r.info.render.calls, tamGiac: this.r.info.render.triangles }; }

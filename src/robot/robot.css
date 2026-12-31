@@ -63,3 +63,4 @@ div.tai { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; fo
 @media (max-width: 899px) { .thanh-diem { max-width: none; padding: 6px 10px; gap: 2px; } .thanh-diem .ket-diem small { display: none; } .thanh-diem .hang-nut button { padding: 4px 10px; } .phong-robot:has(.bang.mo) .thanh-diem { display: none; } }
 @media (max-width: 899px) { .ung-dung:has(.thanh-diem) .thong-bao { bottom: auto; top: 200px; } }
 .luu-diem { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #cfe0d8; padding-top: 10px; } .diem-cu { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .diem-cu .loi { color: var(--do); flex: 1 1 180px; }
+@media (max-width: 899px) and (max-height: 480px) { .cao-diem { display: none; } .ung-dung:has(.thanh-diem) .thong-bao { top: 90px; } }
