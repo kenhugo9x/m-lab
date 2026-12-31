@@ -233,6 +233,13 @@ export const DANH_MUC: LinhKien[] = [
       { id: 'dong', ten: 'Dòng khi đang quay', kieu: 'so', macDinh: 200, donVi: 'mA', min: 1, max: 20_000, giaiThich: 'Xem trên trang bán hàng. Lúc vừa khởi động, dòng thật có thể lớn gấp nhiều lần.' }],
   },
   {
+    loai: 'servo', ten: 'Động cơ servo SG90', kyHieu: 'SV', nhom: 'Động cơ', mucDo: 'dieu-khien', rong: 204, cao: 143.4,
+    moTa: 'Động cơ quay tới đúng góc được yêu cầu rồi giữ yên ở đó, từ 0 đến 180 độ. Hay dùng làm tay robot, cửa tự động, thanh chắn.',
+    luuY: 'Dây nâu là GND, dây đỏ là nguồn 5 V, dây cam nhận lệnh. Một servo nhỏ lấy điện từ chân 5V của Arduino để thử thì được; nhiều servo hoặc kéo nặng thì cần nguồn 5 V riêng, và nối chung GND với bo mạch. Servo thật có thể lệch vài độ.',
+    chan: phong(1.2, [c('gnd', 'GND (dây nâu)', 0, 50, 'am'), c('vcc', 'Nguồn 5 V (dây đỏ)', 0, 59.5, 'duong'), c('lenh', 'Nhận lệnh (dây cam)', 0, 69, 'tin-hieu')]),
+    thongSo: [],
+  },
+  {
     loai: 'von-ke', ten: 'Đồng hồ đo điện áp (vôn kế)', kyHieu: 'V', nhom: 'Đồng hồ đo', mucDo: 'tinh-toan', rong: 110, cao: 96,
     moTa: 'Đo điện áp giữa hai điểm. Nối song song: đầu + và đầu − của đồng hồ vào hai chân của món cần đo. Số âm nghĩa là hai đầu đang ngược.',
     luuY: 'Không mắc nối tiếp vào mạch, vì vôn kế gần như không cho dòng đi qua.',

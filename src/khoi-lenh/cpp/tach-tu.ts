@@ -4,8 +4,8 @@ export class LoiMa extends Error { constructor(public dong: number, chu: string)
 export interface Tu { loai: 'ten' | 'so' | 'chu' | 'ky-tu' | 'dau' | 'het'; chu: string; dong: number; so?: number; thuc?: boolean; duoi?: string }
 
 export const THU_VIEN: Record<string, string[]> = {
-  chung: ['Arduino.h', 'DHT.h', 'math.h', 'string.h', 'stdio.h', 'stdlib.h', 'stdint.h', 'Adafruit_Sensor.h'],
-  esp32: ['WiFi.h', 'WebServer.h', 'BluetoothSerial.h'],
+  chung: ['Arduino.h', 'DHT.h', 'math.h', 'string.h', 'stdio.h', 'stdlib.h', 'stdint.h', 'Adafruit_Sensor.h', 'Servo.h'],
+  esp32: ['WiFi.h', 'WebServer.h', 'BluetoothSerial.h', 'ESP32Servo.h'],
 };
 const DAU = ['<<=', '>>=', '...', '::', '->', '++', '--', '<<', '>>', '<=', '>=', '==', '!=', '&&', '||', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', ...'+-*/%=<>!&|^~?:;,.(){}[]'];
 const THOAT: Record<string, string> = { n: '\n', t: '\t', r: '\r', '0': '\0', '\\': '\\', '"': '"', "'": "'" };

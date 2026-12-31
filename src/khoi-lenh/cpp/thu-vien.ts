@@ -5,7 +5,7 @@ import { PhepTinh, dinhDang, laChu, laSo, o, sangByte, tenKieu, tuByte, type O }
 import { LoiMa } from './tach-tu';
 
 /** Những gì một hàm có sẵn cần biết về chương trình đang chạy */
-export interface Canh { t: PhepTinh; wifi: boolean; bt: { mo: boolean; cho: number }; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, number>; serial: { mo: boolean; cho: number }; goi(ham: O, ts: O[]): Gen<O> }
+export interface Canh { t: PhepTinh; wifi: boolean; bt: { mo: boolean; cho: number }; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, { bit: number; hz: number }>; /** Chân đang do thư viện Servo điều khiển */ servo: Set<string>; serial: { mo: boolean; cho: number }; goi(ham: O, ts: O[]): Gen<O> }
 export type Gen<T> = Generator<LenhMay, T, any>;
 export interface HamCoSan { n: [number, number]; chay(c: Canh, ts: O[]): Gen<O> | O; bo?: 'esp32' | 'arduino-uno'; mau: string }
 
@@ -23,7 +23,7 @@ function* datChan(c: Canh, chan: string, kieu: 'ra' | 'vao' | 'keo' | 'keo-xuong
   if (c.chan.get(chan) === kieu) return;
   c.chan.set(chan, kieu); yield { cheDo: chan, kieu, muc: c.muc.get(chan) ?? 0 };
 }
-function* ghi(c: Canh, chan: string, muc: number): Gen<void> { c.muc.set(chan, muc); yield { ghi: chan, muc }; }
+function* ghi(c: Canh, chan: string, muc: number, hz?: number): Gen<void> { c.muc.set(chan, muc); yield { ghi: chan, muc, ...(hz && { hz }) }; }
 
 const HTTP = { HTTP_ANY: 0, HTTP_GET: 1, HTTP_POST: 2, HTTP_PUT: 3, HTTP_DELETE: 4 };
 export const INPUT = 0, OUTPUT = 1, PULLUP = 2, PULLDOWN = 9;
@@ -67,10 +67,11 @@ export const HAM: Record<string, HamCoSan> = {
     if (!c.chan.has(chan)) yield* datChan(c, chan, 'vao'); return o(c.t.INT, yield { hoi: 'analog', chan }); } },
   analogWrite: { n: [2, 2], mau: 'analogWrite(chân, 0 đến 255)', *chay(c, ts) {
     const chan = layChan(c, ts[0]), v = Math.min(255, Math.max(0, so(c, ts[1]))); yield* datChan(c, chan, 'ra');
+    if (c.bo !== 'esp32' && c.servo.size && ['D9', 'D10'].includes(chan)) throw new LoiMa(c.dong, 'Khi đang dùng thư viện Servo, chân 9 và 10 của Arduino Uno không dùng analogWrite được. Hãy chuyển sang chân 3, 5, 6 hoặc 11.');
     const co = c.bo === 'esp32' || ['D3', 'D5', 'D6', 'D9', 'D10', 'D11'].includes(chan);
     yield* ghi(c, chan, co ? Math.trunc(v) / 255 : +(v >= 128)); return RONG; } },
-  ledcAttach: { n: [3, 3], bo: 'esp32', mau: 'ledcAttach(chân, tần số, số bit)', *chay(c, ts) { const chan = layChan(c, ts[0]), b = so(c, ts[2]); if (b < 1 || b > 16) throw new LoiMa(c.dong, 'Số bit của ledcAttach phải từ 1 đến 16.'); yield* datChan(c, chan, 'ra'); yield* ghi(c, chan, 0); c.pwm.set(chan, b); return o('bool', 1); } },
-  ledcWrite: { n: [2, 2], bo: 'esp32', mau: 'ledcWrite(chân, giá trị)', *chay(c, ts) { const chan = layChan(c, ts[0]), b = c.pwm.get(chan); if (!b) throw new LoiMa(c.dong, `Phải gọi ledcAttach cho chân ${chan} trước khi dùng ledcWrite.`); yield* ghi(c, chan, Math.min(1, Math.max(0, so(c, ts[1]) / (2 ** b - 1)))); return o('bool', 1); } },
+  ledcAttach: { n: [3, 3], bo: 'esp32', mau: 'ledcAttach(chân, tần số, số bit)', *chay(c, ts) { const chan = layChan(c, ts[0]), b = so(c, ts[2]); if (b < 1 || b > 16) throw new LoiMa(c.dong, 'Số bit của ledcAttach phải từ 1 đến 16.'); yield* datChan(c, chan, 'ra'); yield* ghi(c, chan, 0); c.pwm.set(chan, { bit: b, hz: so(c, ts[1]) }); return o('bool', 1); } },
+  ledcWrite: { n: [2, 2], bo: 'esp32', mau: 'ledcWrite(chân, giá trị)', *chay(c, ts) { const chan = layChan(c, ts[0]), p = c.pwm.get(chan); if (!p) throw new LoiMa(c.dong, `Phải gọi ledcAttach cho chân ${chan} trước khi dùng ledcWrite.`); yield* ghi(c, chan, Math.min(1, Math.max(0, so(c, ts[1]) / (2 ** p.bit - 1))), p.hz); return o('bool', 1); } },
   analogReadResolution: { n: [1, 1], bo: 'esp32', mau: 'analogReadResolution(12)', chay: (c, ts) => { if (so(c, ts[0]) !== 12) throw new LoiMa(c.dong, 'M-Lab chỉ mô phỏng độ phân giải 12 bit (0 đến 4095) của ESP32.'); return RONG; } },
   delay: { n: [1, 1], mau: 'delay(mili giây)', *chay(c, ts) { yield { cho: c.t.cat('u32', so(c, ts[0])) }; return RONG; } },
   delayMicroseconds: { n: [1, 1], mau: 'delayMicroseconds(micro giây)', *chay(c, ts) { yield { cho: c.t.cat(c.t.UINT, so(c, ts[0])) / 1000 }; return RONG; } },
@@ -182,6 +183,36 @@ export const CACH: Record<string, Record<string, CachGoi>> = {
 export const TAO: Record<string, { n: [number, number]; mau: string; tao(c: Canh, ts: O[]): any }> = {
   DHT: { n: [2, 3], mau: 'DHT dht(chân, DHT22)', tao: (c, ts) => { if (so(c, ts[1]) !== 22) throw new LoiMa(c.dong, 'M-Lab chỉ có cảm biến DHT22. Hãy đổi loại cảm biến trong mã thành DHT22.'); return { chan: layChan(c, ts[0]), mo: false }; } },
 };
+
+// ---- Động cơ servo ----
+/** Một vòng lặp 20 mili giây, xung dài `us` micro giây. Giới hạn và cách đổi góc ra xung lấy đúng theo thư viện. */
+const CHAN_SERVO_ESP = new Set([2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33]);
+const veGoc = (v: any) => Math.trunc(((v.us + 1 - v.min) * 180) / (v.max - v.min));
+const datXung = function* (c: Canh, g: O, us: number): Gen<O> {
+  const v = g.v; if (!v.chan && c.bo === 'esp32') return RONG;
+  v.us = Math.min(v.max, Math.max(v.min, Math.trunc(us))); v.co = true;
+  if (v.chan) yield* ghi(c, v.chan, v.us / 20_000, 50);
+  return RONG;
+};
+CACH.Servo = {
+  attach: { n: [1, 3], mau: 'attach(chân)', *chay(c, g, ts) {
+    const chan = layChan(c, ts[0]), v = g.v, esp = c.bo === 'esp32';
+    if (esp && !CHAN_SERVO_ESP.has(so(c, ts[0]))) throw new LoiMa(c.dong, `Chân ${chan} của ESP32 không điều khiển servo được. Hãy dùng một trong các chân 2, 4, 5, 12 đến 19, 21 đến 23, 25 đến 27, 32, 33.`);
+    v.min = ts[1] ? so(c, ts[1]) : 544; v.max = ts[2] ? so(c, ts[2]) : 2400; if (esp) { v.min = Math.max(500, v.min); v.max = Math.min(2500, v.max); }
+    if (v.max <= v.min) throw new LoiMa(c.dong, 'Trong attach(chân, nhỏ nhất, lớn nhất), số thứ ba phải lớn hơn số thứ hai.');
+    yield* datChan(c, chan, 'ra'); v.chan = chan; c.servo.add(chan);
+    // Uno gửi xung ngay khi attach (mặc định 1500, tức 90 độ). ESP32 chờ tới lệnh write đầu tiên
+    if (!esp) yield* datXung(c, g, v.co ? v.us : 1500); else yield* ghi(c, chan, 0);
+    return o(c.t.INT, c.servo.size);
+  } },
+  write: { n: [1, 1], mau: 'write(góc)', *chay(c, g, ts) { const x = Math.trunc(so(c, ts[0])), v = g.v; return yield* datXung(c, g, x < (c.bo === 'esp32' ? 500 : 544) ? v.min + (Math.min(180, Math.max(0, x)) * (v.max - v.min)) / 180 : x); } },
+  writeMicroseconds: { n: [1, 1], mau: 'writeMicroseconds(1500)', *chay(c, g, ts) { return yield* datXung(c, g, so(c, ts[0])); } },
+  read: { n: [0, 0], mau: 'read()', chay: (c, g) => o(c.t.INT, veGoc(g.v)) }, readMicroseconds: { n: [0, 0], mau: 'readMicroseconds()', chay: (c, g) => o(c.t.INT, g.v.us) },
+  attached: { n: [0, 0], mau: 'attached()', chay: (_, g) => o('bool', +!!g.v.chan) },
+  detach: { n: [0, 0], mau: 'detach()', *chay(c, g) { const { chan } = g.v; if (chan) { g.v.chan = ''; c.servo.delete(chan); yield* ghi(c, chan, 0); } return RONG; } },
+  setPeriodHertz: { n: [1, 1], bo: 'esp32', mau: 'setPeriodHertz(50)', chay: (c, _, ts) => { if (so(c, ts[0]) !== 50) throw new LoiMa(c.dong, 'M-Lab chỉ mô phỏng servo chạy 50 lần mỗi giây. Hãy viết setPeriodHertz(50).'); return RONG; } },
+};
+TAO.Servo = { n: [0, 0], mau: 'Servo tayQuay', tao: () => ({ chan: '', min: 544, max: 2400, us: 1500, co: false }) };
 
 // ---- WiFi và máy chủ web của ESP32 ----
 const song = (viec: string, ...ts: unknown[]): LenhMay => ({ hoi: 'song', viec, ts });

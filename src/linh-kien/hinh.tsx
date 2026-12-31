@@ -7,6 +7,7 @@ import '@wokwi/elements/dist/esm/photoresistor-sensor-element.js';
 import '@wokwi/elements/dist/esm/pir-motion-sensor-element.js';
 import '@wokwi/elements/dist/esm/pushbutton-element.js';
 import '@wokwi/elements/dist/esm/resistor-element.js';
+import '@wokwi/elements/dist/esm/servo-element.js';
 import { createElement, memo, type ReactNode } from 'react';
 import type { GiaTri } from '../kieu';
 import type { HienThi } from '../mo-phong';
@@ -23,6 +24,7 @@ const WOKWI: Record<string, [string, number, ((t: Record<string, GiaTri>) => obj
   'cam-bien-sang': ['wokwi-photoresistor-sensor', 1],
   'cam-bien-khoang-cach': ['wokwi-hc-sr04', 1],
   'cam-bien-chuyen-dong': ['wokwi-pir-motion-sensor', 1.4],
+  servo: ['wokwi-servo', 1.2],
 };
 
 const Chu = (p: { x: number; y: number; children: ReactNode; co?: number; mau?: string; giua?: boolean }) => (
@@ -149,7 +151,7 @@ const VE: Record<string, (t: Record<string, GiaTri>, h?: HienThi | null) => Reac
 };
 
 /** Trạng thái đèn khi không chạy. Phải đặt rõ để đèn tắt lại sau khi bấm Dừng. */
-const TAT: Record<string, object> = { led: { value: false, brightness: 1 }, 'arduino-uno': { ledPower: false, led13: false }, esp32: { ledPower: false, led1: false }, 'cam-bien-sang': { ledPower: false, ledDO: false } };
+const TAT: Record<string, object> = { led: { value: false, brightness: 1 }, 'arduino-uno': { ledPower: false, led13: false }, esp32: { ledPower: false, led1: false }, 'cam-bien-sang': { ledPower: false, ledDO: false }, servo: { angle: 0 } };
 
 export const HinhLinhKien = memo(({ loai, thongSo, chay }: { loai: string; thongSo: Record<string, GiaTri>; chay?: HienThi | null }) => {
   const l = timLinhKien(loai)!;

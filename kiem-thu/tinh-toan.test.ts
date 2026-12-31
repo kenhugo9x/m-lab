@@ -25,7 +25,7 @@ describe('Danh mục linh kiện', () => {
       }
     }
   });
-  it('bo mạch và cảm biến số chỉ nhận là điều khiển được, không nhận là tính toán thật', () => expect(DANH_MUC.filter((l) => l.mucDo !== 'tinh-toan').map((l) => l.loai).sort()).toEqual(['arduino-uno', 'cam-bien-chuyen-dong', 'cam-bien-khoang-cach', 'cam-bien-nhiet', 'esp32']));
+  it('bo mạch và cảm biến số chỉ nhận là điều khiển được, không nhận là tính toán thật', () => expect(DANH_MUC.filter((l) => l.mucDo !== 'tinh-toan').map((l) => l.loai).sort()).toEqual(['arduino-uno', 'cam-bien-chuyen-dong', 'cam-bien-khoang-cach', 'cam-bien-nhiet', 'esp32', 'servo']));
 });
 
 describe('Điểm nối', () => {

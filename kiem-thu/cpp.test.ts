@@ -91,7 +91,7 @@ describe('Báo lỗi dễ hiểu, đúng dòng', () => {
     ['void setup() {\n  if (true) {\n}\nvoid loop() {}', /^4: Hàm loop\(\) đang nằm bên trong một hàm khác/],
     ['void setup() {}', /^1: Thiếu hàm void loop/],
     ['void setup() { pinMode(D2, OUTPUT); }\nvoid loop() {}', /^1: Mã C\+\+ gọi chân bằng số. Hãy viết 2 thay cho D2/],
-    ['#include <Servo.h>' + V, /^1: M-Lab chưa mô phỏng thư viện Servo.h/],
+    ['#include <Stepper.h>' + V, /^1: M-Lab chưa mô phỏng thư viện Stepper.h/], ['#include <ESP32Servo.h>' + V, /chỉ dùng được với ESP32/], ['Servo s;' + V, /#include <Servo.h>/],
     ['const int A = 1;\nvoid setup() {\n  A = 2;\n}\nvoid loop() {}', /^3: “A” là hằng số/],
     ['void setup() { delay(); }\nvoid loop() {}', /^1: delay\(\) cần 1 giá trị trong ngoặc, bạn đang đưa 0/],
     ['void setup() { tone(8, 440); }\nvoid loop() {}', /^1: M-Lab chưa mô phỏng tone/],

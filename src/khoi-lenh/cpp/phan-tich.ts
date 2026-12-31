@@ -15,8 +15,10 @@ export interface Ham { ten: string; tra: Kieu; ts: BienKhai[]; than: Lenh[] | nu
 export interface CauTruc { ten: string; o: BienKhai[] }
 export interface ChuongTrinhCpp { thuVien: Set<string>; ham: Ham[]; toanCuc: Extract<Lenh, { t: 'khai' }>[]; cauTruc: Map<string, CauTruc>; hang: Map<string, Bieu | number> }
 
-const LOP: Record<string, string> = { DHT: 'DHT.h', WebServer: 'WebServer.h', BluetoothSerial: 'BluetoothSerial.h', IPAddress: 'WiFi.h' };
-const KHONG_CO: Record<string, string> = { Servo: 'động cơ servo', LiquidCrystal: 'màn hình LCD', LiquidCrystal_I2C: 'màn hình LCD', Adafruit_SSD1306: 'màn hình OLED', WiFiClient: 'WiFiClient', HTTPClient: 'HTTPClient', WiFiServer: 'WiFiServer (hãy dùng WebServer)', SoftwareSerial: 'SoftwareSerial', std: 'thư viện std của C++', vector: 'vector' };
+const LOP: Record<string, string> = { DHT: 'DHT.h', WebServer: 'WebServer.h', BluetoothSerial: 'BluetoothSerial.h', IPAddress: 'WiFi.h', Servo: 'Servo.h' };
+/** Thư viện khác cũng có lớp này */
+const CUNG_LOP: Record<string, string> = { Servo: 'ESP32Servo.h' };
+const KHONG_CO: Record<string, string> = { LiquidCrystal: 'màn hình LCD', LiquidCrystal_I2C: 'màn hình LCD', Adafruit_SSD1306: 'màn hình OLED', WiFiClient: 'WiFiClient', HTTPClient: 'HTTPClient', WiFiServer: 'WiFiServer (hãy dùng WebServer)', SoftwareSerial: 'SoftwareSerial', std: 'thư viện std của C++', vector: 'vector' };
 const BO_QUA = new Set(['const', 'static', 'volatile', 'constexpr', 'inline', 'extern', 'PROGMEM', 'IRAM_ATTR', 'register']);
 const KHOA = new Set('if else for while do return break continue switch case default void setup_ struct enum typedef sizeof true false'.split(' '));
 const UU_TIEN: string[][] = [['||'], ['&&'], ['|'], ['^'], ['&'], ['==', '!='], ['<', '>', '<=', '>='], ['<<', '>>'], ['+', '-'], ['*', '/', '%']];
@@ -65,7 +67,7 @@ export function phanTich(tu: Tu[], bo: string, thuVien: Set<string>): ChuongTrin
       }
     } else if (Object.hasOwn(TEN_KIEU, xem().chu)) kieu = TEN_KIEU[tu[i++].chu];
     else if (ct.cauTruc.has(xem().chu)) kieu = { k: 'cau-truc', ten: tu[i++].chu };
-    else if (Object.hasOwn(LOP, xem().chu)) { const c = tu[i++].chu; if (!thuVien.has(LOP[c])) loi(`Muốn dùng ${c} thì phải có dòng #include <${LOP[c]}> ở đầu chương trình.`, t.dong); kieu = { k: 'lop', ten: c }; }
+    else if (Object.hasOwn(LOP, xem().chu)) { const c = tu[i++].chu; if (!thuVien.has(LOP[c]) && !thuVien.has(CUNG_LOP[c])) loi(`Muốn dùng ${c} thì phải có dòng #include <${(esp && CUNG_LOP[c]) || LOP[c]}> ở đầu chương trình.`, t.dong); kieu = { k: 'lop', ten: c }; }
     else if (Object.hasOwn(KHONG_CO, xem().chu)) loi(`M-Lab chưa mô phỏng được ${KHONG_CO[xem().chu]}.`);
     else loi(`Không hiểu kiểu dữ liệu ${ten(xem())}.`);
     boQua();

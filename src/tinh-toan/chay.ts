@@ -4,6 +4,7 @@ import { LoiMa, bienDich, chayMa } from '../khoi-lenh/cpp/chay-ma';
 import { canMa, maArduino } from '../khoi-lenh/ma-arduino';
 import { ROUTER, Song, type SongHien, type TraLoi } from './song';
 import { sangByte, tuByte } from '../khoi-lenh/cpp/gia-tri';
+import { SERVO_DU, buocServo, gocTuXung, xungServo, type TrangThaiServo } from './servo';
 import { kiemTra, type ThongDiep } from './kiem-tra';
 import { GIU, RELAY, TIEU_THU, VI_DIEU_KHIEN, buocTu, chuanBi, giaiTucThoi, tocDoTu, type DienTu, giayDut, type BoNho, type BoTinh, type CheChan, type KetQua } from './mach';
 
@@ -68,6 +69,30 @@ export class MayChay {
   /** Trạng thái từng cảm biến chuyển động, kèm số giây còn lại để hiện lên bàn */
   pir: Record<string, TrangThaiPir> = {};
   private pirNho: Record<string, { bat: number; ra: number | null; tat: number }> = {};
+  /** Góc và việc đang làm của từng servo, để vẽ trục quay */
+  servo: Record<string, TrangThaiServo> = {};
+  private baoServo: Record<string, ThongDiep | null> = {};
+  /** Servo đọc xung ngay trên dây lệnh của nó, nên thiếu điện hoặc không chung GND thì không quay */
+  private quayServo(l: BanThietKe['linhKien'][number], giay: number) {
+    const ap = (c: string, k: 'ap' | 'apMax' | 'apMin' = 'ap') => this.kq[k][`${l.id}/${c}`], v = ap('vcc') - ap('gnd'), cu = this.servo[l.id] ?? { goc: 0, viec: 'cho' as const };
+    const cao = ap('lenh', 'apMax') - ap('gnd', 'apMin'), doi = (c: string) => ap(c, 'apMax') - ap(c, 'apMin');
+    // Không chung GND thì cực âm của servo trôi theo dây lệnh, giữa hai dây không có xung nào
+    const xungDo = doi('lenh') - doi('gnd') > 2 && cao > 2 ? (ap('lenh') - ap('lenh', 'apMin')) / doi('lenh') : 0;
+    let viec: TrangThaiServo['viec'] = v < SERVO_DU ? 'khong-dien' : 'cho', goc = cu.goc, bao: ThongDiep | null = null;
+    if (v >= SERVO_DU) {
+      const chan = this.bo.flatMap((b) => Object.entries(this.gpio[b.id] ?? {}).flatMap(([c, g]) => (g.ra && g.muc > 0 && g.muc < 1 ? [{ b, c, ...g, noi: this.mach.mang.cungDiem([b.id, c], [l.id, 'lenh']) }] : [])));
+      const c = chan.find((x) => x.noi) ?? chan.find((x) => Math.abs(x.muc - xungDo) < 5e-4), xung = c && xungServo(c.muc, c.hz);
+      const nhac = (tieuDe: string, chiTiet: string) => { bao = { muc: 'canh-bao', lk: l.id, tieuDe: `${l.ten} ${tieuDe}`, chiTiet }; };
+      if (c && !xungDo && this.ban_doi) bao = this.baoServo[l.id] ?? null; // số đo còn cũ, chờ tính lại
+      else if (!this.mach.coDay(l.id, 'lenh')) nhac('chưa nối dây lệnh', 'Dây cam của servo chưa nối vào chân nào của bo mạch, nên servo không biết phải quay tới đâu.');
+      else if (c && !xungDo) nhac('không nhận được lệnh', `Chân ${c.c} của ${this.ten(c.b.id)} đang gửi lệnh nhưng servo không đọc được. Khi servo dùng nguồn riêng, phải nối thêm một dây từ GND của bo mạch tới cực âm của nguồn đó.`);
+      else if (c && !xung) nhac('nhận lệnh không đúng kiểu', `Chân ${c.c} đang bật tắt kiểu analogWrite hoặc khối “đặt chân … mạnh”. Servo cần khối “quay servo”, hoặc thư viện Servo trong mã C++.`);
+      else if (xung) { goc = buocServo(cu.goc, gocTuXung(xung), v, giay); viec = goc === cu.goc ? 'giu' : 'quay'; }
+      if (viec === 'quay') this.vuaDo[l.id] = this.thoiGian;
+    }
+    if ((this.baoServo[l.id]?.tieuDe ?? '') !== ((bao as ThongDiep | null)?.tieuDe ?? '')) { this.baoServo[l.id] = bao; this.soat(); this.lan++; }
+    if (goc !== cu.goc || viec !== cu.viec || !this.servo[l.id]) { this.servo = { ...this.servo, [l.id]: { goc, viec } }; this.lan++; }
+  }
   /** Phần "tuổi thọ" cầu chì đã dùng khi quá tải; tới 1 thì đứt */
   private nong: Record<string, number> = {};
   /** Relay cần giữ mức mới chừng 20 mili giây thì tiếp điểm mới đổi */
@@ -88,6 +113,7 @@ export class MayChay {
         this.nong[l.id] = lau === Infinity ? cu * Math.exp(-giay / NGUOI) : cu + giay / lau;
         if (this.nong[l.id] >= 1) { this.nong[l.id] = 0; this.datNho(l.id, true); }
       }
+      if (l.loai === 'servo') this.quayServo(l, giay);
       if (l.loai !== 'cam-bien-chuyen-dong') continue;
       const co = l.thongSo.chuyenDong === 'co', giu = Number(l.thongSo.giuTin), lap = l.thongSo.cheDo !== 'mot';
       let viec: TrangThaiPir['viec'] = 'khong-dien', con = 0;
@@ -154,6 +180,7 @@ export class MayChay {
     for (const l of this.ban.linhKien) {
       if (l.loai === 'cam-bien-nhiet') moi[l.id] = dang(l.id) ? TIEU_THU.dhtDo : TIEU_THU.dht;
       else if (l.loai === 'cam-bien-khoang-cach') moi[l.id] = dang(l.id) ? TIEU_THU.sr04Do : TIEU_THU.sr04;
+      else if (l.loai === 'servo') moi[l.id] = dang(l.id) ? TIEU_THU.servoQuay : TIEU_THU.servo;
     }
     for (const b of this.bo) { const c = this.gpio[b.id]?.D13; moi[b.id] = b.loai === 'esp32' ? b.song.dongDung(t) : TIEU_THU.uno + (c?.ra ? c.muc * TIEU_THU.denL : 0); }
     if (Object.keys(moi).some((k) => moi[k] !== this.tieuThu[k])) { this.tieuThu = moi; this.ban_doi = true; }
@@ -193,7 +220,7 @@ export class MayChay {
   private tuLuc = new Map<string, number>();
   private giuLoi = new Map<string, { luc: number; t: ThongDiep }>();
   private soat() {
-    const them: ThongDiep[] = [...this.baoCamBien.values()];
+    const them: ThongDiep[] = [...this.baoCamBien.values(), ...Object.values(this.baoServo).filter((x) => x !== null)];
     for (const b of this.bo) {
       const ten = this.ten(b.id);
       if (b.hong) them.push({ muc: 'loi', lk: b.id, tieuDe: `${ten}: chương trình bị dừng`, chiTiet: b.hong });
@@ -322,7 +349,7 @@ export class MayChay {
         const cu = this.gpio[b.id][l.ghi];
         if (l.muc === 1 && !(cu?.ra && cu.muc === 1)) b.xung[l.ghi] = { len: b.luc, xuong: 1e18 };
         else if (l.muc === 0 && b.xung[l.ghi]?.xuong === 1e18) b.xung[l.ghi].xuong = b.luc;
-        if (!cu?.ra || cu.muc !== l.muc) { await this.tienTu(b.luc, true); this.gpio = { ...this.gpio, [b.id]: { ...this.gpio[b.id], [l.ghi]: { ra: true, muc: l.muc } } }; this.ban_doi = true; }
+        if (!cu?.ra || cu.muc !== l.muc || cu.hz !== l.hz) { await this.tienTu(b.luc, true); this.gpio = { ...this.gpio, [b.id]: { ...this.gpio[b.id], [l.ghi]: { ra: true, muc: l.muc, ...(l.hz && { hz: l.hz }) } } }; this.ban_doi = true; }
       } else if ('cheDo' in l) {
         await this.tienTu(b.luc, true);
         this.gpio = { ...this.gpio, [b.id]: { ...this.gpio[b.id], [l.cheDo]: l.kieu === 'ra' ? { ra: true, muc: l.muc } : { ra: false, keoLen: l.kieu === 'keo', keoXuong: l.kieu === 'keo-xuong' } } }; this.ban_doi = true;

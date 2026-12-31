@@ -7,7 +7,7 @@ export type Hoi = { hoi: 'so' | 'nut' | 'analog' | 'nhiet' | 'am'; chan: string 
   | { hoi: 'song'; viec: string; ts: unknown[] };
 /** Cổng gửi nhận chữ: màn hình máy tính, Bluetooth */
 export type Cong = 'serial' | 'bt';
-export type Lenh = Hoi | { cho: number } | { nhip: true } | { ghi: string; muc: number } | { in: string; cong?: Cong; noi?: true }
+export type Lenh = Hoi | { cho: number } | { nhip: true } | { ghi: string; muc: number; hz?: number } | { in: string; cong?: Cong; noi?: true }
   | { cheDo: string; kieu: 'ra' | 'vao' | 'keo' | 'keo-xuong'; muc: number };
 export type Chay = Generator<Lenh, void, any>;
 

@@ -1,6 +1,7 @@
 import type { BanThietKe } from '../kieu';
 import type { KetQua } from './mach';
 import { giayDut, LED, NGUON, ON_AP, VI_DIEU_KHIEN } from './mach';
+import { SERVO_DU } from './servo';
 import { moiNoi, taoMangNoi } from './mang-noi';
 import { vietDo, vietOm } from './so-do';
 import { thieuDienTro, troChuan, xetNoi } from './xet-noi';
@@ -89,6 +90,13 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
         const r = Math.abs(s.u) / Number(t.dienAp);
         if (r > 1.2) them('loi', `${ten} bị quá điện áp`, `Động cơ đang nhận ${V(Math.abs(s.u))}, mức định mức là ${V(Number(t.dienAp))}.`, l.id);
         else if (r > 0.02 && r < 0.4) them('canh-bao', `${ten} có thể không quay nổi`, `Động cơ chỉ nhận ${V(Math.abs(s.u))}, thấp hơn nhiều so với ${V(Number(t.dienAp))} định mức.`, l.id);
+        break;
+      }
+      case 'servo': {
+        const v = u('vcc', 'gnd');
+        if (v < -0.3) them('loi', `${ten} bị nối ngược nguồn`, 'Dây nâu (GND) đang cao hơn dây đỏ (5 V). Servo thật sẽ hỏng. Hãy đổi lại hai dây này.', l.id);
+        else if (v > 6.3) them('loi', `${ten} nhận điện áp quá cao`, `Dây đỏ đang có ${V(v)}, servo này chỉ dùng từ 4,8 đến 6 V.`, l.id);
+        else if (v < SERVO_DU) them('canh-bao', `${ten} chưa đủ điện để quay`, `Giữa dây đỏ và dây nâu có ${V(v)}, servo này cần 4,8 đến 6 V.`, l.id);
         break;
       }
       case 'relay': {

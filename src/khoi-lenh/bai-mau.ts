@@ -7,6 +7,7 @@ const so = (NUM: number) => ({ shadow: { type: 'math_number', fields: { NUM } } 
 const noi = (...ds: Khoi[]): { block: Khoi } => ({ block: ds.reduceRight((sau, k) => (sau ? { ...k, next: { block: sau } } : k), undefined as unknown as Khoi) });
 const ghi = (CHAN: string, MUC: 'BAT' | 'TAT'): Khoi => ({ type: 'ml_ghi', fields: { CHAN, MUC } });
 const cho = (s: number): Khoi => ({ type: 'ml_cho', inputs: { S: so(s) } });
+const servo = (CHAN: string, v: number): Khoi => ({ type: 'ml_servo', fields: { CHAN }, inputs: { V: so(v) } });
 const chuongTrinh = (...lap: Khoi[]): ChuongTrinh => ({ blocks: { languageVersion: 0, blocks: [{ type: 'ml_chinh', x: 20, y: 20, inputs: { LAP: noi(...lap) } }] } });
 const chuongTrinhDau = (dau: Khoi[], ...lap: Khoi[]): ChuongTrinh => { const c = chuongTrinh(...lap); c.blocks!.blocks![0].inputs!.DAU = noi(...dau); return c; };
 
@@ -91,6 +92,13 @@ export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [
       )],
       ['R1', 'dien-tro', 60, 90], ['LED1', 'led', 190, 40], ['HC1', 'cam-bien-khoang-cach', 330, 20],
     ], ['u1', 'D13', 'r1', '1', CAM], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'u1', 'GND1', DEN], ['hc1', 'vcc', 'u1', '5V', DO], ['hc1', 'gnd', 'u1', 'GND2', DEN], ['hc1', 'trig', 'u1', 'D9', XANH], ['hc1', 'echo', 'u1', 'D10', CAM]),
+  },
+  {
+    ten: 'Mẫu: Servo quay qua lại', moTa: 'Servo quay tới 0, 90 rồi 180 độ, mỗi góc dừng một giây. Kéo dây lệnh sang chân khác thì servo không quay nữa.',
+    tao: () => ban([
+      ['U1', 'arduino-uno', 0, 180, {}, chuongTrinh(servo('D9', 0), cho(1), servo('D9', 90), cho(1), servo('D9', 180), cho(1))],
+      ['SV1', 'servo', 230, 0],
+    ], ['sv1', 'gnd', 'u1', 'GND1', DEN], ['sv1', 'vcc', 'u1', '5V', DO], ['sv1', 'lenh', 'u1', 'D9', CAM]),
   },
   {
     ten: 'Mẫu: Bật đèn bằng điện thoại qua WiFi', moTa: 'ESP32 nối WiFi ảo và mở một trang web có hai nút. Bấm Chạy rồi mở bảng Kết quả để dùng điện thoại ảo.',
