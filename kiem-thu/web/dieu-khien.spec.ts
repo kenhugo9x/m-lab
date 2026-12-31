@@ -71,6 +71,10 @@ test('mẫu Cánh tay gắp đồ: chạy chương trình, gắp hộp, tạm d�
   const b = await goi(page, 'viTriMan', 'HG1'); await nut(page, 'Đặt hộp về chỗ cũ').click(); await page.waitForTimeout(150); expect(await goi(page, 'viTriMan', 'HG1')).not.toEqual(b);
 });
 
+test('mẫu Cánh tay gắp đồ: chạy thử chuỗi, rồi chạy chương trình hai lần, lần nào cũng gắp được hộp', async ({ page }) => {
+  test.slow(); await moMauDu(page, 'Cánh tay gắp đồ'); await moBang(page, 'Chạy'); await nut(page, 'Chạy thử chuỗi').click(); await expect(thanhChay(page)).toContainText('Đã chạy hết chuỗi', { timeout: 40000 });
+  for (const _ of [1, 2]) { await moBang(page, 'Chạy'); await nut(page, 'Chạy chương trình').click(); await expect(thanhChay(page)).toContainText('Chạy chương trình', { timeout: 20000 }); await moBang(page, 'Chạy'); const giu = page.getByLabel('Hộp để gắp').getByRole('status'); await expect(giu).toContainText('đang giữ HG', { timeout: 40000 }); await expect(giu).toContainText('Chưa giữ hộp nào', { timeout: 30000 }); await expect(thanhChay(page)).not.toContainText('Va chạm'); await nut(page, 'Dừng khẩn cấp').click(); }
+});
 test('ghép mạch: ghép trùng, chưa ghép, xóa servo và xóa bài mạch đều báo, robot đứng yên', async ({ page }) => {
   test.slow(); await moMauDu(page, 'Cánh tay gắp đồ'); await moBang(page, 'Chạy'); const hang = page.locator('.bang-ghep tbody tr'), soat = page.getByLabel('Kết quả kiểm tra'); await hang.nth(1).getByRole('button').click(); await expect(hang.nth(1)).toHaveClass(/dang/);
   const s = hang.nth(1).getByRole('combobox'), cu = await s.inputValue(); await s.selectOption(await hang.nth(0).getByRole('combobox').inputValue()); await expect(soat).toContainText(/Eo và Vai cùng ghép với SV1/); await nut(page, 'Chạy chương trình').click(); await expect(thanhChay(page)).toContainText('Robot đứng yên'); await anh(page, 'ghep-trung'); await moBang(page, 'Chạy');

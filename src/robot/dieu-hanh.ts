@@ -144,6 +144,8 @@ const lapQuay = (ds: KhopDong[]) => {
 /* ---------- Chạy chương trình ---------- */
 export async function chayChuongTrinh() {
   ngung(); const cua = ++luot, { mon, dk } = robot();
+  // Lần chạy trước đã dời hộp hoặc để tay ở chỗ khác: đặt lại như lúc đầu, nếu không tay sẽ đâm vào hộp
+  { const t = thu(); if (mon.some((m) => m.loai === 'hop-gap') && coThu(t)) { dat({ goc: {}, vat: { cho: Object.fromEntries(Object.entries(t.vat.cho).filter(([id]) => mon.find((m) => m.id === id)?.loai !== 'hop-gap')), kep: {} } }); bao('Trước khi chạy, M-Lab đã đặt hộp và cánh tay về chỗ ban đầu.'); } }
   dat({ viec: 'nap', che: 'chuong-trinh', tai: null, ap: {}, loi: '', tin: '', soat: [], daQua: [], chamDong: [], rpm: {}, muc: {}, chamLai: false, buoc: -1 });
   const dungLai = (loi: string, soat: Soat[] = thu().soat) => { luot++; if (dungMay.getState().trangThai !== 'dung') dungMach(); dat({ viec: 'nghi', loi, soat, rpm: {}, chamLai: false }); };
   let ban = null;

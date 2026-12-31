@@ -93,8 +93,8 @@ test('bài tự tạo: đặt hộp nằm xéo, xoay hộp cho vừa tay rồi g
 });
 const choHop = (page: Page) => page.locator('.ban').evaluate((e) => [...(e as any).canh.w.values()].slice(-2).map((m: any) => m.elements.slice(12, 14).map((x: number) => Math.round(x) + 0))) as Promise<number[][]>;
 /** Cánh tay 6 khớp và hai hộp lấy liền tay từ thư viện, chờ M-Lab đặt hộp xong. */
-const tay6HaiHop = async (page: Page) => {
-  await moBang(page, 'Hướng dẫn'); await page.getByRole('group', { name: 'Số khớp' }).getByRole('button', { name: '6' }).click(); await nut(page, 'Tạo cánh tay 6 khớp').click(); await expect(page.locator('.ten-bai b')).toHaveText('Cánh tay 6 khớp');
+const tay6HaiHop = async (page: Page, n = 6) => {
+  await moBang(page, 'Hướng dẫn'); await page.getByRole('group', { name: 'Số khớp' }).getByRole('button', { name: String(n) }).click(); await nut(page, `Tạo cánh tay ${n} khớp`).click(); await expect(page.locator('.ten-bai b')).toHaveText(`Cánh tay ${n} khớp`);
   for (let i = 0; i < 2; i++) { if (dt()) await moBang(page, 'Linh kiện'); await page.getByRole('button', { name: /Hộp nhỏ để gắp/ }).first().click(); }
   await expect.poll(async () => { const [a, b] = await choHop(page); return a[0] !== 80 && Math.hypot(a[0] - b[0], a[1] - b[1]) > 25; }, { timeout: 15000 }).toBe(true); await page.waitForTimeout(600);
 };
@@ -125,4 +125,16 @@ for (const [kieu, viec] of CACH_DAY) test(`dạy từng điểm trong bài tự 
   }
   await nut(page, 'Xong').click(); const cuoi = (await choHop(page))[0], cuTin = page.locator('.thanh-chay').first();
   for (const tra of [false, true, false]) { if (tra) await nut(page, 'Trả về góc đã lưu').click(); await moBang(page, 'Chạy'); await nut(page, 'Chạy thử chuỗi').click(); await expect(cuTin).toContainText('Chạy thử động tác'); await expect(cuTin).toContainText('Đã chạy hết chuỗi động tác.', { timeout: 60000 }); await expect(cuTin).not.toContainText('chưa gắp'); const h = (await choHop(page))[0]; expect(Math.hypot(h[0] - cuoi[0], h[1] - cuoi[1])).toBeLessThan(5); }
+});
+for (const n of [4, 5]) test(`cánh tay ${n} khớp: dạy một chuyến, ghi góc vào bài, tải lại trang rồi chạy chuỗi vẫn gắp được`, async ({ page }) => {
+  test.setTimeout(150000); await tay6HaiHop(page, n); await dongBang(page); await moBang(page, 'Chạy'); for (let i = 0; i < 3; i++) await o(page).getByRole('button', { name: /^Xóa bước|^Bỏ bước/ }).first().click(); await dongBang(page); await batDau(page); await chiHop(page, 'HG1'); await toiKep(page, 'HG1');
+  // Tay 4, 5 khớp có chỗ không đặt phẳng được: như người dùng, chạm chỗ khác gần đó tới khi app báo Tới được
+  let duoc = false; for (const cho of [[45, 167, 0], [0, 150, 0], [-45, 140, 0], [90, 130, 0], [0, 175, 0], [110, 90, 0], [100, 40, 0], [90, -60, 0], [60, 95, 0], [0, 110, 0], [-60, 95, 0]]) {
+    const m = await page.locator('.ban').evaluate((e, cho) => { const c = (e as any).canh; c.may.updateMatrixWorld(); return c.raMan(c.dk.target.clone().set(...cho)); }, cho); await cham(page, m); await expect(dan(page)).toContainText('Độ cao'); await page.waitForTimeout(3000);
+    if (/Tới được/.test(await dan(page).innerText())) { duoc = true; break; } console.log(n, cho, (await dan(page).innerText()).replace(/\s+/g, ' '));
+  }
+  expect(duoc).toBe(true); await nut(page, 'Đi tới').click(); await expect(dan(page)).toContainText('Đang cầm HG1', { timeout: 20000 }); await tha(page, 'HG1');
+  await moBang(page, 'Khớp'); await nut(page, 'Thêm vào chuỗi').click(); await dongBang(page); await nut(page, 'Xong').click(); const cuoi = (await choHop(page))[0], tin = page.locator('.thanh-chay').first();
+  const chay = async () => { await moBang(page, 'Chạy'); await nut(page, 'Chạy thử chuỗi').click(); await expect(tin).toContainText('Chạy thử động tác'); await expect(tin).toContainText('Đã chạy hết chuỗi động tác.', { timeout: 60000 }); await expect(tin).not.toContainText('chưa gắp'); const h = (await choHop(page))[0]; expect(Math.hypot(h[0] - cuoi[0], h[1] - cuoi[1])).toBeLessThan(5); };
+  await nut(page, 'Ghi góc vào bài').click(); await chay(); await chay(); await expect(page.locator('.ten-bai small')).toHaveText('Đã lưu'); await page.reload(); const r = page.getByRole('button', { name: 'Robot', exact: true }); await r.click(); await expect(page.locator('.canh-3d')).toBeVisible(); await page.waitForTimeout(500); await chay(); await chay();
 });
