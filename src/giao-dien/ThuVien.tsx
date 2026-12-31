@@ -22,16 +22,22 @@ export function ThuVien({ dong }: { dong(): void }) {
   const rf = useReactFlow();
   const hop = DANH_MUC.filter((l) => khongDau(`${l.ten} ${l.nhom} ${l.moTa}`).includes(khongDau(tim.trim())));
 
-  const datLen = (l: LinhKien, x: number, y: number) => {
+  const datLen = (l: LinhKien, x: number, y: number, tranh = false) => {
     const p = rf.screenToFlowPosition({ x, y }, { snapToGrid: false });
-    dungKho.getState().them(l.loai, p.x, p.y);
+    dungKho.getState().them(l.loai, p.x, p.y, tranh);
   };
   const themGiua = (l: LinhKien) => {
     if (boBam.current) { boBam.current = false; return; }
     const r = document.querySelector('[data-vung=ban]')!.getBoundingClientRect();
-    datLen(l, r.x + r.width / 2, r.y + r.height / 2);
+    datLen(l, r.x + r.width / 2, r.y + r.height / 2, true);
     if (!dungKho.getState().khoa) dungKho.getState().bao(`Đã đặt ${l.ten} lên bàn.`);
     dong();
+    // Chỗ trống có thể nằm ngoài phần đang nhìn thấy, nhất là trên điện thoại: thu lại cho thấy món vừa đặt
+    const id = dungKho.getState().nut.find((n) => n.selected)?.id;
+    setTimeout(() => {
+      const n = id && document.querySelector(`.react-flow__node[data-id="${id}"]`)?.getBoundingClientRect(), b = document.querySelector('[data-vung=ban]')?.getBoundingClientRect();
+      if (n && b && (n.left < b.left + 8 || n.right > b.right - 8 || n.top < b.top + 64 || n.bottom > b.bottom - 30)) void rf.fitView({ padding: { top: '76px', left: '24px', right: '64px', bottom: '44px' }, maxZoom: 1.2, duration: 200 });
+    }, 250);
   };
 
   /** Chuột: kéo ngay. Cảm ứng: giữ 0,3 giây rồi kéo, để vẫn cuộn được danh sách. */

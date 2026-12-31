@@ -66,8 +66,11 @@ export function BanThietKe({ moKetQua, bangMo }: { moKetQua(): void; bangMo: boo
       return;
     }
     if (!dungKho.getState().nut.length) return;
-    gocNhin.current = { cu: rf.getViewport() };
-    const t = setTimeout(() => void rf.fitView({ padding: { ...LE, bottom: '64px' }, maxZoom: 1.2 }).then(() => { if (gocNhin.current) gocNhin.current.moi = rf.getViewport(); }), 60);
+    const nay: { cu: Viewport; moi?: Viewport } = (gocNhin.current = { cu: rf.getViewport() });
+    const t = setTimeout(() => void rf.fitView({ padding: { ...LE, bottom: '64px' }, maxZoom: 1.2 }).then(() => {
+      // Đóng bảng ngay lúc bàn đang thu thì vẫn phải trả về góc nhìn cũ
+      if (gocNhin.current === nay) nay.moi = rf.getViewport(); else if (!dungKho.getState().dangNoi) void rf.setViewport(nay.cu);
+    }), 60);
     return () => clearTimeout(t);
   }, [bangMo, rf]);
 

@@ -7,7 +7,7 @@ const moBang = async (p: Page, ten: string) => {
   else if (ten === 'Bài làm') await p.locator('.ten-bai').click();
 };
 const dongBang = async (p: Page) => { const n = p.locator('.thanh-duoi [aria-pressed=true]'); if (dt() && (await n.count())) await n.click(); };
-const them = async (p: Page, loai: string) => { await moBang(p, 'Linh kiện'); /* Mở bảng thì bàn tự thu phóng sau 60 ms, đóng thì trả lại góc cũ: chờ xong rồi mới bấm, như người thật */ if (dt()) await p.waitForTimeout(400); await p.locator(`[data-loai="${loai}"]`).click(); if (dt()) await p.waitForTimeout(200); };
+const them = async (p: Page, loai: string) => { await moBang(p, 'Linh kiện'); await p.locator(`[data-loai="${loai}"]`).click(); await p.waitForTimeout(500); };
 const chan = (p: Page, ten: string) => p.locator(`.react-flow__handle[aria-label^="${ten}"]`);
 const nut = (p: Page, ten: string) => p.locator('.react-flow__node', { has: p.getByText(ten, { exact: true }) });
 const chonNut = (p: Page, ten: string) => nut(p, ten).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }).then(([x, y]) => (dt() ? p.touchscreen.tap(x, y) : p.mouse.click(x, y)));
@@ -32,9 +32,8 @@ const dichChuyen = async (p: Page, ten: string, dx: number, dy: number) => {
 };
 
 async function lapBai1(page: Page) {
-  await them(page, 'pin-9v'); await dichChuyen(page, 'PIN1', -100, 100);
-  await them(page, 'dien-tro'); await dichChuyen(page, 'R1', 0, -110);
-  await them(page, 'led'); await dichChuyen(page, 'LED1', 110, 60);
+  // Bấm đặt liên tiếp, không phải tự kéo ra: ba món phải nằm rời nhau
+  for (const l of ['pin-9v', 'dien-tro', 'led']) await them(page, l);
   await dongBang(page);
   await chan(page, 'PIN1, Cực dương').click(); await expect(page.getByText('Bấm chân thứ hai')).toBeVisible(); await chan(page, 'R1, Chân 1').click();
   await chan(page, 'R1, Chân 2').click(); await chan(page, 'LED1, Chân dương').click();
@@ -169,4 +168,12 @@ test('điện thoại bật chế độ tối: nền bàn vẫn sáng', async ({
   await expect(page.locator('.react-flow')).toBeVisible();
   expect(await mau()).toEqual(sang);
   await page.screenshot({ path: `test-results/toi-${test.info().project.name}.png` });
+});
+
+test('bấm đặt nhiều món liên tiếp, rồi nhân đôi: không món nào chồng lên món nào và đều nhìn thấy', async ({ page }) => {
+  for (const l of ['arduino-uno', 'breadboard', 'led', 'led', 'dien-tro', 'servo', 'man-hinh-lcd', 'nut-nhan']) await them(page, l);
+  await dongBang(page); await page.getByRole('button', { name: 'Nhân đôi' }).click(); await expect(page.locator('.react-flow__node')).toHaveCount(9); await page.getByRole('button', { name: 'Xem toàn bộ' }).click(); await page.waitForTimeout(500);
+  const ds = await page.locator('.react-flow__node').evaluateAll((e) => e.map((x) => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })), b = (await page.locator('[data-vung=ban]').boundingBox())!;
+  for (const [i, p] of ds.entries()) { expect(p[0]).toBeGreaterThanOrEqual(b.x); expect(p[2]).toBeLessThanOrEqual(b.x + b.width); for (const q of ds.slice(i + 1)) expect(p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3], `${p} đè ${q}`).toBe(false); }
+  await page.screenshot({ path: `test-results/dat-nhieu-${test.info().project.name}.png` });
 });
