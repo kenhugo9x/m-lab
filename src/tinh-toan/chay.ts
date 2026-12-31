@@ -4,6 +4,7 @@ import { LoiMa, bienDich, chayMa } from '../khoi-lenh/cpp/chay-ma';
 import { canMa, maArduino } from '../khoi-lenh/ma-arduino';
 import { ROUTER, Song, type SongHien, type TraLoi } from './song';
 import { sangByte, tuByte } from '../khoi-lenh/cpp/gia-tri';
+import { LCD_DU, Lcd, type LcdHien } from './lcd';
 import { SERVO_DU, buocServo, gocTuXung, xungServo, type TrangThaiServo } from './servo';
 import { kiemTra, type ThongDiep } from './kiem-tra';
 import { GIU, RELAY, TIEU_THU, VI_DIEU_KHIEN, buocTu, chuanBi, giaiTucThoi, tocDoTu, type DienTu, giayDut, type BoNho, type BoTinh, type CheChan, type KetQua } from './mach';
@@ -93,6 +94,40 @@ export class MayChay {
     if ((this.baoServo[l.id]?.tieuDe ?? '') !== ((bao as ThongDiep | null)?.tieuDe ?? '')) { this.baoServo[l.id] = bao; this.soat(); this.lan++; }
     if (goc !== cu.goc || viec !== cu.viec || !this.servo[l.id]) { this.servo = { ...this.servo, [l.id]: { goc, viec } }; this.lan++; }
   }
+  /** Những gì từng màn hình LCD đang hiện */
+  lcd: Record<string, LcdHien> = {};
+  private mayLcd: Record<string, Lcd> = {};
+  private apLcd = (id: string) => this.kq.ap[`${id}/vcc`] - this.kq.ap[`${id}/gnd`];
+  private xemLcd() {
+    for (const l of this.ban.linhKien) {
+      if (l.loai !== 'man-hinh-lcd') continue;
+      const v = this.apLcd(l.id); if (!(v > 2.5)) delete this.mayLcd[l.id]; // mất điện thì quên hết
+      const x = (this.mayLcd[l.id] ??= new Lcd()), h: LcdHien = v >= LCD_DU ? x.xem() : { viec: 'khong-dien', o: [], den: v > 3 && x.den, tro: null };
+      const khoa = `dau|${l.id}`, dau = v >= LCD_DU && x.coDau;
+      if (dau !== this.baoCamBien.has(khoa)) { if (dau) this.baoCamBien.set(khoa, { muc: 'canh-bao', lk: l.id, tieuDe: `${l.ten} hiện chữ lạ`, chiTiet: 'LCD loại này không có chữ tiếng Việt có dấu. Hãy viết không dấu, ví dụ “Nhiet do”. Ký hiệu độ thì viết lcd.write(223).' }); else this.baoCamBien.delete(khoa); }
+      if (JSON.stringify(h) !== JSON.stringify(this.lcd[l.id])) { this.lcd = { ...this.lcd, [l.id]: h }; this.lan++; }
+    }
+  }
+  private guiI2c(b: Bo, h: Extract<Hoi, { hoi: 'i2c' }>): number {
+    const m = this.mach.mang, tai = (id: string, c: string, chan: string) => m.cungDiem([id, c], [b.id, chan]), so16 = (n: number) => `0x${n.toString(16).toUpperCase()}`;
+    // Mỗi byte gửi tới LCD mất 1,3 mili giây ở tốc độ I2C 100 kHz
+    b.luc += h.im ? 0.2 : 0.1 + 1.3 * h.goi.filter(([x]) => x === 'lenh' || x === 'chu').length;
+    let co = false, vi = '';
+    for (const l of this.ban.linhKien) {
+      if (l.loai !== 'man-hinh-lcd') continue;
+      const dung = tai(l.id, 'sda', h.sda) && tai(l.id, 'scl', h.scl), chung = Math.abs(this.kq.ap[`${l.id}/gnd`] - this.kq.ap[`${b.id}/GND1`]) < 0.2, dia = Number(l.thongSo.diaChi);
+      if (tai(l.id, 'sda', h.scl) && tai(l.id, 'scl', h.sda)) vi = `Hai dây SDA và SCL của ${l.ten} đang cắm đảo chỗ cho nhau.`;
+      else if (dung && dia !== h.dia) vi ||= `Chương trình gọi địa chỉ ${so16(h.dia)}, nhưng ${l.ten} có địa chỉ ${so16(dia)}. Hãy sửa số này trong mã, hoặc đổi địa chỉ ở phần Thông số của màn hình.`;
+      else if (dung && !chung) vi ||= `${l.ten} chưa nối chung GND với ${this.ten(b.id)}.`;
+      if (!dung || !chung || dia !== h.dia || !(this.apLcd(l.id) >= LCD_DU)) continue;
+      co = true; const x = (this.mayLcd[l.id] ??= new Lcd());
+      for (const [viec, v] of h.goi) if (viec === 'mo') x.khoiDong(); else if (viec === 'den') x.den = !!v; else x.nhan(viec === 'chu', v);
+    }
+    const khoa = `i2c|${b.id}|${h.dia}`;
+    if (co) this.baoCamBien.delete(khoa);
+    else if (!h.im) this.baoCamBien.set(khoa, { muc: 'canh-bao', lk: b.id, tieuDe: `${this.ten(b.id)} không tìm thấy màn hình LCD`, chiTiet: vi || `Cần nối SDA của màn hình vào chân ${h.sda}, SCL vào chân ${h.scl}, VCC vào 5 V, GND vào GND.` });
+    return co ? 0 : 2;
+  }
   /** Phần "tuổi thọ" cầu chì đã dùng khi quá tải; tới 1 thì đứt */
   private nong: Record<string, number> = {};
   /** Relay cần giữ mức mới chừng 20 mili giây thì tiếp điểm mới đổi */
@@ -180,6 +215,7 @@ export class MayChay {
     for (const l of this.ban.linhKien) {
       if (l.loai === 'cam-bien-nhiet') moi[l.id] = dang(l.id) ? TIEU_THU.dhtDo : TIEU_THU.dht;
       else if (l.loai === 'cam-bien-khoang-cach') moi[l.id] = dang(l.id) ? TIEU_THU.sr04Do : TIEU_THU.sr04;
+      else if (l.loai === 'man-hinh-lcd') moi[l.id] = this.lcd[l.id]?.den ?? true ? TIEU_THU.lcdDen : TIEU_THU.lcd;
       else if (l.loai === 'servo') moi[l.id] = dang(l.id) ? TIEU_THU.servoQuay : TIEU_THU.servo;
     }
     for (const b of this.bo) { const c = this.gpio[b.id]?.D13; moi[b.id] = b.loai === 'esp32' ? b.song.dongDung(t) : TIEU_THU.uno + (c?.ra ? c.muc * TIEU_THU.denL : 0); }
@@ -286,6 +322,7 @@ export class MayChay {
   private async dap(b: Bo, h: Hoi): Promise<any> {
     if (h.hoi === 'gio') return b.luc - b.batDau;
     if (h.hoi === 'song') { const r = b.song.goi(h.viec, h.ts, b.luc, [ROUTER, ...this.bo.flatMap((x) => (x !== b && x.song.ap ? [x.song.ap] : []))]); return r; }
+    if (h.hoi === 'i2c') return this.guiI2c(b, h);
     if ('cong' in h) { const s = b.den[h.cong]; if (h.hoi === 'con') return s.length; if (h.hoi === 'doc') b.den[h.cong] = s.slice(1); return s ? s.charCodeAt(0) : -1; }
     await this.tienTu(b.luc);
     if (this.ban_doi) await this.giai();
@@ -364,7 +401,7 @@ export class MayChay {
     const cu = this.baoCamBien.size, giu = this.giuLoi.size;
     for (const [k, x] of this.giuLoi) if (this.thoiGian - x.luc > 1500 && this.lanTinh > x.luc) this.giuLoi.delete(k);
     for (const b of this.bo) await this.chayBo(b);
-    this.xemSong(); this.xemTieuThu();
+    this.xemSong(); this.xemLcd(); this.xemTieuThu();
     await this.tienTu(this.thoiGian);
     if (this.ban_doi && this.thoiGian - this.lanTinh >= NGHI_TINH) await this.giai();
     else if (cu !== this.baoCamBien.size || giu !== this.giuLoi.size) { this.soat(); this.lan++; }

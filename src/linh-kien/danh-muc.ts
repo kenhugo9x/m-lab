@@ -42,7 +42,7 @@ const chanEsp = [
   ...['D23', 'D22', 'TX0', 'RX0', 'D21', 'D19', 'D18', 'D5', 'TX2', 'RX2', 'D4', 'D2', 'D15', 'GND1', '3V3'].map((n, i) => esp(n, 101.3, yEsp[i])),
 ];
 
-export const NHOM = ['Nguồn điện', 'Linh kiện cơ bản', 'Bảng mạch', 'Cảm biến', 'Động cơ', 'Đồng hồ đo'];
+export const NHOM = ['Nguồn điện', 'Linh kiện cơ bản', 'Bảng mạch', 'Cảm biến', 'Động cơ', 'Màn hình', 'Đồng hồ đo'];
 
 export const DANH_MUC: LinhKien[] = [
   {
@@ -238,6 +238,14 @@ export const DANH_MUC: LinhKien[] = [
     luuY: 'Dây nâu là GND, dây đỏ là nguồn 5 V, dây cam nhận lệnh. Một servo nhỏ lấy điện từ chân 5V của Arduino để thử thì được; nhiều servo hoặc kéo nặng thì cần nguồn 5 V riêng, và nối chung GND với bo mạch. Servo thật có thể lệch vài độ.',
     chan: phong(1.2, [c('gnd', 'GND (dây nâu)', 0, 50, 'am'), c('vcc', 'Nguồn 5 V (dây đỏ)', 0, 59.5, 'duong'), c('lenh', 'Nhận lệnh (dây cam)', 0, 69, 'tin-hieu')]),
     thongSo: [],
+  },
+  {
+    loai: 'man-hinh-lcd', ten: 'Màn hình LCD 16×2 (I2C)', kyHieu: 'LCD', nhom: 'Màn hình', mucDo: 'dieu-khien', rong: 302.4, cao: 136,
+    moTa: 'Hiện chữ và số, 2 dòng, mỗi dòng 16 ký tự. Loại I2C có mạch nhỏ gắn sau lưng nên chỉ cần 4 dây.',
+    luuY: 'Arduino Uno: SDA vào A4, SCL vào A5. ESP32: SDA vào D21, SCL vào D22, VCC vào VIN (5 V). Màn hình không có chữ tiếng Việt có dấu. Màn hình thật nếu sáng đèn mà không thấy chữ thì vặn núm độ tương phản ở mặt sau.',
+    chan: [c('gnd', 'GND (cực âm)', 4, 32, 'am'), c('vcc', 'VCC (nguồn 5 V)', 4, 41.5, 'duong'), c('sda', 'SDA (dữ liệu)', 4, 51, 'tin-hieu'), c('scl', 'SCL (nhịp)', 4, 60.5, 'tin-hieu')],
+    thongSo: [{ id: 'nen', ten: 'Màu nền', kieu: 'chon', macDinh: 'blue', luaChon: [['blue', 'Xanh dương, chữ trắng'], ['green', 'Xanh lá, chữ đen']] },
+      { id: 'diaChi', ten: 'Địa chỉ I2C', kieu: 'chon', macDinh: '0x27', luaChon: [['0x27', '0x27 (hay gặp nhất)'], ['0x3F', '0x3F']], giaiThich: 'Số nhà của màn hình trên hai dây I2C. Số trong chương trình phải giống số này.' }],
   },
   {
     loai: 'von-ke', ten: 'Đồng hồ đo điện áp (vôn kế)', kyHieu: 'V', nhom: 'Đồng hồ đo', mucDo: 'tinh-toan', rong: 110, cao: 96,

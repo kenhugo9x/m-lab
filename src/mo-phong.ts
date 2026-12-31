@@ -15,12 +15,13 @@ interface May {
   manHinh: MayChay['manHinh'];
   pir: Record<string, TrangThaiPir>;
   servo: MayChay['servo'];
+  lcd: MayChay['lcd'];
   doThi: MayChay['doThi'];
   song: SongHien[];
   /** Lý do không chạy được, để hiện cho người dùng */
   loi: string;
 }
-export const dungMay = create<May>(() => ({ trangThai: 'dung', kq: null, bao: [], manHinh: [], pir: {}, servo: {}, doThi: {}, song: [], loi: '' }));
+export const dungMay = create<May>(() => ({ trangThai: 'dung', kq: null, bao: [], manHinh: [], pir: {}, servo: {}, lcd: {}, doThi: {}, song: [], loi: '' }));
 
 let boTinh: Promise<BoTinh> | null = null;
 /** Bộ tính chỉ được tải khi bấm Chạy lần đầu, sau đó giữ lại để dùng tiếp. */
@@ -66,7 +67,7 @@ export async function chay() {
     truoc = nay;
     try { await m.buoc(dt); } catch { if (cua === luot) dung('Bộ tính không giải được mạch này. Hãy kiểm tra xem có hai nguồn hoặc hai chân xuất nối thẳng vào nhau không.'); return; }
     if (cua !== luot) return;
-    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh, pir: m.pir, servo: m.servo, doThi: m.doThi, song: m.song });
+    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh, pir: m.pir, servo: m.servo, lcd: m.lcd, doThi: m.doThi, song: m.song });
       // Cầu chì đứt thì ghi vào bài, để dừng rồi chạy lại vẫn đứt cho tới khi thay mới
       const { nut, chinhNhanh } = dungKho.getState();
       for (const n of nut) if (n.data.loai === 'cau-chi' && n.data.thongSo.trangThai !== 'dut' && m.kq.bat[n.id]) chinhNhanh(n.id, { trangThai: 'dut' });
@@ -101,7 +102,7 @@ export function bamChan(d: DauDay) {
 
 /** Thứ cần vẽ lên một linh kiện khi đang chạy. */
 export interface HienThi { chu: string; muc?: ThongDiep['muc']; thuocTinh?: Record<string, unknown>; quay?: number; hut?: boolean; /** Số hiện trên mặt đồng hồ đo */ so?: string }
-export function hienThi(id: string, loai: string, ts: Record<string, string | number>, { kq, bao, pir, servo }: May): HienThi | null {
+export function hienThi(id: string, loai: string, ts: Record<string, string | number>, { kq, bao, pir, servo, lcd }: May): HienThi | null {
   if (!kq) return null;
   const s = kq.lk[id], xau = bao.filter((b) => b.lk === id && b.muc !== 'goi-y')[0]?.muc;
   const h: HienThi = { chu: '', ...(xau && { muc: xau }) };
@@ -125,6 +126,7 @@ export function hienThi(id: string, loai: string, ts: Record<string, string | nu
       h.chu = { 'khong-dien': 'chưa đủ điện', 'on-dinh': `đang ổn định, ${con}`, cho: 'không có ai, bấm để thử', bao: 'có người đi qua', giu: `đang giữ tín hiệu, ${con}`, nghi: `đang nghỉ, ${con}` }[p?.viec ?? 'khong-dien'];
       break;
     }
+    case 'man-hinh-lcd': { const x = lcd[id]; if (x) h.thuocTinh = { characters: x.o, backlight: x.den, cg: x.cg, cursor: !!x.tro?.gach, blink: !!x.tro?.nhay, cursorX: x.tro?.x ?? 0, cursorY: x.tro?.y ?? 0 }; h.chu = x?.viec === 'khong-dien' ? 'chưa đủ điện' : x?.viec === 'cho' ? 'có điện, chưa nhận lệnh' : h.chu; break; }
     case 'servo': { const s = servo[id] ?? { goc: 0, viec: 'cho' }, goc = Math.round(s.goc); h.thuocTinh = { angle: goc }; h.chu = s.viec === 'khong-dien' ? 'chưa đủ điện' : `${goc}°${{ cho: ', chưa có lệnh', quay: ', đang quay', giu: '' }[s.viec]}`; break; }
     case 'cam-bien-nhiet': h.chu = `${ts.nhietDo} °C, ${ts.doAm}%`; break;
     case 'cam-bien-khoang-cach': h.chu = `${ts.khoangCach} cm`; break;

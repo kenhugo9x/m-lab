@@ -23,7 +23,7 @@ export function* chayMa(ct: ChuongTrinhCpp, bo: string): Chay {
   for (const h of ct.ham) if (h.than) nha.set(h.ten, [...(nha.get(h.ten) ?? []), h]);
   let tam: Map<string, O>[] = [goc], sau = 0, tongO = 0;
   const RAM = t.esp ? 300_000 : 2048;
-  const c: Canh = { t, wifi: false, bt: { mo: false, cho: 1000 }, bo, dong: 1, chan: new Map(), muc: new Map(), pwm: new Map(), servo: new Set(), serial: { mo: false, cho: 1000 }, *goi(h, ts) { return h.v.ten ? yield* goiHam(h.v.ten, ts, c.dong) : yield* than(h.v.ts, h.v.than, ts, c.dong, h.v.tam); } };
+  const c: Canh = { t, wifi: false, bt: { mo: false, cho: 1000 }, bo, dong: 1, chan: new Map(), muc: new Map(), pwm: new Map(), servo: new Set(), i2c: null, serial: { mo: false, cho: 1000 }, *goi(h, ts) { return h.v.ten ? yield* goiHam(h.v.ten, ts, c.dong) : yield* than(h.v.ts, h.v.than, ts, c.dong, h.v.tam); } };
   const loi = (dong: number, chu: string): never => { throw new LoiMa(dong, chu); };
   const tim = (n: string, dong: number): O => { for (let i = tam.length - 1; i >= 0; i--) { const x = tam[i].get(n); if (x) return x; } return nha.has(n) ? { k: { k: 'ham' }, v: { ten: n } } : loi(dong, `Chưa khai báo “${n}”.`); };
   const nhieuO = (n: number, dong: number) => { tongO = Math.max(tongO, n); if (n > RAM) loi(dong, `Mảng này cần ${n} byte, nhưng ${t.esp ? 'ESP32' : 'Arduino Uno'} chỉ có ${RAM} byte bộ nhớ.`); };

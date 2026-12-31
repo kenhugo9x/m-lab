@@ -15,10 +15,10 @@ export interface Ham { ten: string; tra: Kieu; ts: BienKhai[]; than: Lenh[] | nu
 export interface CauTruc { ten: string; o: BienKhai[] }
 export interface ChuongTrinhCpp { thuVien: Set<string>; ham: Ham[]; toanCuc: Extract<Lenh, { t: 'khai' }>[]; cauTruc: Map<string, CauTruc>; hang: Map<string, Bieu | number> }
 
-const LOP: Record<string, string> = { DHT: 'DHT.h', WebServer: 'WebServer.h', BluetoothSerial: 'BluetoothSerial.h', IPAddress: 'WiFi.h', Servo: 'Servo.h' };
+const LOP: Record<string, string> = { DHT: 'DHT.h', WebServer: 'WebServer.h', BluetoothSerial: 'BluetoothSerial.h', IPAddress: 'WiFi.h', Servo: 'Servo.h', LiquidCrystal_I2C: 'LiquidCrystal_I2C.h' };
 /** Thư viện khác cũng có lớp này */
 const CUNG_LOP: Record<string, string> = { Servo: 'ESP32Servo.h' };
-const KHONG_CO: Record<string, string> = { LiquidCrystal: 'màn hình LCD', LiquidCrystal_I2C: 'màn hình LCD', Adafruit_SSD1306: 'màn hình OLED', WiFiClient: 'WiFiClient', HTTPClient: 'HTTPClient', WiFiServer: 'WiFiServer (hãy dùng WebServer)', SoftwareSerial: 'SoftwareSerial', std: 'thư viện std của C++', vector: 'vector' };
+const KHONG_CO: Record<string, string> = { LiquidCrystal: 'màn hình LCD loại 16 chân. Hãy dùng LiquidCrystal_I2C', Adafruit_SSD1306: 'màn hình OLED', WiFiClient: 'WiFiClient', HTTPClient: 'HTTPClient', WiFiServer: 'WiFiServer (hãy dùng WebServer)', SoftwareSerial: 'SoftwareSerial', std: 'thư viện std của C++', vector: 'vector' };
 const BO_QUA = new Set(['const', 'static', 'volatile', 'constexpr', 'inline', 'extern', 'PROGMEM', 'IRAM_ATTR', 'register']);
 const KHOA = new Set('if else for while do return break continue switch case default void setup_ struct enum typedef sizeof true false'.split(' '));
 const UU_TIEN: string[][] = [['||'], ['&&'], ['|'], ['^'], ['&'], ['==', '!='], ['<', '>', '<=', '>='], ['<<', '>>'], ['+', '-'], ['*', '/', '%']];

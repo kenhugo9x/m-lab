@@ -57,9 +57,10 @@ const MAU = [
 /** Dòng tự tiêu thụ (A). Uno: số đo thường gặp của cả bo, lệnh delay() vẫn bắt chip chạy nên không giảm.
  *  ESP32: chip chạy 240 MHz, tắt sóng, cả bo đo được 53–65 mA; khi thu sóng 95–100 mA, phát WiFi 190 mA, phát Bluetooth 130 mA theo bảng dữ liệu, cộng 10 mA cho đèn báo và chip USB.
  *  Servo SG90: giữ yên khoảng 10 mA, đang quay 100–250 mA theo bảng dữ liệu servo 9 g.
+ *  LCD 16×2 loại I2C: khoảng 20 mA khi sáng đèn nền (người dùng đo 14–24 mA), khoảng 2 mA khi tắt.
  *  DHT22: nghỉ 40–50 µA, đo 1–1,5 mA. HC-SR04: nghỉ dưới 2 mA, đo 15 mA. */
 export const GIU = 200;
-export const TIEU_THU = { uno: 0.045, denL: 0.003, esp: 0.06, espThu: 0.11, espPhat: 0.2, espBtPhat: 0.14, dht: 5e-5, dhtDo: 1.5e-3, sr04: 2e-3, sr04Do: 0.015, servo: 0.01, servoQuay: 0.15 };
+export const TIEU_THU = { uno: 0.045, denL: 0.003, esp: 0.06, espThu: 0.11, espPhat: 0.2, espBtPhat: 0.14, dht: 5e-5, dhtDo: 1.5e-3, sr04: 2e-3, sr04Do: 0.015, servo: 0.01, servoQuay: 0.15, lcd: 0.002, lcdDen: 0.02 };
 export const VI_DIEU_KHIEN: Record<string, { ap: number; rRa: number; vinBat: number; vinTat: number; ray: [string, number, number][]; iNen: number }> = {
   'arduino-uno': { ap: 5, rRa: 25, vinBat: 7, vinTat: 6, ray: [['5V', 5, 0.1], ['3V3', 3.3, 0.5]], iNen: TIEU_THU.uno },
   esp32: { ap: 3.3, rRa: 30, vinBat: 4.5, vinTat: 4, ray: [['3V3', 3.3, 0.2]], iNen: TIEU_THU.esp },
@@ -174,6 +175,7 @@ function vietMach(m: Mach, vao: DauVao, nho: BoNho, nguong: number, roLen = fals
       case 'cam-bien-nhiet': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 5 / (vao.tieuThu?.[l.id] ?? TIEU_THU.dht)); R('s', n('sda'), n('gnd'), 1e8); break;
       case 'cam-bien-khoang-cach': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 5 / (vao.tieuThu?.[l.id] ?? TIEU_THU.sr04)); R('t', n('trig'), n('gnd'), 1e8); if (vao.echo?.[l.id]) R('e', n('echo'), `i${k}`, 100); else R('e', n('echo'), n('gnd'), 1000);
         break;
+      case 'man-hinh-lcd': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 5 / (vao.tieuThu?.[l.id] ?? TIEU_THU.lcdDen)); for (const c of ['sda', 'scl']) R(c, n(c), n('gnd'), 1e8); break;
       case 'servo': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 5 / (vao.tieuThu?.[l.id] ?? TIEU_THU.servo)); R('t', n('lenh'), n('gnd'), 100_000); break;
       case 'cam-bien-sang':
         V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 6250);
@@ -271,7 +273,7 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
       const g = /^i\(v([a-z0-9]+)_(\d+)\)$/.exec(ten);
       if (g && Number(g[2]) === k) kq.dong[`${l.id}/${g[1]}`] = chuoi;
     }
-    const cap: Record<string, [string, string]> = { ...Object.fromEntries(Object.keys(NGUON).map((x) => [x, ['duong', 'am'] as [string, string]])), 'on-ap': ['ra', 'gnd'], 'cau-chi': ['1', '2'], 'cam-bien-chuyen-dong': ['vcc', 'gnd'], 'dien-tro': ['1', '2'], 'von-ke': ['duong', 'am'], 'ampe-ke': ['duong', 'am'], 'tu-dien': ['duong', 'am'], diode: ['duong', 'am'], led: ['duong', 'am'], 'cong-tac': ['1', '2'], 'nut-nhan': ['1t', '2t'], 'dong-co-dc': ['1', '2'], relay: ['cuon1', 'cuon2'], 'cam-bien-nhiet': ['vcc', 'gnd'], 'cam-bien-sang': ['vcc', 'gnd'], 'cam-bien-khoang-cach': ['vcc', 'gnd'], l298n: ['12v', 'gnd'], servo: ['vcc', 'gnd'] };
+    const cap: Record<string, [string, string]> = { ...Object.fromEntries(Object.keys(NGUON).map((x) => [x, ['duong', 'am'] as [string, string]])), 'on-ap': ['ra', 'gnd'], 'cau-chi': ['1', '2'], 'cam-bien-chuyen-dong': ['vcc', 'gnd'], 'dien-tro': ['1', '2'], 'von-ke': ['duong', 'am'], 'ampe-ke': ['duong', 'am'], 'tu-dien': ['duong', 'am'], diode: ['duong', 'am'], led: ['duong', 'am'], 'cong-tac': ['1', '2'], 'nut-nhan': ['1t', '2t'], 'dong-co-dc': ['1', '2'], relay: ['cuon1', 'cuon2'], 'cam-bien-nhiet': ['vcc', 'gnd'], 'cam-bien-sang': ['vcc', 'gnd'], 'cam-bien-khoang-cach': ['vcc', 'gnd'], l298n: ['12v', 'gnd'], servo: ['vcc', 'gnd'], 'man-hinh-lcd': ['vcc', 'gnd'] };
     const c = cap[l.loai];
     if (c) {
       const nguon = NGUON[l.loai] ? -1 : 1;

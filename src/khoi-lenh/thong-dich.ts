@@ -4,7 +4,11 @@ import type { ChuongTrinh, Khoi } from '../kieu';
 export type Hoi = { hoi: 'so' | 'nut' | 'analog' | 'nhiet' | 'am'; chan: string } | { hoi: 'cach'; trig: string; echo: string }
   | { hoi: 'gio' } | { hoi: 'xung'; chan: string; muc: number; toiDa: number } | { hoi: 'con' | 'doc' | 'xem'; cong: Cong }
   /** Việc của WiFi, Bluetooth trên ESP32, xem tinh-toan/song.ts */
-  | { hoi: 'song'; viec: string; ts: unknown[] };
+  | { hoi: 'song'; viec: string; ts: unknown[] }
+  /** Gửi tới một địa chỉ I2C. Trả lời 0 nếu có thiết bị nhận, 2 nếu không. `im`: chỉ dò, không báo lỗi */
+  | { hoi: 'i2c'; dia: number; sda: string; scl: string; goi: GoiLcd[]; im?: true };
+/** 'mo': khởi động LCD; 'den': đèn nền; 'lenh' và 'chu': một byte gửi tới LCD */
+export type GoiLcd = ['mo' | 'den' | 'lenh' | 'chu', number];
 /** Cổng gửi nhận chữ: màn hình máy tính, Bluetooth */
 export type Cong = 'serial' | 'bt';
 export type Lenh = Hoi | { cho: number } | { nhip: true } | { ghi: string; muc: number; hz?: number } | { in: string; cong?: Cong; noi?: true }

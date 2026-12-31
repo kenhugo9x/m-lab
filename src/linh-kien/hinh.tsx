@@ -2,6 +2,8 @@ import '@wokwi/elements/dist/esm/arduino-uno-element.js';
 import '@wokwi/elements/dist/esm/dht22-element.js';
 import '@wokwi/elements/dist/esm/esp32-devkit-v1-element.js';
 import '@wokwi/elements/dist/esm/hc-sr04-element.js';
+import '@wokwi/elements/dist/esm/lcd1602-element.js';
+import { fontA00 } from '@wokwi/elements/dist/esm/lcd1602-font-a00.js';
 import '@wokwi/elements/dist/esm/led-element.js';
 import '@wokwi/elements/dist/esm/photoresistor-sensor-element.js';
 import '@wokwi/elements/dist/esm/pir-motion-sensor-element.js';
@@ -25,6 +27,7 @@ const WOKWI: Record<string, [string, number, ((t: Record<string, GiaTri>) => obj
   'cam-bien-khoang-cach': ['wokwi-hc-sr04', 1],
   'cam-bien-chuyen-dong': ['wokwi-pir-motion-sensor', 1.4],
   servo: ['wokwi-servo', 1.2],
+  'man-hinh-lcd': ['wokwi-lcd1602', 1, (t) => ({ pins: 'i2c', background: t.nen, color: t.nen === 'blue' ? '#fff' : 'black' })],
 };
 
 const Chu = (p: { x: number; y: number; children: ReactNode; co?: number; mau?: string; giua?: boolean }) => (
@@ -151,12 +154,20 @@ const VE: Record<string, (t: Record<string, GiaTri>, h?: HienThi | null) => Reac
 };
 
 /** Trạng thái đèn khi không chạy. Phải đặt rõ để đèn tắt lại sau khi bấm Dừng. */
-const TAT: Record<string, object> = { led: { value: false, brightness: 1 }, 'arduino-uno': { ledPower: false, led13: false }, esp32: { ledPower: false, led1: false }, 'cam-bien-sang': { ledPower: false, ledDO: false }, servo: { angle: 0 } };
+const TAT: Record<string, object> = { led: { value: false, brightness: 1 }, 'arduino-uno': { ledPower: false, led13: false }, esp32: { ledPower: false, led1: false }, 'cam-bien-sang': { ledPower: false, ledDO: false }, servo: { angle: 0 }, 'man-hinh-lcd': { characters: [], backlight: false, font: fontA00, cursor: false, blink: false } };
+
+/** Chữ tự vẽ của LCD nằm ở 8 ô đầu bảng chữ (lặp lại ở 8 ô kế). Dữ liệu của chip viết bit trái trước, hình vẽ cần bit phải trước. */
+function choLcd({ cg, ...t }: Record<string, unknown>) {
+  if (!Array.isArray(cg)) return t;
+  const font = fontA00.slice();
+  (cg as number[]).forEach((v, i) => { let r = 0; for (let k = 0; k < 5; k++) if (v & (1 << k)) r |= 16 >> k; font[i] = font[i + 64] = r; });
+  return { ...t, font };
+}
 
 export const HinhLinhKien = memo(({ loai, thongSo, chay }: { loai: string; thongSo: Record<string, GiaTri>; chay?: HienThi | null }) => {
   const l = timLinhKien(loai)!;
   const w = WOKWI[loai];
-  if (w) return <div style={{ width: l.rong / w[1], height: l.cao / w[1], transform: `scale(${w[1]})`, transformOrigin: '0 0', lineHeight: 0 }}>{createElement(w[0], { ...w[2]?.(thongSo), ...(TAT[loai] && { ...TAT[loai], ...chay?.thuocTinh }) })}</div>;
+  if (w) return <div style={{ width: l.rong / w[1], height: l.cao / w[1], transform: `scale(${w[1]})`, transformOrigin: '0 0', lineHeight: 0 }}>{createElement(w[0], { ...w[2]?.(thongSo), ...(TAT[loai] && { ...TAT[loai], ...(chay?.thuocTinh && choLcd(chay.thuocTinh)) }) })}</div>;
   return <svg width={l.rong} height={l.cao} viewBox={`0 0 ${l.rong} ${l.cao}`} aria-hidden="true">{VE[loai](thongSo, chay)}</svg>;
 });
 

@@ -22,7 +22,7 @@ export function kiem(ct: ChuongTrinhCpp, bo: string): { loi: Loi[]; nhac: Loi[] 
   for (const t of ct.hang.keys()) goc.set(t, { kieu: null, hang: true, doi: false });
   const nha = new Map<string, Ham[]>();
   let tam: Map<string, Ten>[] = [goc], vong = 0, chon = 0, tra: Kieu | null = null;
-  const chanRa = new Set<string>(), chanGhi = new Map<string, number>(); let coBegin = false, dungSerial = 0, chanLa = false;
+  const chanRa = new Set<string>(), chanGhi = new Map<string, number>(); let coBegin = false, dungSerial = 0, moLcd = false, dungLcd = 0, chanLa = false;
   const bao = (dong: number, chu: string): never => { throw new LoiMa(dong, chu); };
   const thu = (f: () => void) => { try { f(); } catch (e) { if (!(e instanceof LoiMa)) throw e; if (loi.length < 10 && !loi.some((x) => x.dong === e.dong && x.chu === e.message)) loi.push({ dong: e.dong, chu: e.message }); } };
   const tim = (t: string) => { for (let i = tam.length - 1; i >= 0; i--) { const x = tam[i].get(t); if (x) return x; } };
@@ -65,6 +65,7 @@ export function kiem(ct: ChuongTrinhCpp, bo: string): { loi: Loi[]; nhac: Loi[] 
         const x = tim(b.ten); if (x) return x.kieu;
         if (nha.has(b.ten)) return { k: 'ham' };
         if (HAM[b.ten]) bao(b.dong, `“${b.ten}” là một hàm, phải có dấu ngoặc: ${HAM[b.ten].mau}.`);
+        if (b.ten === 'Wire') bao(b.dong, 'Muốn dùng Wire thì phải có dòng #include <Wire.h> ở đầu chương trình.');
         if (/^(WiFi|WL_|HTTP_|WIFI_)/.test(b.ten)) { const t = b.ten.startsWith('HTTP_') ? 'WebServer.h' : 'WiFi.h'; bao(b.dong, bo === 'esp32' ? `Muốn dùng ${b.ten} thì phải có dòng #include <${t}> ở đầu chương trình.` : 'Arduino Uno không có WiFi. Hãy dùng ESP32.'); }
         if (CHUA_CO[b.ten]) bao(b.dong, `M-Lab chưa mô phỏng ${CHUA_CO[b.ten]}.`);
         const d = /^D(\d+)$/.exec(b.ten); if (d) bao(b.dong, `Mã C++ gọi chân bằng số. Hãy viết ${d[1]} thay cho ${b.ten}.`);
@@ -105,6 +106,7 @@ export function kiem(ct: ChuongTrinhCpp, bo: string): { loi: Loi[]; nhac: Loi[] 
           soTs(`.${h.ten}()`, m.n, b.ts.length, `${h.a.t === 'ten' ? h.a.ten : lop}.${m.mau}`, b.dong);
           if (m.sua) sua(h.a);
           if (lop === 'Serial') { if (h.ten === 'begin') coBegin = true; else dungSerial ||= b.dong; }
+          if (lop === 'LiquidCrystal_I2C') { if (/^(init|begin)$/.test(h.ten)) moLcd = true; else dungLcd ||= b.dong; if (h.ten === 'println') nhac.push({ dong: b.dong, chu: 'LCD không hiểu lệnh xuống dòng của println, nên sẽ hiện thêm ký tự lạ. Hãy dùng setCursor(0, 1) để sang dòng dưới, rồi print.' }); }
           return lop === 'String' && ['substring'].includes(h.ten) || h.ten.startsWith('readString') ? { k: 'String' } : h.ten === 'c_str' ? { k: 'cstr' } : null;
         }
         if (h.t !== 'ten') { bieu(h); return null; }
@@ -164,6 +166,7 @@ export function kiem(ct: ChuongTrinhCpp, bo: string): { loi: Loi[]; nhac: Loi[] 
   for (const x of viec) if ('t' in x) lenh(x); else than(x.ts, x.than!, x.tra);
   for (const [t, chu] of [['setup', 'chạy một lần lúc bật máy'], ['loop', 'lặp lại mãi']]) if (!nha.has(t)) loi.push({ dong: 1, chu: `Thiếu hàm void ${t}() { }, tức phần ${chu}.` });
   if (dungSerial && !coBegin) nhac.push({ dong: dungSerial, chu: `Chưa có Serial.begin(${bo === 'esp32' ? 115200 : 9600}); trong setup() nên màn hình sẽ không hiện gì.` });
+  if (dungLcd && !moLcd) nhac.push({ dong: dungLcd, chu: 'Chưa có lcd.init(); trong setup() nên màn hình LCD sẽ không hiện chữ.' });
   if (!chanLa) for (const [c, d] of chanGhi) if (!chanRa.has(c)) nhac.push({ dong: d, chu: `Chân ${c} chưa có pinMode(${c}, OUTPUT); trong setup() nên không xuất đủ điện ra.` });
   loi.sort((a, b) => a.dong - b.dong); nhac.sort((a, b) => a.dong - b.dong);
   return { loi, nhac };

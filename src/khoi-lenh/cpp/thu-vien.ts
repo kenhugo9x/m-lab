@@ -1,11 +1,11 @@
-import type { Lenh as LenhMay } from '../thong-dich';
+import type { GoiLcd, Lenh as LenhMay } from '../thong-dich';
 import { chanTuSo } from '../chan';
 import { WL } from '../../tinh-toan/song';
 import { PhepTinh, dinhDang, laChu, laSo, o, sangByte, tenKieu, tuByte, type O } from './gia-tri';
 import { LoiMa } from './tach-tu';
 
 /** Những gì một hàm có sẵn cần biết về chương trình đang chạy */
-export interface Canh { t: PhepTinh; wifi: boolean; bt: { mo: boolean; cho: number }; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, { bit: number; hz: number }>; /** Chân đang do thư viện Servo điều khiển */ servo: Set<string>; serial: { mo: boolean; cho: number }; goi(ham: O, ts: O[]): Gen<O> }
+export interface Canh { t: PhepTinh; wifi: boolean; bt: { mo: boolean; cho: number }; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, { bit: number; hz: number }>; /** Chân đang do thư viện Servo điều khiển */ servo: Set<string>; /** Hai chân I2C đang dùng */ i2c: { sda: string; scl: string } | null; serial: { mo: boolean; cho: number }; diaI2c?: number; goi(ham: O, ts: O[]): Gen<O> }
 export type Gen<T> = Generator<LenhMay, T, any>;
 export interface HamCoSan { n: [number, number]; chay(c: Canh, ts: O[]): Gen<O> | O; bo?: 'esp32' | 'arduino-uno'; mau: string }
 
@@ -34,7 +34,7 @@ export function hangSo(bo: string, thuVien = new Set<string>()): Record<string, 
   if (esp && thuVien.has('WiFi.h')) Object.assign(nguyen, WL, { WIFI_OFF: 0, WIFI_STA: 1, WIFI_AP: 2, WIFI_AP_STA: 3 });
   if (esp && thuVien.has('WebServer.h')) Object.assign(nguyen, HTTP);
   const thuc: Record<string, number> = { PI: Math.PI, M_PI: Math.PI, HALF_PI: Math.PI / 2, TWO_PI: Math.PI * 2, DEG_TO_RAD: Math.PI / 180, RAD_TO_DEG: 180 / Math.PI, EULER: Math.E, NAN: NaN, INFINITY: Infinity };
-  return { ...Object.fromEntries(Object.entries(nguyen).map(([k, v]) => [k, o(INT, v)])), ...Object.fromEntries(Object.entries(thuc).map(([k, v]) => [k, o(T, k === 'NAN' || !esp ? Math.fround(v) : v)])), Serial: { k: { k: 'lop', ten: 'Serial' }, v: 'Serial' }, ...(esp && thuVien.has('WiFi.h') && { WiFi: { k: { k: 'lop', ten: 'WiFi' }, v: 'WiFi' } }) } as Record<string, O>;
+  return { ...Object.fromEntries(Object.entries(nguyen).map(([k, v]) => [k, o(INT, v)])), ...Object.fromEntries(Object.entries(thuc).map(([k, v]) => [k, o(T, k === 'NAN' || !esp ? Math.fround(v) : v)])), Serial: { k: { k: 'lop', ten: 'Serial' }, v: 'Serial' }, ...(esp && thuVien.has('WiFi.h') && { WiFi: { k: { k: 'lop', ten: 'WiFi' }, v: 'WiFi' } }), ...((thuVien.has('Wire.h') || thuVien.has('LiquidCrystal_I2C.h')) && { Wire: { k: { k: 'lop', ten: 'Wire' }, v: 'Wire' } }) } as Record<string, O>;
 }
 
 const toan = (f: (x: number, y: number) => number, n: 1 | 2, mau: string): HamCoSan => ({ n: [n, n], mau, chay: (c, ts) => { const x = so(c, ts[0]), y = n === 2 ? so(c, ts[1]) : 0; return o(c.t.THUC, c.t.cat(c.t.THUC, f(x, y))); } });
@@ -114,7 +114,7 @@ function datBit(c: Canh, ts: O[], v: number): O { const m = 1n << BigInt(so(c, t
 export const CHUA_CO: Record<string, string> = {
   tone: 'tone(). Còi trong M-Lab là loại tự kêu khi có điện, hãy dùng digitalWrite', noTone: 'noTone(). Còi trong M-Lab là loại tự kêu khi có điện, hãy dùng digitalWrite', attachInterrupt: 'ngắt attachInterrupt(). Hãy đọc chân bằng digitalRead trong loop()', detachInterrupt: 'ngắt', noInterrupts: 'ngắt', interrupts: 'ngắt',
   shiftOut: 'shiftOut()', shiftIn: 'shiftIn()', pulseInLong: 'pulseInLong(). Hãy dùng pulseIn', analogReference: 'analogReference()', ledcSetup: 'ledcSetup() kiểu cũ. Hãy dùng ledcAttach(chân, tần số, số bit)', ledcAttachPin: 'ledcAttachPin() kiểu cũ. Hãy dùng ledcAttach(chân, tần số, số bit)', touchRead: 'touchRead()', dacWrite: 'dacWrite()', hallRead: 'hallRead()', analogReadMilliVolts: 'analogReadMilliVolts()',
-  xTaskCreate: 'nhiều tác vụ cùng lúc', xTaskCreatePinnedToCore: 'nhiều tác vụ cùng lúc', malloc: 'xin bộ nhớ bằng malloc()', free: 'free()', memset: 'memset()', memcpy: 'memcpy()', strstr: 'strstr(). Hãy dùng String và indexOf', strtok: 'strtok(). Hãy dùng String và substring', strtol: 'strtol(). Hãy dùng atol', Wire: 'giao tiếp I2C (Wire)', SPI: 'giao tiếp SPI', EEPROM: 'bộ nhớ EEPROM', Serial1: 'cổng Serial thứ hai', Serial2: 'cổng Serial thứ hai',
+  xTaskCreate: 'nhiều tác vụ cùng lúc', xTaskCreatePinnedToCore: 'nhiều tác vụ cùng lúc', malloc: 'xin bộ nhớ bằng malloc()', free: 'free()', memset: 'memset()', memcpy: 'memcpy()', strstr: 'strstr(). Hãy dùng String và indexOf', strtok: 'strtok(). Hãy dùng String và substring', strtol: 'strtol(). Hãy dùng atol', SPI: 'giao tiếp SPI', EEPROM: 'bộ nhớ EEPROM', Serial1: 'cổng Serial thứ hai', Serial2: 'cổng Serial thứ hai',
 };
 
 export interface CachGoi { n: [number, number]; sua?: boolean; chay(c: Canh, goc: O, ts: O[]): Gen<O> | O; mau: string; bo?: 'esp32' }
@@ -135,8 +135,8 @@ const CHUOI: Record<string, CachGoi> = {
 };
 
 /** Các lệnh in và đọc dùng chung cho Serial và các cổng chữ khác. `cong` là tên cổng. */
-export function congChu(cong: 'serial' | 'bt', mo: (c: Canh, g: O) => { mo: boolean; cho: number }): Record<string, CachGoi> {
-  const gui = function* (c: Canh, g: O, s: string): Gen<O> { if (mo(c, g).mo && s) yield { in: s, cong, noi: true }; return o(c.t.UINT, s.length); };
+export function congChu(cong: 'serial' | 'bt', mo: (c: Canh, g: O) => { mo: boolean; cho: number }, guiRieng?: (c: Canh, g: O, s: string) => Gen<O>): Record<string, CachGoi> {
+  const gui = guiRieng ?? function* (c: Canh, g: O, s: string): Gen<O> { if (mo(c, g).mo && s) yield { in: s, cong, noi: true }; return o(c.t.UINT, s.length); };
   const in_ = (xuong: string): CachGoi => ({ n: [xuong ? 0 : 1, 2], mau: xuong ? 'println(giá trị)' : 'print(giá trị)', chay: (c, g, ts) => gui(c, g, (ts[0] ? c.t.inRa(ts[0], ts[1] && so(c, ts[1]), c.dong) : '') + xuong) });
   const doc = function* (c: Canh, dung: string | null, het: (s: string) => boolean = () => false): Gen<string> {
     let s = ''; const max = c.serial.cho; let doi = 0;
@@ -213,6 +213,48 @@ CACH.Servo = {
   setPeriodHertz: { n: [1, 1], bo: 'esp32', mau: 'setPeriodHertz(50)', chay: (c, _, ts) => { if (so(c, ts[0]) !== 50) throw new LoiMa(c.dong, 'M-Lab chỉ mô phỏng servo chạy 50 lần mỗi giây. Hãy viết setPeriodHertz(50).'); return RONG; } },
 };
 TAO.Servo = { n: [0, 0], mau: 'Servo tayQuay', tao: () => ({ chan: '', min: 544, max: 2400, us: 1500, co: false }) };
+
+// ---- I2C và màn hình LCD ----
+const chanI2c = (c: Canh) => (c.i2c ??= c.bo === 'esp32' ? { sda: 'D21', scl: 'D22' } : { sda: 'A4', scl: 'A5' });
+const canI2c = (c: Canh) => c.i2c ?? (() => { throw new LoiMa(c.dong, 'Phải gọi Wire.begin() trước khi dùng I2C.'); })();
+CACH.Wire = {
+  begin: { n: [0, 3], mau: 'begin()', chay: (c, _, ts) => {
+    if (ts.length > 1) { if (c.bo !== 'esp32') throw new LoiMa(c.dong, 'Arduino Uno chỉ dùng I2C ở chân A4 (SDA) và A5 (SCL), nên viết Wire.begin() không có gì trong ngoặc.'); c.i2c = { sda: layChan(c, ts[0]), scl: layChan(c, ts[1]) }; } else chanI2c(c);
+    return o('bool', 1);
+  } },
+  setClock: { n: [1, 1], mau: 'setClock(400000)', chay: () => RONG }, end: { n: [0, 0], mau: 'end()', chay: (c) => { c.i2c = null; return RONG; } },
+  beginTransmission: { n: [1, 1], mau: 'beginTransmission(địa chỉ)', chay: (c, _, ts) => { c.diaI2c = so(c, ts[0]) & 127; return RONG; } },
+  endTransmission: { n: [0, 1], mau: 'endTransmission()', *chay(c) { const i = canI2c(c); return o('u8', yield { hoi: 'i2c', dia: c.diaI2c ?? 0, ...i, goi: [], im: true }); } },
+};
+const guiLcd = function* (c: Canh, g: O, goi: GoiLcd[], cho = 0): Gen<O> {
+  if (c.i2c) yield { hoi: 'i2c', dia: g.v.dia, ...c.i2c, goi };
+  if (cho) yield { cho };
+  return RONG;
+};
+const lcdLenh = (mau: string, lenh: (v: any) => number, cho = 0): CachGoi => ({ n: [0, 0], mau, chay: (c, g) => guiLcd(c, g, [['lenh', lenh(g.v)]], cho) });
+const coBat = (ten: 'hien' | 'che', bit: number, bat: boolean) => (v: any) => (v[ten] = bat ? v[ten] | bit : v[ten] & ~bit) | (ten === 'hien' ? 8 : 4);
+const moLcd: CachGoi = { n: [0, 3], mau: 'init()', *chay(c, g, ts) {
+  if (!ts.length) chanI2c(c); else { g.v.cot = so(c, ts[0]); if (ts[1]) g.v.hang = so(c, ts[1]); }
+  g.v.hien = 4; g.v.che = 2; yield { cho: 1064 };
+  return yield* guiLcd(c, g, [['mo', 0], ['den', g.v.den], ['lenh', 0x28], ['lenh', 0x0c], ['lenh', 1], ['lenh', 6], ['lenh', 2]], 4);
+} };
+const denLcd = (bat: number | null, mau: string): CachGoi => ({ n: bat === null ? [1, 1] : [0, 0], mau, chay: (c, g, ts) => { g.v.den = bat ?? +!!so(c, ts[0]); return guiLcd(c, g, [['den', g.v.den]]); } });
+const { print, println, printf, write } = congChu('serial', (c) => c.serial, function* (c, g, s) { yield* guiLcd(c, g, Array.from(s, (x): GoiLcd => ['chu', x.charCodeAt(0) & 255])); return o(c.t.UINT, s.length); });
+const taoChu: CachGoi = { n: [2, 2], mau: 'createChar(0, hinh)', chay: (c, g, ts) => {
+  if (ts[1].k.k !== 'mang' || ts[1].v.length < 8) throw new LoiMa(c.dong, 'createChar cần một mảng 8 số, mỗi số là một hàng chấm, ví dụ byte hinh[8] = {…}.');
+  return guiLcd(c, g, [['lenh', 0x40 | ((so(c, ts[0]) & 7) << 3)], ...(ts[1].v as O[]).slice(0, 8).map((x): GoiLcd => ['chu', x.v & 255])]);
+} };
+CACH.LiquidCrystal_I2C = {
+  init: { ...moLcd, n: [0, 0] }, begin: { ...moLcd, mau: 'begin(16, 2)' }, print, println, printf, write,
+  backlight: denLcd(1, 'backlight()'), noBacklight: denLcd(0, 'noBacklight()'), setBacklight: denLcd(null, 'setBacklight(1)'),
+  clear: lcdLenh('clear()', () => 1, 2), home: lcdLenh('home()', () => 2, 2),
+  setCursor: { n: [2, 2], mau: 'setCursor(cột, dòng)', chay: (c, g, ts) => { const cot = so(c, ts[0]) & 255; let d = so(c, ts[1]) & 255; if (d > g.v.hang) d = g.v.hang - 1; return guiLcd(c, g, [['lenh', 0x80 | ((cot + ([0, 0x40, 0x14, 0x54][d] ?? 0)) & 127)]]); } },
+  display: lcdLenh('display()', coBat('hien', 4, true)), noDisplay: lcdLenh('noDisplay()', coBat('hien', 4, false)), cursor: lcdLenh('cursor()', coBat('hien', 2, true)), noCursor: lcdLenh('noCursor()', coBat('hien', 2, false)), blink: lcdLenh('blink()', coBat('hien', 1, true)), noBlink: lcdLenh('noBlink()', coBat('hien', 1, false)),
+  scrollDisplayLeft: lcdLenh('scrollDisplayLeft()', () => 0x18), scrollDisplayRight: lcdLenh('scrollDisplayRight()', () => 0x1c),
+  leftToRight: lcdLenh('leftToRight()', coBat('che', 2, true)), rightToLeft: lcdLenh('rightToLeft()', coBat('che', 2, false)), autoscroll: lcdLenh('autoscroll()', coBat('che', 1, true)), noAutoscroll: lcdLenh('noAutoscroll()', coBat('che', 1, false)),
+  createChar: taoChu,
+};
+TAO.LiquidCrystal_I2C = { n: [3, 3], mau: 'LiquidCrystal_I2C lcd(0x27, 16, 2)', tao: (c, ts) => ({ dia: so(c, ts[0]) & 127, cot: so(c, ts[1]), hang: so(c, ts[2]), den: 0, hien: 4, che: 2 }) };
 
 // ---- WiFi và máy chủ web của ESP32 ----
 const song = (viec: string, ...ts: unknown[]): LenhMay => ({ hoi: 'song', viec, ts });

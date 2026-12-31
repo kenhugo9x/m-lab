@@ -101,6 +101,17 @@ export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [
     ], ['sv1', 'gnd', 'u1', 'GND1', DEN], ['sv1', 'vcc', 'u1', '5V', DO], ['sv1', 'lenh', 'u1', 'D9', CAM]),
   },
   {
+    ten: 'Mẫu: Màn hình LCD hiện nhiệt độ', moTa: 'Cảm biến DHT22 đo, màn hình LCD hiện nhiệt độ và độ ẩm. Bấm Chạy, chọn cảm biến rồi kéo thanh để xem số đổi theo.',
+    tao: () => ban([
+      ['U1', 'arduino-uno', 0, 0, {}, chuongTrinh(
+        { type: 'ml_lcd_so', fields: { DONG: '0', CHU: 'Nhiet do:' }, inputs: { V: { block: { type: 'ml_nhiet', fields: { LOAI: 'NHIET', CHAN: 'D4' } } } } },
+        { type: 'ml_lcd_so', fields: { DONG: '1', CHU: 'Do am %:' }, inputs: { V: { block: { type: 'ml_nhiet', fields: { LOAI: 'AM', CHAN: 'D4' } } } } },
+        cho(1))],
+      ['LCD1', 'man-hinh-lcd', 60, 290], ['DHT1', 'cam-bien-nhiet', 320, 90],
+    ], ['lcd1', 'gnd', 'u1', 'GND2', DEN], ['lcd1', 'vcc', 'u1', '5V', DO], ['lcd1', 'sda', 'u1', 'A4', XANH], ['lcd1', 'scl', 'u1', 'A5', CAM],
+    ['dht1', 'vcc', 'u1', '3V3', DO], ['dht1', 'gnd', 'u1', 'GND3', DEN], ['dht1', 'sda', 'u1', 'D4', XANH]),
+  },
+  {
     ten: 'Mẫu: Bật đèn bằng điện thoại qua WiFi', moTa: 'ESP32 nối WiFi ảo và mở một trang web có hai nút. Bấm Chạy rồi mở bảng Kết quả để dùng điện thoại ảo.',
     tao: () => ban([
       ['U1', 'esp32', 0, 0, {}, chuongTrinhDau([{ type: 'ml_wifi_noi', fields: { TEN: ROUTER.ten, MK: ROUTER.matKhau } }],

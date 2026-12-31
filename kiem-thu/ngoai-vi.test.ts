@@ -76,3 +76,52 @@ describe('Servo', () => {
     await troi(m, 700); expect(m.servo.sv1.goc).toBeLessThan(1); await troi(m, 1000); expect(m.servo.sv1.goc).toBeCloseTo(90, 0); await troi(m, 1000); expect(m.servo.sv1.goc).toBeCloseTo(180, 0); expect(m.bao).toEqual([]);
   });
 });
+
+describe('Màn hình LCD I2C', () => {
+  const NOI = ['U.GND1 L.gnd', 'U.5V L.vcc', 'U.A4 L.sda', 'U.A5 L.scl'];
+  const may = (setup: string, loop = '', noi = NOI, ts = {}) => new MayChay(ban([['U', 'arduino-uno', {}, `#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27, 16, 2);\nvoid setup() { Serial.begin(9600); ${setup} }\nvoid loop() { ${loop} }`], ['L', 'man-hinh-lcd', ts]], ...noi), tinh);
+  const doc = (m: MayChay, id = 'L') => { const s = m.lcd[id].o.map((c) => String.fromCharCode(c)).join(''); return [s.slice(0, 16).trimEnd(), s.slice(16).trimEnd()]; };
+  const D = 'lcd.init(); lcd.backlight(); ';
+  it('in chữ, số, sang dòng, ghi đè, xóa', async () => {
+    const m = may(`${D}lcd.print("Xin chao"); lcd.setCursor(3, 1); lcd.print(28.5, 1); lcd.write(223); lcd.print('C'); delay(500); lcd.setCursor(0, 0); lcd.print("Tam"); delay(500); lcd.clear(); lcd.print(7);`);
+    await troi(m, 500); expect(m.lcd.L.viec).toBe('cho'); expect(m.lcd.L.o.slice(0, 16)).toEqual(Array(16).fill(255)); expect(m.lcd.L.den).toBe(true);
+    await troi(m, 800); expect(doc(m)).toEqual(['Xin chao', '   28.5ßC']); expect(m.lcd.L).toMatchObject({ viec: 'chay', den: true, tro: null }); expect(m.bao).toEqual([]);
+    await troi(m, 400); expect(doc(m)[0]).toBe('Tam chao'); await troi(m, 500); expect(doc(m)).toEqual(['7', '']);
+  });
+  it('dài quá 16 ô thì phần dư nằm ngoài màn hình, cuộn thì thấy; quá 40 ô thì xuống dòng 2', async () => {
+    const m = may(`${D}lcd.print("0123456789ABCDEFGHIJ"); delay(500); for (int i = 0; i < 4; i++) lcd.scrollDisplayLeft(); delay(500); lcd.home(); for (int i = 0; i < 42; i++) lcd.print(i % 10);`);
+    await troi(m, 1400); expect(doc(m)[0]).toBe('0123456789ABCDEF'); await troi(m, 500); expect(doc(m)[0]).toBe('456789ABCDEFGHIJ'); await troi(m, 600); expect(doc(m)).toEqual(['0123456789012345', '01']);
+  });
+  it('chữ tự vẽ, con trỏ, tắt hiện, tắt đèn nền và dòng điện', async () => {
+    const m = may(`byte tim[8] = {0, 10, 31, 31, 14, 4, 0, 0}; ${D}lcd.createChar(0, tim); lcd.setCursor(5, 1); lcd.write(byte(0)); lcd.cursor(); lcd.blink(); delay(500); lcd.noDisplay(); lcd.noBacklight();`);
+    await troi(m, 1400); expect(m.lcd.L.o[21]).toBe(0); expect(m.lcd.L.cg!.slice(0, 8)).toEqual([0, 10, 31, 31, 14, 4, 0, 0]); expect(m.lcd.L.tro).toEqual({ x: 6, y: 1, gach: true, nhay: true }); expect(m.kq.lk.L.i).toBeCloseTo(0.02, 3);
+    await troi(m, 500); expect(doc(m)).toEqual(['', '']); expect(m.lcd.L.den).toBe(false); expect(m.kq.lk.L.i).toBeCloseTo(0.002, 4);
+  });
+  it('nối sai, sai địa chỉ, thiếu điện: không hiện chữ và nói rõ vì sao', async () => {
+    const thu = async (noi: string[], ts = {}) => { const m = may(`${D}lcd.print("A");`, '', noi, ts); await troi(m, 1400); return { m, bao: m.bao.map((b) => `${b.tieuDe}. ${b.chiTiet}`).join('\n') }; };
+    const a = await thu(['U.GND1 L.gnd', 'U.5V L.vcc', 'U.A5 L.sda', 'U.A4 L.scl']); expect(a.bao).toContain('đảo chỗ'); expect(a.m.lcd.L.viec).toBe('cho');
+    expect((await thu(NOI, { diaChi: '0x3F' })).bao).toMatch(/địa chỉ 0x27.*địa chỉ 0x3F/); expect((await thu(NOI.slice(0, 2))).bao).toContain('SDA của màn hình vào chân A4');
+    const b = await thu(['U.GND1 L.gnd', 'U.3V3 L.vcc', ...NOI.slice(2)]); expect(b.bao).toContain('L chưa đủ điện để hiện chữ'); expect(b.m.lcd.L).toMatchObject({ viec: 'khong-dien', o: [] });
+    const c = await thu(['U.GND1 L.vcc', 'U.5V L.gnd']); expect(c.bao).toContain('nối ngược nguồn');
+  });
+  it('chữ có dấu: hiện ký tự lạ như màn hình thật và nhắc viết không dấu; ký hiệu độ thì không nhắc', async () => {
+    const m = may(`${D}lcd.print("Độ");`); await troi(m, 1300); expect(td(m)).toEqual(['L hiện chữ lạ']); const k = may(`${D}lcd.print("28\\337C 29\\xDF");`); await troi(k, 1300); expect(doc(k)[0]).toBe('28ßC 29ß'); expect(k.bao).toEqual([]);
+  });
+  it('dò địa chỉ bằng Wire; quên init thì nhắc; println thì nhắc', async () => {
+    const m = may('Wire.begin(); for (byte d = 1; d < 127; d++) { Wire.beginTransmission(d); if (Wire.endTransmission() == 0) Serial.println(d, HEX); }'); await troi(m, 300); expect(chu(m)).toEqual(['27']); expect(m.bao).toEqual([]);
+    const ma = (s: string) => bienDich(`#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27, 16, 2);\nvoid setup() { ${s} }\nvoid loop() {}`, 'esp32').nhac.map((x) => x.chu).join(); expect(ma('lcd.print(1);')).toContain('lcd.init()'); expect(ma('lcd.init(); lcd.println(1);')).toContain('setCursor'); expect(ma('lcd.init(); lcd.print(1);')).toBe('');
+    expect(loi('#include <LiquidCrystal.h>\nvoid setup() {}\nvoid loop() {}')).toContain('LiquidCrystal_I2C');
+  });
+  it('ESP32: chân mặc định 21, 22 và chân tự chọn; nhắc chuyện 5 V và 3,3 V', async () => {
+    for (const [w, a, b] of [['', 'D21', 'D22'], ['Wire.begin(25, 26);', 'D25', 'D26']]) {
+      const m = new MayChay(ban([['U', 'esp32', {}, `#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27, 16, 2);\nvoid setup() { ${w} ${D}lcd.print("ESP"); }\nvoid loop() {}`], ['L', 'man-hinh-lcd']], 'U.GND1 L.gnd', 'U.VIN L.vcc', `U.${a} L.sda`, `U.${b} L.scl`), tinh);
+      await troi(m, 1300); expect(doc(m)[0]).toBe('ESP'); expect(m.bao.map((x) => x.muc)).toEqual(['goi-y']);
+    }
+  });
+  it('bài mẫu khối lệnh: hiện nhiệt độ, độ ẩm, đổi theo cảm biến', async () => {
+    const b = mau('LCD'), m = new MayChay(b, tinh); await troi(m, 1500); expect(doc(m, 'lcd1')).toEqual(['Nhiet do: 28', 'Do am %: 65']); expect(m.bao).toEqual([]);
+    m.doiBan({ ...b, linhKien: b.linhKien.map((l) => (l.id === 'dht1' ? { ...l, thongSo: { nhietDo: 9.5, doAm: 70 } } : l)) }); await troi(m, 1300); expect(doc(m, 'lcd1')).toEqual(['Nhiet do: 9.5', 'Do am %: 70']);
+    const ma = maArduino(b.linhKien[0].chuongTrinh, 'arduino-uno'); expect(ma).toContain('ghiLcd(0, String("Nhiet do: ") + soGon(dht4.readTemperature()));'); expect(ma).toContain('lcd.init();');
+    const c = maArduino({ blocks: { blocks: [{ type: 'ml_chinh', inputs: { DAU: { block: { type: 'ml_lcd_chu', fields: { DONG: '1', CHU: 'Độ ẩm 28 °C' } } } } }] } }, 'arduino-uno'); expect(c).toContain('ghiLcd(1, "Do am 28 \\xDF" "C");');
+  });
+});

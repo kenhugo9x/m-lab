@@ -18,3 +18,23 @@ test('mẫu servo: trục quay tới 90 rồi 180 độ, bấm Dừng thì về 
   await expect(page.locator('.nut-lk.co-loi, .nut-lk.co-canh-bao')).toHaveCount(0);
   await page.locator('.nut-chay').click(); expect(await thuoc(page, 'sv1', 'wokwi-servo', 'angle')).toBe(0);
 });
+const taiMa = async (p: Page, linhKien: object[], day: [string, string][]) => {
+  await p.goto('./'); await expect(p.getByText('Bàn thiết kế đang trống')).toBeVisible();
+  await p.locator('input[type=file][accept*="json"], .bang-bai input[type=file]').first().setInputFiles({ name: 't.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ungDung: 'M-Lab', phienBan: 3, ten: 'Thử', linhKien: linhKien.map((l) => ({ xoay: 0, thongSo: {}, ...l })), day: day.map(([a, b], i) => ({ id: `d${i}`, tu: a.split('.'), den: b.split('.'), mau: '#c8372d' })) })) });
+  await expect(p.locator('.react-flow__node')).toHaveCount(linhKien.length); await p.waitForTimeout(400);
+};
+const chuLcd = (p: Page, id: string) => p.locator(`[data-id="${id}"] wokwi-lcd1602`).evaluate((e: any) => Array.from(e.characters as number[]).map((c) => String.fromCharCode(c)).join(''));
+
+test('mẫu LCD: hiện nhiệt độ, độ ẩm bằng chữ thật trên màn hình', async ({ page }) => {
+  await moMau(page, 'Màn hình LCD hiện nhiệt độ'); await anh(page, 'lcd-dung'); await chay(page);
+  await expect.poll(() => chuLcd(page, 'lcd1'), { timeout: 10_000 }).toBe('Nhiet do: 28    Do am %: 65     '); await anh(page, 'lcd');
+  await expect(page.locator('.nut-lk.co-loi, .nut-lk.co-canh-bao')).toHaveCount(0);
+  await page.locator('.nut-chay').click(); await expect.poll(() => chuLcd(page, 'lcd1')).toBe('');
+});
+test('LCD: chữ tự vẽ đúng chiều, tắt rồi chạy lại không lẫn chữ cũ', async ({ page }) => {
+  const ma = '#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27, 16, 2);\nbyte goc[8] = {16, 24, 28, 30, 31, 0, 0, 1};\nvoid setup() { lcd.init(); lcd.backlight(); lcd.createChar(0, goc); lcd.setCursor(0, 0); lcd.write(byte(0)); lcd.print(" Tam giac"); }\nvoid loop() {}';
+  await taiMa(page, [{ id: 'u1', loai: 'arduino-uno', ten: 'U1', x: 0, y: 0, chuongTrinh: { ma, dung: 'ma' } }, { id: 'l1', loai: 'man-hinh-lcd', ten: 'L1', x: 0, y: 280, thongSo: { nen: 'green' } }], [['u1.GND2', 'l1.gnd'], ['u1.5V', 'l1.vcc'], ['u1.A4', 'l1.sda'], ['u1.A5', 'l1.scl']]);
+  await chay(page); await expect.poll(() => chuLcd(page, 'l1'), { timeout: 10_000 }).toContain('Tam giac'); await anh(page, 'lcd-ve');
+  // Hàng đầu của hình chỉ có chấm bên trái, hàng cuối chỉ có chấm bên phải
+  const d = await page.locator('[data-id="l1"] wokwi-lcd1602').evaluate((e: any) => e.shadowRoot.querySelectorAll('path')[1].getAttribute('d') as string); expect(d.startsWith('M 0.00 0.00h')).toBe(true); expect(d).toContain('M 2.40 4.90h');
+});

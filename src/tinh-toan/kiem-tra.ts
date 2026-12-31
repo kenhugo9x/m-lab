@@ -1,6 +1,7 @@
 import type { BanThietKe } from '../kieu';
 import type { KetQua } from './mach';
 import { giayDut, LED, NGUON, ON_AP, VI_DIEU_KHIEN } from './mach';
+import { LCD_DU } from './lcd';
 import { SERVO_DU } from './servo';
 import { moiNoi, taoMangNoi } from './mang-noi';
 import { vietDo, vietOm } from './so-do';
@@ -97,6 +98,14 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
         if (v < -0.3) them('loi', `${ten} bị nối ngược nguồn`, 'Dây nâu (GND) đang cao hơn dây đỏ (5 V). Servo thật sẽ hỏng. Hãy đổi lại hai dây này.', l.id);
         else if (v > 6.3) them('loi', `${ten} nhận điện áp quá cao`, `Dây đỏ đang có ${V(v)}, servo này chỉ dùng từ 4,8 đến 6 V.`, l.id);
         else if (v < SERVO_DU) them('canh-bao', `${ten} chưa đủ điện để quay`, `Giữa dây đỏ và dây nâu có ${V(v)}, servo này cần 4,8 đến 6 V.`, l.id);
+        break;
+      }
+      case 'man-hinh-lcd': {
+        const v = u('vcc', 'gnd');
+        if (v < -0.3) them('loi', `${ten} bị nối ngược nguồn`, 'Chân GND đang cao hơn chân VCC. Màn hình thật sẽ hỏng. Hãy đổi lại hai dây này.', l.id);
+        else if (v > 5.55) them('loi', `${ten} nhận điện áp quá cao`, `Chân VCC đang có ${V(v)}, màn hình này chỉ dùng 5 V.`, l.id);
+        else if (v < LCD_DU) them('canh-bao', `${ten} chưa đủ điện để hiện chữ`, `Giữa VCC và GND có ${V(v)}, màn hình này cần 5 V.${v > 3 ? ' Với ESP32, hãy lấy 5 V ở chân VIN.' : ''}`, l.id);
+        else for (const e of ban.linhKien) if (e.loai === 'esp32' && noiVao.some((d) => d.some(([lk, c]) => lk === e.id && /^(D|TX|RX)/.test(c) && m.cungDiem([lk, c], [l.id, 'sda'])))) them('goi-y', `${ten} dùng 5 V, ${e.ten} dùng 3,3 V`, 'Nhiều người nối thẳng SDA, SCL như vậy và vẫn chạy. Muốn bền lâu, hãy thêm mạch chuyển mức 5 V sang 3,3 V cho hai dây này.', l.id);
         break;
       }
       case 'relay': {

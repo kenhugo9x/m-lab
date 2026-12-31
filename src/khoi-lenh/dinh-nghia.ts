@@ -11,7 +11,8 @@ let boHienTai = 'arduino-uno';
 export const datBo = (bo: string) => { boHienTai = bo; };
 const chan = (viec: ViecChan) => () => dsChan(boHienTai, viec).map((c) => [c, c] as [string, string]);
 const oChan = (viec: ViecChan) => new Blockly.FieldDropdown(chan(viec));
-const MAU = { chinh: 160, ra: 20, vao: 210, cam: 280, cho: 45, song: 190, bt: 250, dongCo: 0 };
+const oDong = () => new Blockly.FieldDropdown([['dòng 1', '0'], ['dòng 2', '1']]);
+const MAU = { chinh: 160, ra: 20, vao: 210, cam: 280, cho: 45, song: 190, bt: 250, dongCo: 0, manHinh: 65 };
 
 type K = Blockly.Block;
 const lenh = (k: K, mau: number, goi: string) => { k.setPreviousStatement(true); k.setNextStatement(true); k.setColour(mau); k.setTooltip(goi); k.setInputsInline(true); };
@@ -36,6 +37,9 @@ Object.assign(Blockly.Blocks, {
   ml_nhiet: { init(this: K) { this.appendDummyInput().appendField(new Blockly.FieldDropdown([['nhiệt độ °C', 'NHIET'], ['độ ẩm %', 'AM']]), 'LOAI').appendField('từ DHT22 ở chân').appendField(oChan('nut'), 'CHAN'); tri(this, 'Number', MAU.cam, 'Nối chân SDA của DHT22 vào chân này.'); } },
   ml_cach: { init(this: K) { this.appendDummyInput().appendField('khoảng cách cm, TRIG').appendField(oChan('ra'), 'TRIG').appendField('ECHO').appendField(oChan('vao'), 'ECHO'); tri(this, 'Number', MAU.cam, 'Đọc cảm biến HC-SR04.'); } },
   ml_servo: { init(this: K) { this.appendValueInput('V').setCheck('Number').appendField('quay servo ở chân').appendField(oChan('ra'), 'CHAN').appendField('tới'); this.appendDummyInput().appendField('độ'); lenh(this, MAU.dongCo, 'Servo quay tới góc này rồi giữ yên, từ 0 đến 180 độ. Nối dây cam của servo vào chân này.'); } },
+  ml_lcd_chu: { init(this: K) { this.appendDummyInput().appendField('LCD').appendField(oDong(), 'DONG').appendField('ghi').appendField(new Blockly.FieldTextInput('Xin chao'), 'CHU'); lenh(this, MAU.manHinh, 'Ghi chữ lên màn hình LCD, tối đa 16 ký tự mỗi dòng. LCD không có chữ có dấu nên M-Lab tự bỏ dấu.'); } },
+  ml_lcd_so: { init(this: K) { this.appendValueInput('V').setCheck(['Number', 'Boolean']).appendField('LCD').appendField(oDong(), 'DONG').appendField('ghi').appendField(new Blockly.FieldTextInput('Nhiet do:'), 'CHU').appendField('kèm số'); lenh(this, MAU.manHinh, 'Ghi chữ kèm một con số lên màn hình LCD.'); } },
+  ml_lcd_xoa: { init(this: K) { this.appendDummyInput().appendField('xóa màn hình LCD'); lenh(this, MAU.manHinh, 'Xóa hết chữ trên màn hình LCD.'); } },
   ml_bt_mo: { init(this: K) { this.appendDummyInput().appendField('bật Bluetooth tên').appendField(new Blockly.FieldTextInput('ESP32 cua toi'), 'TEN'); lenh(this, MAU.bt, 'Để điện thoại tìm thấy và kết nối. Đặt ở phần “làm một lần”.'); } },
   ml_bt_nhan: { init(this: K) { this.appendDummyInput().appendField('Bluetooth vừa nhận chữ').appendField(new Blockly.FieldTextInput('bat'), 'CHU'); tri(this, 'Boolean', MAU.bt, 'Đúng một lần khi điện thoại vừa gửi đúng chữ này. Không phân biệt chữ hoa, chữ thường.'); } },
   ml_bt_gui: { init(this: K) { this.appendDummyInput().appendField('gửi qua Bluetooth').appendField(new Blockly.FieldTextInput('Đã bật đèn'), 'CHU'); lenh(this, MAU.bt, 'Gửi chữ tới điện thoại đang kết nối.'); } },
@@ -58,6 +62,7 @@ export const hopKhoi = (bo: string) => ({
     nhom('Chân vào', MAU.vao, k('ml_nut'), k('ml_doc'), k('ml_analog')),
     nhom('Cảm biến', MAU.cam, k('ml_nhiet', undefined, { CHAN: 'D4' }), k('ml_cach', undefined, bo === 'esp32' ? { TRIG: 'D5', ECHO: 'D18' } : { TRIG: 'D9', ECHO: 'D10' })),
     nhom('Động cơ', MAU.dongCo, k('ml_servo', { V: so(90) }, { CHAN: bo === 'esp32' ? 'D13' : 'D9' })),
+    nhom('Màn hình', MAU.manHinh, k('ml_lcd_chu'), k('ml_lcd_so', { V: so(0) }, { DONG: '1' }), k('ml_lcd_xoa')),
     ...(bo === 'esp32' ? [nhom('WiFi', MAU.song, k('ml_wifi_noi'), k('ml_wifi_phat'), k('ml_web_nut'), k('ml_web_so', { V: so(0) }), k('ml_wifi_xong')), nhom('Bluetooth', MAU.bt, k('ml_bt_mo'), k('ml_bt_nhan'), k('ml_bt_gui'), k('ml_bt_gui_so', { V: so(0) }))] : []),
     nhom('Chờ, ghi', MAU.cho, k('ml_cho', { S: so(0.5) }), k('ml_in'), k('ml_in_so', { V: so(0) })),
     nhom('Nếu, lặp', 120, k('controls_if'), k('controls_ifelse'), k('logic_compare'), k('logic_operation'), k('logic_negate'), k('logic_boolean'), k('controls_repeat_ext', { TIMES: so(5) }), k('controls_whileUntil')),

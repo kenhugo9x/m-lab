@@ -4,7 +4,7 @@ export class LoiMa extends Error { constructor(public dong: number, chu: string)
 export interface Tu { loai: 'ten' | 'so' | 'chu' | 'ky-tu' | 'dau' | 'het'; chu: string; dong: number; so?: number; thuc?: boolean; duoi?: string }
 
 export const THU_VIEN: Record<string, string[]> = {
-  chung: ['Arduino.h', 'DHT.h', 'math.h', 'string.h', 'stdio.h', 'stdlib.h', 'stdint.h', 'Adafruit_Sensor.h', 'Servo.h'],
+  chung: ['Arduino.h', 'DHT.h', 'math.h', 'string.h', 'stdio.h', 'stdlib.h', 'stdint.h', 'Adafruit_Sensor.h', 'Servo.h', 'Wire.h', 'LiquidCrystal_I2C.h'],
   esp32: ['WiFi.h', 'WebServer.h', 'BluetoothSerial.h', 'ESP32Servo.h'],
 };
 const DAU = ['<<=', '>>=', '...', '::', '->', '++', '--', '<<', '>>', '<=', '>=', '==', '!=', '&&', '||', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', ...'+-*/%=<>!&|^~?:;,.(){}[]'];
@@ -13,7 +13,8 @@ const THOAT: Record<string, string> = { n: '\n', t: '\t', r: '\r', '0': '\0', '\
 function tachDong(ma: string, dong: number, ra: Tu[]) {
   let i = 0;
   const loi = (c: string) => { throw new LoiMa(dong, c); };
-  const thoat = () => { const c = ma[++i]; i++; if (c === 'x') { const m = /^[0-9a-f]{1,2}/i.exec(ma.slice(i)); if (!m) loi('Sau \\x phải là số hệ 16.'); i += m![0].length; return String.fromCharCode(parseInt(m![0], 16)); } return THOAT[c] ?? c; };
+  const byte = (n: number) => String.fromCharCode(n > 127 ? 0xf700 + n : n);
+  const thoat = () => { const bat = /^[0-7]{1,3}/.exec(ma.slice(i + 1, i + 4)); if (bat) { i += 1 + bat[0].length; return byte(parseInt(bat[0], 8) & 255); } const c = ma[++i]; i++; if (c === 'x') { const m = /^[0-9a-f]{1,2}/i.exec(ma.slice(i)); if (!m) loi('Sau \\x phải là số hệ 16.'); i += m![0].length; return byte(parseInt(m![0], 16)); } return THOAT[c] ?? c; };
   while (i < ma.length) {
     const c = ma[i];
     if (c === '\n') { dong++; i++; continue; }
@@ -30,7 +31,7 @@ function tachDong(ma: string, dong: number, ra: Tu[]) {
       let s = ''; i++;
       while (ma[i] !== c) { if (i >= ma.length || ma[i] === '\n') loi(c === '"' ? 'Chuỗi chữ thiếu dấu " ở cuối.' : "Ký tự thiếu dấu ' ở cuối."); if (ma[i] === '\\') s += thoat(); else s += ma[i++]; }
       i++;
-      if (c === "'" && (s.length !== 1 || s > '\x7f')) loi("Trong dấu ' ' chỉ được có một ký tự không dấu. Chuỗi chữ thì dùng dấu \" \".");
+      if (c === "'" && (s.length !== 1 || (s > '\x7f' && !/[\uf780-\uf7ff]/.test(s)))) loi("Trong dấu ' ' chỉ được có một ký tự không dấu. Chuỗi chữ thì dùng dấu \" \".");
       const cu = ra[ra.length - 1];
       if (c === '"' && cu?.loai === 'chu') cu.chu += s; else ra.push({ loai: c === '"' ? 'chu' : 'ky-tu', chu: s, dong });
       continue;
@@ -87,6 +88,7 @@ export function tachTu(ma: string, bo: string): { tu: Tu[]; thuVien: Set<string>
       const t = /^[<"]([^>"]+)[>"]$/.exec(phan)?.[1];
       if (!t) loi('Dòng #include phải có dạng #include <TenThuVien.h>.');
       const co = [...THU_VIEN.chung, ...(esp ? THU_VIEN.esp32 : [])];
+      if (t === 'LiquidCrystal.h') loi('M-Lab có màn hình LCD loại I2C 4 chân. Hãy dùng #include <LiquidCrystal_I2C.h>. Loại 16 chân (LiquidCrystal.h) chưa có.');
       if (!co.includes(t!)) loi(THU_VIEN.esp32.includes(t!) ? `Thư viện ${t} chỉ dùng được với ESP32, không có trên Arduino Uno.` : `M-Lab chưa mô phỏng thư viện ${t}. Hiện hỗ trợ: ${co.filter((x) => !/^(math|string|std)/.test(x)).join(', ')}.`);
       thuVien.add(t!);
     } else if (lenh === 'define') {

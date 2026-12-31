@@ -10,7 +10,8 @@ export const laChu = (k: Kieu) => k.k === 'String' || k.k === 'cstr' || (k.k ===
 export const o = (k: Kieu['k'], v: any): O => ({ k: { k } as Kieu, v });
 
 const maHoa = new TextEncoder(), giaiMa = new TextDecoder();
-export const sangByte = (s: string) => { let r = ''; for (const b of maHoa.encode(s)) r += String.fromCharCode(b); return r; };
+/** Ký tự viết kiểu \xDF trong mã là đúng một byte, được giữ ở vùng U+F780–U+F7FF */
+export const sangByte = (s: string): string => { if (/[\uf780-\uf7ff]/.test(s)) return s.split(/([\uf780-\uf7ff])/).map((x) => (/[\uf780-\uf7ff]/.test(x) ? String.fromCharCode(x.charCodeAt(0) & 255) : sangByte(x))).join(''); let r = ''; for (const b of maHoa.encode(s)) r += String.fromCharCode(b); return r; };
 export const tuByte = (s: string) => giaiMa.decode(Uint8Array.from(s, (c) => c.charCodeAt(0)));
 
 export function tenKieu(k: Kieu): string {
