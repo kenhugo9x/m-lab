@@ -14,7 +14,8 @@
 
 - Bấm Chạy để tính điện áp, dòng điện, công suất (ngspice) và báo lỗi đấu nối bằng tiếng Việt.
 - Báo thiếu điện trở cho LED, đấu ngược cực, nối sai vị trí, chỗ còn hở. Bảng số đo có V, A, Ω, W.
-- 16 bài mẫu mở sẵn để thử.
+- Ngắt (attachInterrupt): chân đổi mức là xử lý ngay, kể cả lúc chương trình đang chờ.
+- 17 bài mẫu mở sẵn để thử.
 - Lập trình Arduino Uno, ESP32 bằng khối lệnh, xuất mã cho Arduino IDE.
 - Viết mã C++ ngay trong ứng dụng, chạy không cần mạng: các lệnh Arduino thường dùng, String, mảng, struct, hàm, Serial, thư viện DHT. Lỗi được báo bằng tiếng Việt kèm số dòng.
 - WiFi cho ESP32: nối router ảo hoặc tự phát WiFi, mở máy chủ web; thử bằng điện thoại ảo trong bảng Kết quả. Có khối lệnh và mã C++.
@@ -28,7 +29,7 @@
 
 Tụ điện nạp, xả theo thời gian thật (phương pháp SDIRK2), có biểu đồ điện áp.
 
-Giới hạn: Bluetooth là loại cổ điển (BluetoothSerial), chưa có BLE. WiFi, Bluetooth của ESP32 là sóng ảo trong ứng dụng (một router ảo, hoặc ESP32 tự phát), không nối ra mạng thật; chưa có HTTPClient, MQTT. Mã C++ được ứng dụng tự đọc và chạy (không biên dịch), chưa có con trỏ, class tự viết, ngắt, LCD loại 16 chân.
+Giới hạn: Bluetooth là loại cổ điển (BluetoothSerial), chưa có BLE. WiFi, Bluetooth của ESP32 là sóng ảo trong ứng dụng (một router ảo, hoặc ESP32 tự phát), không nối ra mạng thật; chưa có HTTPClient, MQTT. Mã C++ được ứng dụng tự đọc và chạy (không biên dịch), chưa có con trỏ, class tự viết, LCD loại 16 chân.
 
 Chưa có: robot 3D, cơ khí, tự động hóa, danh sách vật tư.
 

@@ -126,9 +126,13 @@ export function kiem(ct: ChuongTrinhCpp, bo: string): { loi: Loi[]; nhac: Loi[] 
           soTs(`${h.ten}()`, f.n, b.ts.length, f.mau, b.dong);
           const c = tenChan(b.ts[0]);
           if (h.ten === 'pinMode' || h.ten === 'ledcAttach') { if (c) chanRa.add(c); else chanLa = true; } else if (h.ten === 'digitalWrite') { if (c && !chanGhi.has(c)) chanGhi.set(c, b.dong); }
+          const ng = h.ten === 'attachInterrupt' && b.ts[1].t === 'ten' ? nha.get(b.ts[1].ten)?.find((x) => x.than) : null;
+          if (h.ten === 'attachInterrupt' && !ng) return bao(b.dong, 'Giá trị thứ hai của attachInterrupt phải là tên một hàm bạn đã viết, không có dấu ngoặc ( ).');
+          if (ng && (ng.ts.length || ng.tra.k !== 'void')) return bao(b.dong, `Hàm ngắt phải viết là void ${ng.ten}(), không nhận giá trị trong ngoặc.`);
+          if (ng && JSON.stringify(ng.than).includes('"ten":"Serial"')) nhac.push({ dong: ng.dong, chu: `Hàm ngắt ${ng.ten}() đang dùng Serial. Trên bo thật dễ bị treo. Nên chỉ đổi một biến ở đây, rồi in ra trong loop().` });
           if (h.ten === 'tone') coTone = true; else if (h.ten === 'analogWrite' && (c === '3' || c === '11')) pwm311 ||= b.dong;
           if (h.ten.startsWith('bit') && h.ten.length > 3 && h.ten !== 'bitRead') sua(b.ts[0]);
-          return ['F'].includes(h.ten) ? { k: 'cstr' } : ['pinMode', 'digitalWrite', 'analogWrite', 'tone', 'noTone', 'delay', 'delayMicroseconds', 'randomSeed', 'yield'].includes(h.ten) ? { k: 'void' } : ['sqrt', 'pow', 'sin', 'cos'].includes(h.ten) ? { k: bo === 'esp32' ? 'f64' : 'f32' } : null;
+          return ['F'].includes(h.ten) ? { k: 'cstr' } : ['pinMode', 'digitalWrite', 'analogWrite', 'tone', 'noTone', 'attachInterrupt', 'detachInterrupt', 'noInterrupts', 'interrupts', 'delay', 'delayMicroseconds', 'randomSeed', 'yield'].includes(h.ten) ? { k: 'void' } : ['sqrt', 'pow', 'sin', 'cos'].includes(h.ten) ? { k: bo === 'esp32' ? 'f64' : 'f32' } : null;
         }
         if (Object.hasOwn(CHUA_CO, h.ten)) return bao(b.dong, `M-Lab chưa mô phỏng ${CHUA_CO[h.ten]}.`);
         return bao(b.dong, f ? `Hàm ${h.ten}() chỉ có trên ESP32, không có trên Arduino Uno.` : `Không có hàm nào tên “${h.ten}”.${ganGiong(h.ten, [...nha.keys(), ...Object.keys(HAM)])}`);

@@ -5,8 +5,8 @@ import { cheDoChan, chuoi, moiKhoi, oCon as con, thanChuongTrinh } from './thong
 
 const CAM = new Set('int float if else for while do return void setup loop delay random pow max min dht cach true false new delete class this switch case break default char long short bool double const static map abs round sq sin cos tan log exp'.split(' '));
 
-/** Chương trình khối có dùng WiFi, Bluetooth, servo, LCD, còi thì được chạy qua mã C++ tạo ra từ nó, để giống hệt trên bo thật. */
-export const canMa = (ct?: ChuongTrinh) => [...moiKhoi(thanChuongTrinh(ct))].some((k) => /^ml_(wifi|web|bt|servo|lcd|coi)/.test(k.type));
+/** Chương trình khối có dùng WiFi, Bluetooth, servo, LCD, còi, ngắt thì được chạy qua mã C++ tạo ra từ nó, để giống hệt trên bo thật. */
+export const canMa = (ct?: ChuongTrinh) => [...moiKhoi(thanChuongTrinh(ct))].some((k) => /^ml_(wifi|web|bt|servo|lcd|coi|ngat)/.test(k.type));
 const html = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** Đổi khối lệnh sang mã C++ cho Arduino IDE, cùng ý nghĩa với phần mô phỏng. */
@@ -15,7 +15,7 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
   const ten = new Map<string, string>();
   for (const v of ct?.variables ?? []) {
     let t = khongDau(v.name).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'bien';
-    if (/^\d/.test(t) || CAM.has(t) || /^(i|dht|cach|servo|lcd)\d*$/.test(t)) t = `b_${t}`;
+    if (/^\d/.test(t) || CAM.has(t) || /^(i|dht|cach|servo|lcd|ngat)\d*$/.test(t)) t = `b_${t}`;
     const g = t; let i = 2; while ([...ten.values()].includes(t)) t = `${g}_${i++}`;
     ten.set(v.id, t);
   }
@@ -54,6 +54,7 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
     }
   };
   let vong = 0;
+  const hamNgat: string[] = [];
   const lam = (dau: Khoi | undefined, l: string): string => [...chuoi(dau)].map((k) => {
     const f = k.fields ?? {}, a = (t: string) => tri(con(k, t)), than = (t: string) => lam(con(k, t), `${l}  `);
     const hang = (t: string) => { const c = con(k, t); return !c ? 0 : c.type === 'math_number' ? Number(c.fields!.NUM) : null; };
@@ -66,6 +67,11 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
       case 'ml_lcd_so': return `${l}ghiLcd(${f.DONG}, String(${chuLcd(`${f.CHU} `)}) + soGon(${a('V')}));\n`;
       case 'ml_lcd_xoa': return `${l}lcd.clear();\n`;
       case 'ml_coi_not': case 'ml_coi_hz': { const h = hang('S'); return `${l}phatTieng(${soChan(f.CHAN)}, ${k.type === 'ml_coi_not' ? f.NOT : `(int)${a('HZ')}`}, ${h !== null ? Math.round(Math.max(0, h) * 1000) : `(unsigned long)fmax(0.0, ${a('S')} * 1000.0)`});\n`; }
+      case 'ml_ngat': {
+        const nhan = f.KIEU === 'NHAN', ten = `ngat${hamNgat.push('')}`, i = hamNgat.length - 1, c = soChan(f.CHAN);
+        hamNgat[i] = `void ${bo === 'esp32' ? 'IRAM_ATTR ' : ''}${ten}() {\n${nhan ? '  // Bỏ qua các lần nảy của nút trong 0,2 giây\n  static unsigned long truoc = 0;\n  if (millis() - truoc < 200) return;\n  truoc = millis();\n' : ''}${lam(con(k, 'DO'), '  ')}}\n`;
+        return `${l}attachInterrupt(digitalPinToInterrupt(${c}), ${ten}, ${f.KIEU === 'LEN' ? 'RISING' : 'FALLING'});\n`;
+      }
       case 'ml_in': return `${l}Serial.println(${chu(f.CHU)});\n`;
       case 'ml_in_so': return `${l}Serial.print(${chu(`${f.CHU} `)});\n${l}Serial.println(${a('V')});\n`;
       case 'ml_wifi_noi': return `${l}noiWiFi(${chu(f.TEN)}, ${chu(f.MK)});\n`;
@@ -105,7 +111,7 @@ void ghiLcd(int dong, String chu) {
 ${tatCa.some((k) => k.type === 'ml_lcd_so') ? '\n// Số tròn thì không ghi phần lẻ\nString soGon(float so) {\n  return String(so, so == (long)so ? 0 : 1);\n}\n' : ''}`);
   if (coWifi) phan.push(`#include <WiFi.h>\n${coWeb ? '#include <WebServer.h>\nWebServer mayChu(80);\n' : ''}`);
   if (coBt) phan.push(`#include <BluetoothSerial.h>\nBluetoothSerial SerialBT;\nString chuNhan = "";\n${tatCa.some((k) => k.type === 'ml_bt_nhan') ? '\n// Đúng một lần khi điện thoại vừa gửi đúng chữ này\nbool nhanChu(const char* chu) {\n  if (SerialBT.available()) {\n    chuNhan = SerialBT.readStringUntil(\'\\n\');\n    chuNhan.trim();\n  }\n  if (!chuNhan.equalsIgnoreCase(chu)) return false;\n  chuNhan = "";\n  return true;\n}\n' : ''}`);
-  if (dung.size) phan.push([...dung].map((id) => `float ${ten.get(id)} = 0;\n`).join(''));
+  if (dung.size) phan.push([...dung].map((id) => `${hamNgat.length ? 'volatile ' : ''}float ${ten.get(id)} = 0;\n`).join(''));
   if (cd.cach.length) phan.push('// Trả về khoảng cách theo cm, hoặc nan nếu không đọc được\nfloat doKhoangCach(int trig, int echo) {\n  digitalWrite(trig, LOW);\n  delayMicroseconds(2);\n  digitalWrite(trig, HIGH);\n  delayMicroseconds(10);\n  digitalWrite(trig, LOW);\n  unsigned long t = pulseIn(echo, HIGH, 30000);\n  return t == 0 ? NAN : t / 58.0;\n}\n');
   if (coWeb) {
     const trang = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ESP32</title><style>body{font-family:sans-serif;margin:16px;text-align:center}button{display:block;width:100%;padding:16px;margin:10px 0;font-size:18px;border:0;border-radius:10px;background:#1f6f5c;color:#fff}p{font-size:18px}</style></head><body><h2>ESP32</h2>${soWeb.map((t, i) => `<p>${html(t)}: <b id="s${i}">...</b></p>`).join('')}${nutWeb.map((t, i) => `<button onclick="fetch('/bam?n=${i}')">${html(t)}</button>`).join('')}${soWeb.length ? `<script>function doc(){fetch('/so').then(r=>r.text()).then(t=>t.split('\\n').forEach((x,i)=>{var o=document.getElementById('s'+i);if(o)o.textContent=x}))}doc();setInterval(doc,1000)</script>` : ''}</body></html>`;
@@ -121,6 +127,7 @@ void guiTrang() {\n  mayChu.send(200, "text/html; charset=utf-8", TRANG);\n}\n${
     ...cd.ra.map((c) => `  pinMode(${soChan(c)}, OUTPUT);\n`), ...cd.vao.map((c) => `  pinMode(${soChan(c)}, INPUT);\n`),
     ...cd.keoLen.filter((c) => !cd.nhiet.includes(c)).map((c) => `  pinMode(${soChan(c)}, INPUT_PULLUP);\n`), ...cd.nhiet.map((c) => `  dht${soChan(c)}.begin();\n`), ...servo.map((c) => `  servo${c}.attach(${c});\n`), ...(coLcd ? ['  lcd.init();\n  lcd.backlight();\n'] : []),
   ].join('');
+  if (hamNgat.length) phan.push(`// Chạy ngay khi chân đổi mức, chen ngang chương trình chính\n${hamNgat.join('\n')}`);
   phan.push(`void setup() {\n${coIn ? `  Serial.begin(${bo === 'esp32' ? 115200 : 9600});\n` : ''}${datChan}${coWeb ? `  mayChu.on("/", guiTrang);\n${nutWeb.length ? '  mayChu.on("/bam", nhanBam);\n' : ''}${soWeb.length ? '  mayChu.on("/so", guiSo);\n' : ''}` : ''}${dau}}\n`, `void loop() {\n${phucVu('  ')}${lap}}\n`);
   return phan.join('\n');
 }

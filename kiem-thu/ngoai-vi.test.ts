@@ -167,3 +167,52 @@ describe('Còi và tone', () => {
     const ma = maArduino(b.linhKien[0].chuongTrinh, 'arduino-uno'); expect(ma).toContain('phatTieng(8, 262, 400);'); expect(ma).toContain('tone(chan, hz);');
   });
 });
+
+describe('Ngắt', () => {
+  const NUT = ['U.D2 N.1t', 'N.2t U.GND1'];
+  const may = (dau: string, setup: string, loop = '', bo = 'arduino-uno', noi = NUT, them: LK[] = []) => new MayChay(ban([['U', bo, {}, `${dau}\nvoid setup() { Serial.begin(9600); ${setup} }\nvoid loop() { ${loop} }`], ['N', 'nut-nhan'], ...them], ...noi), tinh);
+  const nhan = async (m: MayChay, giu = 60, nghi = 60) => { m.giuNut('N', true); await troi(m, giu); m.giuNut('N', false); await troi(m, nghi); };
+  const DEM = 'volatile int n = 0; void dem() { n++; }';
+  it('chạy ngay cả khi đang delay dài, delay vẫn đủ thời gian', async () => {
+    const m = may('volatile unsigned long luc = 0; void nut() { luc = millis(); digitalWrite(8, HIGH); }', 'pinMode(8, OUTPUT); pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), nut, FALLING); delay(3000); Serial.println(luc); Serial.println(millis());', '', 'arduino-uno', [...NUT, 'U.D8 R.1', 'R.2 U.GND1'], [['R', 'dien-tro']]);
+    await troi(m, 1000); expect(m.kq.ap['U/D8']).toBeLessThan(0.1); await nhan(m, 100); expect(m.kq.ap['U/D8']).toBeGreaterThan(4); expect(chu(m)).toEqual([]);
+    await troi(m, 2200); const [a, b] = chu(m).map(Number); expect(a).toBeGreaterThanOrEqual(1000); expect(a).toBeLessThanOrEqual(1060); expect(b).toBeGreaterThanOrEqual(3000); expect(b).toBeLessThan(3030);
+  });
+  it('đúng kiểu: FALLING, RISING mỗi lần nhấn một lần, CHANGE hai lần, LOW chạy liên tục lúc giữ', async () => {
+    for (const [k, dung] of [['FALLING', 3], ['RISING', 3], ['CHANGE', 6]] as const) { const m = may(DEM, `pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), dem, ${k});`, 'delay(100); Serial.println(n);'); await troi(m, 100); for (let i = 0; i < 3; i++) await nhan(m); await troi(m, 200); expect(chu(m).at(-1), k).toBe(String(dung)); }
+    const m = may(DEM, 'pinMode(2, INPUT_PULLUP); attachInterrupt(0, dem, LOW);', 'delay(100); Serial.println(n);'); await troi(m, 300); expect(chu(m).at(-1)).toBe('0'); await nhan(m, 200, 200); expect(Number(chu(m).at(-1))).toBeGreaterThan(5);
+  });
+  it('detachInterrupt thôi đếm; noInterrupts giữ lại, interrupts thì xử lý', async () => {
+    const m = may(DEM, 'pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), dem, FALLING); delay(500); detachInterrupt(digitalPinToInterrupt(2)); delay(500); Serial.println(n);'); await troi(m, 200); await nhan(m); await troi(m, 300); await nhan(m); await troi(m, 500); expect(chu(m)).toEqual(['1']);
+    const k = may(DEM, 'pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), dem, FALLING); noInterrupts(); delay(600); Serial.println(n); interrupts(); delay(1); Serial.println(n);'); await troi(k, 200); await nhan(k); await nhan(k); await troi(k, 500); expect(chu(k)).toEqual(['0', '1']);
+  });
+  it('ESP32 dùng được chân bất kỳ, IRAM_ATTR; hai ngắt riêng nhau', async () => {
+    const m = may('volatile int a = 0, b = 0; void IRAM_ATTR fa() { a++; } void IRAM_ATTR fb() { b++; }', 'pinMode(27, INPUT_PULLUP); pinMode(26, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(27), fa, FALLING); attachInterrupt(26, fb, CHANGE);', 'delay(100); Serial.printf("%d %d\\n", a, b);', 'esp32', ['U.D27 N.1t', 'N.2t U.GND1', 'U.D26 M.1t', 'M.2t U.GND1'], [['M', 'nut-nhan']]);
+    await troi(m, 200); await nhan(m); m.giuNut('M', true); await troi(m, 60); m.giuNut('M', false); await troi(m, 300); expect(chu(m).at(-1)).toBe('1 2');
+  });
+  it('hai bo nối nhau: bo này nháy chân, bo kia đếm đủ từng xung', async () => {
+    const m = new MayChay(ban([['U', 'arduino-uno', {}, `${DEM}\nvoid setup() { Serial.begin(9600); pinMode(2, INPUT); attachInterrupt(digitalPinToInterrupt(2), dem, RISING); }\nvoid loop() { delay(1500); Serial.println(n); }`], ['P', 'arduino-uno', {}, 'void setup() { pinMode(7, OUTPUT); delay(200); for (int i = 0; i < 20; i++) { digitalWrite(7, HIGH); delay(5); digitalWrite(7, LOW); delay(5); } }\nvoid loop() {}']], 'P.D7 U.D2', 'P.GND1 U.GND1'), tinh);
+    await troi(m, 1600); expect(chu(m)).toEqual(['20']);
+  });
+  it('hàm ngắt đọc chân thấy đúng mức lúc xảy ra, micros đo đúng độ dài xung', async () => {
+    const m = new MayChay(ban([['U', 'arduino-uno', {}, 'volatile unsigned long a = 0, dai = 0; void do_() { if (digitalRead(2)) a = micros(); else dai = micros() - a; }\nvoid setup() { Serial.begin(9600); pinMode(2, INPUT); attachInterrupt(digitalPinToInterrupt(2), do_, CHANGE); delay(500); Serial.println(dai); }\nvoid loop() {}'], ['P', 'arduino-uno', {}, 'void setup() { pinMode(7, OUTPUT); delay(203); digitalWrite(7, HIGH); delay(7); digitalWrite(7, LOW); }\nvoid loop() {}']], 'P.D7 U.D2', 'P.GND1 U.GND1'), tinh);
+    await troi(m, 600); expect(Math.abs(Number(chu(m)[0]) - 7000)).toBeLessThan(50);
+  });
+  it('không gọi attachInterrupt thì hàm không tự chạy', async () => {
+    const m = may(DEM, 'pinMode(2, INPUT_PULLUP);', 'delay(100); Serial.println(n);'); await troi(m, 100); await nhan(m); await troi(m, 200); expect(chu(m).at(-1)).toBe('0');
+  });
+  it('dùng sai thì nói rõ', async () => {
+    const chay1 = async (dau: string, setup: string, bo = 'arduino-uno') => { const m = may(dau, setup, '', bo); await troi(m, 60); await nhan(m); return m.bao.map((b) => `${b.tieuDe} ${b.chiTiet}`).join(); };
+    expect(await chay1(DEM, 'attachInterrupt(digitalPinToInterrupt(8), dem, FALLING);')).toContain('chỉ có chân 2 và 3');
+    expect(await chay1(DEM, 'attachInterrupt(2, dem, FALLING);')).toContain('digitalPinToInterrupt(2)');
+    expect(await chay1('void x() { delay(10); }', 'pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), x, FALLING);')).toContain('bên trong phần ngắt');
+    expect(await chay1('void x() { while (true) {} }', 'pinMode(2, INPUT_PULLUP); attachInterrupt(digitalPinToInterrupt(2), x, FALLING);')).toContain('Hàm ngắt chạy mãi');
+    expect(loi(`${DEM}\nvoid setup() { attachInterrupt(0, dem(), FALLING); }\nvoid loop() {}`)).not.toBe('');
+    expect(bienDich('void x() { Serial.println("a"); }\nvoid setup() { Serial.begin(9600); attachInterrupt(0, x, FALLING); }\nvoid loop() {}', 'arduino-uno').nhac.map((n) => n.chu).join()).toContain('đang dùng Serial');
+  });
+  it('bài mẫu: nhấn là đèn xanh đổi ngay trong lúc đèn đỏ đang chờ; mã sinh ra đúng', async () => {
+    const b = mau('Nút nhấn bằng ngắt'), m = new MayChay(b, tinh), xanh = () => m.kq.lk.led2.i > 0.003; await troi(m, 500); expect(xanh()).toBe(false); expect(m.kq.lk.led1.i).toBeGreaterThan(0.003);
+    m.giuNut('nn1', true); await troi(m, 60); expect(xanh()).toBe(true); m.giuNut('nn1', false); await troi(m, 300); expect(xanh()).toBe(true); m.giuNut('nn1', true); await troi(m, 60); expect(xanh()).toBe(false); expect(m.bao).toEqual([]);
+    const ma = maArduino(b.linhKien[0].chuongTrinh, 'arduino-uno'); expect(ma).toContain('attachInterrupt(digitalPinToInterrupt(2), ngat1, FALLING);'); expect(ma).toContain('volatile float'); expect(bienDich(ma, 'arduino-uno').loi).toEqual([]);
+  });
+});

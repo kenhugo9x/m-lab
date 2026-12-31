@@ -120,6 +120,19 @@ export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [
     ], ['bz1', 'duong', 'u1', 'D8', CAM], ['bz1', 'am', 'u1', 'GND1', DEN]),
   },
   {
+    ten: 'Mẫu: Nút nhấn bằng ngắt', moTa: 'Đèn đỏ nháy, mỗi lần chờ 2 giây. Nhấn nút thì đèn xanh đổi ngay, không phải đợi hết 2 giây.',
+    tao: () => {
+      const v = { VAR: { id: 'bat' } }, doc = { block: { type: 'variables_get', fields: v } }, so1 = (NUM: number) => ({ block: { type: 'math_number', fields: { NUM } } });
+      return ban([
+        ['U1', 'arduino-uno', 0, 190, {}, { ...chuongTrinhDau([{ type: 'ml_ngat', fields: { CHAN: 'D2', KIEU: 'NHAN' }, inputs: { DO: noi(
+          { type: 'variables_set', fields: v, inputs: { VALUE: { block: { type: 'math_arithmetic', fields: { OP: 'MINUS' }, inputs: { A: so1(1), B: doc } } } } },
+          { type: 'controls_ifelse', inputs: { IF0: { block: { type: 'logic_compare', fields: { OP: 'EQ' }, inputs: { A: doc, B: so1(1) } } }, DO0: noi(ghi('D8', 'BAT')), ELSE: noi(ghi('D8', 'TAT')) } }) } }],
+        ghi('D13', 'BAT'), cho(2), ghi('D13', 'TAT'), cho(2)), variables: [{ name: 'bat', id: 'bat' }] }],
+        ['R1', 'dien-tro', -40, 100], ['LED1', 'led', 60, 0], ['R2', 'dien-tro', 150, 100], ['LED2', 'led', 240, 0, { mau: 'green' }], ['NN1', 'nut-nhan', 320, 80],
+      ], ['u1', 'D13', 'r1', '1', CAM], ['r1', '2', 'led1', 'duong', CAM], ['led1', 'am', 'u1', 'GND1', DEN], ['u1', 'D8', 'r2', '1', XANH], ['r2', '2', 'led2', 'duong', XANH], ['led2', 'am', 'u1', 'GND1', DEN], ['u1', 'D2', 'nn1', '1t', CAM], ['nn1', '2t', 'u1', 'GND1', DEN]);
+    },
+  },
+  {
     ten: 'Mẫu: Bật đèn bằng điện thoại qua WiFi', moTa: 'ESP32 nối WiFi ảo và mở một trang web có hai nút. Bấm Chạy rồi mở bảng Kết quả để dùng điện thoại ảo.',
     tao: () => ban([
       ['U1', 'esp32', 0, 0, {}, chuongTrinhDau([{ type: 'ml_wifi_noi', fields: { TEN: ROUTER.ten, MK: ROUTER.matKhau } }],

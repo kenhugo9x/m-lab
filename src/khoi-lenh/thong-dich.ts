@@ -14,7 +14,12 @@ export type Cong = 'serial' | 'bt';
 export type Lenh = Hoi | { cho: number } | { nhip: true } | { ghi: string; muc: number; hz?: number } | { in: string; cong?: Cong; noi?: true }
   /** Phát tiếng ở một chân: 0 Hz là tắt, `ms` là 0 thì kêu mãi. `noi`: chờ tiếng trước xong mới phát (ESP32) */
   | { tone: string; hz: number; ms: number; noi?: boolean }
+  /** Đặt ngắt: khi chân đổi mức thì chạy `ham` ngay, kể cả đang chờ. `kieu` null là bỏ ngắt */
+  | { ngat: string; kieu: KieuNgat | null; ham?: () => Generator<Lenh, unknown, any> }
+  /** Tạm khóa hoặc mở lại mọi ngắt */
+  | { khoaNgat: boolean }
   | { cheDo: string; kieu: 'ra' | 'vao' | 'keo' | 'keo-xuong'; muc: number };
+export type KieuNgat = 'len' | 'xuong' | 'doi' | 'thap' | 'cao';
 export type Chay = Generator<Lenh, void, any>;
 
 export const thanChuongTrinh = (ct?: ChuongTrinh) => ct?.blocks?.blocks?.find((k) => k.type === 'ml_chinh');
@@ -36,7 +41,8 @@ export function cheDoChan(ct?: ChuongTrinh): CheDo {
     const c = k.fields?.CHAN;
     if (k.type === 'ml_ghi' || k.type === 'ml_manh') t.ra.add(c);
     else if (k.type === 'ml_doc' || k.type === 'ml_analog') t.vao.add(c);
-    else if (k.type === 'ml_nut') t.keoLen.add(c);
+    else if (k.type === 'ml_nut' || (k.type === 'ml_ngat' && k.fields?.KIEU === 'NHAN')) t.keoLen.add(c);
+    else if (k.type === 'ml_ngat') t.vao.add(c);
     else if (k.type === 'ml_nhiet') t.nhiet.add(c);
     else if (k.type === 'ml_cach') cach.set(`${k.fields!.TRIG}/${k.fields!.ECHO}`, [k.fields!.TRIG, k.fields!.ECHO]);
   }

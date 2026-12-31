@@ -1,11 +1,11 @@
-import type { GoiLcd, Lenh as LenhMay } from '../thong-dich';
+import type { GoiLcd, KieuNgat, Lenh as LenhMay } from '../thong-dich';
 import { chanTuSo } from '../chan';
 import { WL } from '../../tinh-toan/song';
 import { PhepTinh, dinhDang, laChu, laSo, o, sangByte, tenKieu, tuByte, type O } from './gia-tri';
 import { LoiMa } from './tach-tu';
 
 /** Những gì một hàm có sẵn cần biết về chương trình đang chạy */
-export interface Canh { t: PhepTinh; wifi: boolean; bt: { mo: boolean; cho: number }; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, { bit: number; hz: number }>; /** Chân đang do thư viện Servo điều khiển */ servo: Set<string>; /** Hai chân I2C đang dùng */ i2c: { sda: string; scl: string } | null; /** Chân đang phát tiếng, và lúc hết (ms) */ tone: { chan: string; het: number } | null; serial: { mo: boolean; cho: number }; diaI2c?: number; goi(ham: O, ts: O[]): Gen<O> }
+export interface Canh { t: PhepTinh; wifi: boolean; bt: { mo: boolean; cho: number }; bo: string; dong: number; chan: Map<string, 'ra' | 'vao' | 'keo' | 'keo-xuong'>; muc: Map<string, number>; pwm: Map<string, { bit: number; hz: number }>; /** Chân đang do thư viện Servo điều khiển */ servo: Set<string>; /** Hai chân I2C đang dùng */ i2c: { sda: string; scl: string } | null; /** Chân đang phát tiếng, và lúc hết (ms) */ tone: { chan: string; het: number } | null; serial: { mo: boolean; cho: number }; diaI2c?: number; /** Đang chạy trong hàm ngắt */ trongNgat?: boolean; goi(ham: O, ts: O[]): Gen<O> }
 export type Gen<T> = Generator<LenhMay, T, any>;
 export interface HamCoSan { n: [number, number]; chay(c: Canh, ts: O[]): Gen<O> | O; bo?: 'esp32' | 'arduino-uno'; mau: string }
 
@@ -29,7 +29,7 @@ const HTTP = { HTTP_ANY: 0, HTTP_GET: 1, HTTP_POST: 2, HTTP_PUT: 3, HTTP_DELETE:
 export const INPUT = 0, OUTPUT = 1, PULLUP = 2, PULLDOWN = 9;
 export function hangSo(bo: string, thuVien = new Set<string>()): Record<string, O> {
   const esp = bo === 'esp32', INT = esp ? 'i32' : 'i16', T = esp ? 'f64' : 'f32';
-  const nguyen: Record<string, number> = { HIGH: 1, LOW: 0, INPUT, OUTPUT, INPUT_PULLUP: PULLUP, ...(esp && { INPUT_PULLDOWN: PULLDOWN }), LED_BUILTIN: esp ? 2 : 13, DEC: 10, HEX: 16, OCT: 8, BIN: 2, DHT11: 11, DHT12: 12, DHT21: 21, AM2301: 21, DHT22: 22, AM2302: 22, INT_MAX: esp ? 2147483647 : 32767, RAND_MAX: esp ? 2147483647 : 32767 };
+  const nguyen: Record<string, number> = { HIGH: 1, LOW: 0, INPUT, OUTPUT, INPUT_PULLUP: PULLUP, ...(esp && { INPUT_PULLDOWN: PULLDOWN }), LED_BUILTIN: esp ? 2 : 13, DEC: 10, HEX: 16, OCT: 8, BIN: 2, ...(esp ? { RISING: 1, FALLING: 2, CHANGE: 3, ONLOW: 4, ONHIGH: 5 } : { CHANGE: 1, FALLING: 2, RISING: 3 }), DHT11: 11, DHT12: 12, DHT21: 21, AM2301: 21, DHT22: 22, AM2302: 22, INT_MAX: esp ? 2147483647 : 32767, RAND_MAX: esp ? 2147483647 : 32767 };
   (esp ? [36, , , 39, 32, 33, 34, 35] : [14, 15, 16, 17, 18, 19]).forEach((n, i) => { if (n !== undefined) nguyen[`A${i}`] = n; });
   if (esp && thuVien.has('WiFi.h')) Object.assign(nguyen, WL, { WIFI_OFF: 0, WIFI_STA: 1, WIFI_AP: 2, WIFI_AP_STA: 3 });
   // Tên nốt trong tệp pitches.h của Arduino: NOTE_A4 là nốt La 440 Hz, chữ S là thăng
@@ -48,6 +48,14 @@ const ghiMang = (c: Canh, dich: O, s: string) => {
 };
 const docSo = (s: string) => Number(/^\s*[+-]?\d+/.exec(s)?.[0] ?? 0);
 const docThuc = (s: string) => Number(/^\s*[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s)?.[0] ?? 0);
+
+/** Uno đánh số ngắt riêng: 0 là chân 2, 1 là chân 3 */
+function chanNgat(c: Canh, x: O): string {
+  const n = so(c, x);
+  if (c.bo === 'esp32') return layChan(c, x);
+  if (n !== 0 && n !== 1) throw new LoiMa(c.dong, n === 2 || n === 3 ? `Hãy viết digitalPinToInterrupt(${n}) thay cho ${n}.` : 'Arduino Uno chỉ có chân 2 và 3 dùng được với ngắt.');
+  return n ? 'D3' : 'D2';
+}
 
 export const HAM: Record<string, HamCoSan> = {
   pinMode: { n: [2, 2], mau: 'pinMode(chân, OUTPUT)', *chay(c, ts) {
@@ -84,10 +92,20 @@ export const HAM: Record<string, HamCoSan> = {
   } },
   noTone: { n: [1, 1], mau: 'noTone(chân)', *chay(c, ts) { const chan = layChan(c, ts[0]); if (c.tone?.chan === chan) { c.tone = null; yield { tone: chan, hz: 0, ms: 0 }; } return RONG; } },
   analogReadResolution: { n: [1, 1], bo: 'esp32', mau: 'analogReadResolution(12)', chay: (c, ts) => { if (so(c, ts[0]) !== 12) throw new LoiMa(c.dong, 'M-Lab chỉ mô phỏng độ phân giải 12 bit (0 đến 4095) của ESP32.'); return RONG; } },
-  delay: { n: [1, 1], mau: 'delay(mili giây)', *chay(c, ts) { yield { cho: c.t.cat('u32', so(c, ts[0])) }; return RONG; } },
+  delay: { n: [1, 1], mau: 'delay(mili giây)', *chay(c, ts) { if (c.trongNgat) throw new LoiMa(c.dong, 'Không dùng delay() hoặc khối “chờ” bên trong phần ngắt được, bo thật sẽ bị treo. Trong phần ngắt chỉ nên làm việc thật nhanh, ví dụ đổi một biến hoặc bật tắt chân.'); yield { cho: c.t.cat('u32', so(c, ts[0])) }; return RONG; } },
   delayMicroseconds: { n: [1, 1], mau: 'delayMicroseconds(micro giây)', *chay(c, ts) { yield { cho: c.t.cat(c.t.UINT, so(c, ts[0])) / 1000 }; return RONG; } },
   millis: { n: [0, 0], mau: 'millis()', *chay(c) { return o('u32', c.t.cat('u32', yield { hoi: 'gio' })); } },
   micros: { n: [0, 0], mau: 'micros()', *chay(c) { return o('u32', c.t.cat('u32', (yield { hoi: 'gio' }) * 1000)); } },
+  digitalPinToInterrupt: { n: [1, 1], mau: 'digitalPinToInterrupt(chân)', chay: (c, ts) => { const n = so(c, ts[0]); layChan(c, ts[0]); return o(c.t.INT, c.bo === 'esp32' ? n : n === 2 ? 0 : n === 3 ? 1 : -1); } },
+  attachInterrupt: { n: [3, 3], mau: 'attachInterrupt(digitalPinToInterrupt(2), hàm, FALLING)', *chay(c, ts) {
+    const chan = chanNgat(c, ts[0]), h = ts[1], k = so(c, ts[2]), esp = c.bo === 'esp32';
+    if (h.k.k !== 'ham') throw new LoiMa(c.dong, 'Giá trị thứ hai của attachInterrupt phải là tên một hàm, không có dấu ngoặc ( ).');
+    const kieu = (esp ? { 1: 'len', 2: 'xuong', 3: 'doi', 4: 'thap', 5: 'cao' } as Record<number, KieuNgat> : { 0: 'thap', 1: 'doi', 2: 'xuong', 3: 'len' } as Record<number, KieuNgat>)[k];
+    if (!kieu) throw new LoiMa(c.dong, `Giá trị thứ ba của attachInterrupt phải là RISING, FALLING hoặc CHANGE${esp ? '. Trên ESP32, mức thấp viết là ONLOW' : ', hoặc LOW'}.`);
+    yield { ngat: chan, kieu, *ham() { c.trongNgat = true; try { yield* c.goi(h, []); } finally { c.trongNgat = false; } } }; return RONG;
+  } },
+  detachInterrupt: { n: [1, 1], mau: 'detachInterrupt(digitalPinToInterrupt(2))', *chay(c, ts) { yield { ngat: chanNgat(c, ts[0]), kieu: null }; return RONG; } },
+  noInterrupts: { n: [0, 0], mau: 'noInterrupts()', *chay() { yield { khoaNgat: true }; return RONG; } }, interrupts: { n: [0, 0], mau: 'interrupts()', *chay() { yield { khoaNgat: false }; return RONG; } },
   yield: { n: [0, 0], mau: 'yield()', chay: () => RONG },
   pulseIn: { n: [2, 3], mau: 'pulseIn(chân, HIGH, 30000)', *chay(c, ts) { const chan = layChan(c, ts[0]); if (!c.chan.has(chan)) yield* datChan(c, chan, 'vao'); return o('u32', yield { hoi: 'xung', chan, muc: +!!so(c, ts[1]), toiDa: ts[2] ? so(c, ts[2]) : 1_000_000 }); } },
   random: { n: [1, 2], mau: 'random(từ, đến)', chay: (c, ts) => { const a = ts[1] ? so(c, ts[0]) : 0, b = so(c, ts[1] ?? ts[0]); return o('i32', b <= a ? Math.trunc(a) : Math.trunc(a) + Math.floor(Math.random() * (Math.trunc(b) - Math.trunc(a)))); } },
@@ -123,7 +141,6 @@ function datBit(c: Canh, ts: O[], v: number): O { const m = 1n << BigInt(so(c, t
 
 /** Hàm có thật trên Arduino nhưng M-Lab chưa mô phỏng */
 export const CHUA_CO: Record<string, string> = {
-  attachInterrupt: 'ngắt attachInterrupt(). Hãy đọc chân bằng digitalRead trong loop()', detachInterrupt: 'ngắt', noInterrupts: 'ngắt', interrupts: 'ngắt',
   shiftOut: 'shiftOut()', shiftIn: 'shiftIn()', pulseInLong: 'pulseInLong(). Hãy dùng pulseIn', analogReference: 'analogReference()', ledcSetup: 'ledcSetup() kiểu cũ. Hãy dùng ledcAttach(chân, tần số, số bit)', ledcAttachPin: 'ledcAttachPin() kiểu cũ. Hãy dùng ledcAttach(chân, tần số, số bit)', touchRead: 'touchRead()', dacWrite: 'dacWrite()', hallRead: 'hallRead()', analogReadMilliVolts: 'analogReadMilliVolts()',
   xTaskCreate: 'nhiều tác vụ cùng lúc', xTaskCreatePinnedToCore: 'nhiều tác vụ cùng lúc', malloc: 'xin bộ nhớ bằng malloc()', free: 'free()', memset: 'memset()', memcpy: 'memcpy()', strstr: 'strstr(). Hãy dùng String và indexOf', strtok: 'strtok(). Hãy dùng String và substring', strtol: 'strtol(). Hãy dùng atol', SPI: 'giao tiếp SPI', EEPROM: 'bộ nhớ EEPROM', Serial1: 'cổng Serial thứ hai', Serial2: 'cổng Serial thứ hai',
 };
