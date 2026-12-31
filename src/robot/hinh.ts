@@ -47,3 +47,6 @@ export function layHinh(loai: string, kt: KT, phan = -1): { khoa: string; hinh: 
   return { khoa, hinh };
 }
 export const hopBao = (loai: string, kt: KT): Box3 => layHinh(loai, kt).hinh.boundingBox!;
+
+/** Chỗ của một phần cử động bên trong món. */
+export const maTranDong = (p: { dich: [number, number, number]; goc?: number }) => new Matrix4().makeRotationZ((p.goc ?? 0) * DO).setPosition(...p.dich);

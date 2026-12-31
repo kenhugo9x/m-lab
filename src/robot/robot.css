@@ -15,7 +15,10 @@
 .khop { display: flex; flex-direction: column; } .khop > span, .khop > small { display: flex; justify-content: space-between; gap: 10px; } .khop em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; } .khop small { color: var(--mo); } .khop input { padding: 0; border: 0; background: none; accent-color: var(--xanh); min-height: 44px; touch-action: pan-y; }
 .mot-khop { border-top: 1px solid #e4eae6; padding-top: 10px; } .mot-khop .the { min-height: 36px; margin: 6px 0 0; }
 .cham.d-truc, .cham.d-lo-truc { border-color: #d98a00; } .cham.d-bich, .cham.d-hoc { border-color: #2563b8; }
+.bao-cham { position: absolute; z-index: 6; left: 10px; top: 64px; max-width: min(340px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .tom-tat-cham { background: #fbe3e0; border-color: #dc9b95; font-weight: 600; font-size: 14px; }
+.bao-cham ul { list-style: none; margin: 0; padding: 6px; max-height: 40dvh; overflow-y: auto; background: var(--giay); border: 1px solid var(--vien); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; } .bao-cham li button { width: 100%; text-align: left; font-size: 14px; }
 @media (max-width: 899px) {
+  .bao-cham { top: 118px; } .phong-robot:has(.bang.mo) .bao-cham { top: 64px; } .phong-robot:has(.bang.mo) .bao-cham ul { display: none; }
   .ung-dung:has(.phong-robot) .thong-bao { bottom: 158px; }
   .huong-nhin { top: 64px; } .goi-y-noi { top: 118px; }
   .phong-robot:has(.bang.mo) .huong-nhin { display: none; } .phong-robot:has(.bang.mo) .ban { bottom: calc(52% - 16px); }

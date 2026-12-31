@@ -7,6 +7,7 @@ import { TEN_NGUON } from './kieu';
 import { bienKhop, cum, diemCua, gocCum, khopDuoc, loTrung, nacGoc, sauMax, timDiem } from './lap-rap';
 import { docTep, dsBai, xuatTep, type BaiRobot } from './luu';
 import { MAU } from './mau';
+import { gocTuMo, moTuGoc, servoKeo } from './va-cham';
 
 const NguonSo = ({ nguon, link }: { nguon: Nguon; link?: string }) => {
   const [ten, y] = TEN_NGUON[nguon];
@@ -127,8 +128,13 @@ export function BangKhop() {
         ? <p>Chưa có khớp nào. Hãy lắp cánh servo vào trục servo, hoặc lắp bánh xe vào trục động cơ, rồi quay lại đây để kéo thử.</p>
         : <p className="mo">Kéo thanh để quay hoặc trượt khớp. Mọi món gắn phía sau khớp sẽ đi theo.</p>}
       {ds.map((m) => <div key={m.id} className="mot-khop"><ThanhKhop m={m} /><button className="the" onClick={() => chonMot(m.id, false)}>Chọn {m.ten}</button></div>)}
-      {trong.map(({ m, k }) => k.kieu === 'so' && <div key={m.id + k.id} className="mot-khop"><Keo nhan={`${m.ten}: ${k.ten.toLowerCase()}`} v={Number(m.kt[k.id])} min={k.min} max={k.max} donVi="mm" doi={(v) => suaKt(m.id, { [k.id]: v }, true)} /></div>)}
-      <p className="mo">Đây là cử động do bạn kéo tay để kiểm tra kết cấu. Cho chương trình Arduino điều khiển robot sẽ có ở giai đoạn sau. M-Lab chưa tính trọng lực, sức nâng và va chạm.</p>
+      {trong.map(({ m }) => {
+        const mo = Math.min(Number(m.kt.mo), Number(m.kt.moMax)), keo = servoKeo(mon, m), dat = (v: number) => suaKt(m.id, { mo: Math.min(Number(m.kt.moMax), Math.max(0, Math.round(v * 100) / 100)) }, true);
+        return 'servo' in keo
+          ? <div key={m.id} className="mot-khop"><Keo nhan={`${keo.servo.ten} kéo ngón của ${m.ten}`} v={gocTuMo(mo)} min={0} max={Math.min(180, Math.round(gocTuMo(Number(m.kt.moMax))))} donVi="độ" doi={(v) => dat(moTuGoc(v))} /><p className="mo">Servo quay bánh răng, hai ngón mở {vietSo(Math.round(mo * 10) / 10)} mm.</p></div>
+          : <div key={m.id} className="mot-khop"><Keo nhan={`${m.ten}: mở ngón`} v={mo} min={0} max={Number(m.kt.moMax)} donVi="mm" doi={dat} /><p className="mo">{keo.loi}</p></div>;
+      })}
+      <p className="mo">Đây là cử động do bạn kéo tay để kiểm tra kết cấu. Cho chương trình Arduino điều khiển robot sẽ có ở giai đoạn sau. M-Lab báo đỏ khi hai món xuyên vào nhau, nhưng chưa tính trọng lực và sức nâng.</p>
     </div>
   );
 }
@@ -161,6 +167,7 @@ export function HuongDan({ dong }: { dong(): void }) {
         <li><b>Dời góc nhìn:</b> kéo bằng hai ngón tay, hoặc chuột phải.</li>
         <li><b>Dời một món:</b> bấm để chọn (viền cam), rồi kéo chính món đó. Các món đã gắn với nó đi theo.</li>
         <li><b>Lắp nhanh:</b> kéo món tới gần chỗ nối hợp với nó, thấy dòng “Thả tay để gắn” thì thả.</li>
+        <li><b>Món màu đỏ:</b> hai món đang xuyên vào nhau, ngoài đời không lắp được như vậy. Bấm dòng báo đỏ trên bàn để xem là những món nào.</li>
         <li><b>Lưới trên bàn:</b> mỗi ô nhỏ 10 mm, ô đậm 50 mm. Trục X đỏ, Y xanh lá, Z xanh dương hướng lên.</li>
       </ul>
       <h3>Màu của số liệu</h3>

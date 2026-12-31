@@ -9,12 +9,12 @@ export const TEN_NGUON: Record<Nguon, [string, string]> = {
 };
 
 export type KichThuoc =
-  | { id: string; ten: string; kieu: 'so'; macDinh: number; min: number; max: number; nguon: Nguon; link?: string; /** Giá trị của khớp bên trong món (tay gắp), không phải cỡ */ khop?: boolean; giaiThich?: string }
-  | { id: string; ten: string; kieu: 'chon'; macDinh: string; luaChon: [string, string][]; nguon: Nguon; link?: string; giaiThich?: string };
+  | { id: string; ten: string; kieu: 'so'; macDinh: number; min: number; max: number; nguon: Nguon; link?: string; /** Giá trị của khớp bên trong món (tay gắp), không phải cỡ */ khop?: boolean; giaiThich?: string; /** Số dùng cho bài lưu trước khi có kích thước này */ cu?: number }
+  | { id: string; ten: string; kieu: 'chon'; macDinh: string; luaChon: [string, string][]; nguon: Nguon; link?: string; giaiThich?: string; cu?: string };
 export type KT = Record<string, number | string>;
 
 /** Khối hình đơn giản. `p` là tâm mặt đáy (riêng quả cầu là tâm), `r` là góc xoay theo độ quanh X, Y, Z. */
-export type Khoi = { p?: V3; r?: V3; m: string } & (
+export type Khoi = { p?: V3; r?: V3; m: string; /** Dây mềm hoặc nét trang trí, không tính khi xét xuyên nhau */ mem?: boolean } & (
   | { k: 'hop'; s: V3 }
   | { k: 'tru'; d: number; d2?: number; h: number; canh?: number }
   | { k: 'bi'; d: number }
@@ -57,7 +57,7 @@ export interface LoaiMon {
   thongSo: { ten: string; giaTri: string; nguon: Nguon; link?: string }[];
   hinh(k: KT): Khoi[];
   /** Phần cử động bên trong món, ví dụ hai ngón của tay gắp */
-  dong?(k: KT): { hinh: Khoi[]; dich: V3 }[];
+  dong?(k: KT): { hinh: Khoi[]; dich: V3; /** Góc xoay quanh Z, độ */ goc?: number }[];
   diem(k: KT): Diem[];
 }
 

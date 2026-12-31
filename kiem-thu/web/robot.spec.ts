@@ -12,7 +12,7 @@ const them = async (p: Page, loai: string) => { await moBang(p, 'Linh kiện'); 
 /** Đọc thẳng bàn 3D: chỗ của món trên màn hình, góc nhìn, số lần vẽ. */
 const goi = (p: Page, ham: string, ...ds: unknown[]) => p.locator('.ban').evaluate((e, [h, d]) => (e as any).canh[h as string](...(d as unknown[])), [ham, ds] as const);
 const viTri = (p: Page, ten: string, diem?: string): Promise<{ x: number; y: number }> => goi(p, 'viTriMan', ten, ...(diem ? [diem] : []));
-const chonMon = async (p: Page, ten: string) => { await dongBang(p); await p.waitForTimeout(120); const v = await viTri(p, ten); await cham(p, v.x, v.y); await expect(p.locator('.thanh-mon b')).toHaveText(ten); };
+const chonMon = async (p: Page, ten: string, diem?: string) => { await dongBang(p); await p.waitForTimeout(120); const v = await viTri(p, ten, diem); await cham(p, v.x, v.y); await expect(p.locator('.thanh-mon b')).toHaveText(ten); };
 const daLuu = (p: Page) => expect(p.locator('.ten-bai small')).toHaveText('Đã lưu');
 /** Bài đang mở, đọc từ kho lưu của máy. */
 const bai = async (p: Page): Promise<any[]> => { await daLuu(p); return p.evaluate(() => new Promise<any>((ok) => { const r = indexedDB.open('m-lab-robot'); r.onsuccess = () => { const q = r.result.transaction('bai').objectStore('bai').get(localStorage.getItem('m-lab.robot-dang-mo')!); q.onsuccess = () => { r.result.close(); ok(q.result.ban.mon); }; }; })); };
@@ -109,8 +109,10 @@ test('điểm không hợp thì báo lý do; thay servo to thì tách ra và nó
 });
 
 test('kéo món tới gần chỗ nối rồi thả thì gắn vào', async ({ page }) => {
-  await them(page, 'canh-servo-nho'); await them(page, 'servo-sg90'); await page.getByLabel('Nhìn từ trên').click(); await chonMon(page, 'CS1');
-  const v = await viTri(page, 'CS1'), a = await viTri(page, 'CS1', 'rang'), b = await viTri(page, 'SV1', 'truc');
+  await them(page, 'canh-servo-nho'); await them(page, 'servo-sg90'); await page.getByLabel('Nhìn từ trên').click(); await page.waitForTimeout(200);
+  // Tâm cánh servo là lỗ vít nên chạm vào phần đặc, giữa tâm và lỗ kế bên
+  const g = await viTri(page, 'CS1', 'giua'), h = await viTri(page, 'CS1', 'l2t'), v = { x: (g.x + h.x) / 2, y: (g.y + h.y) / 2 }; await cham(page, v.x, v.y); await expect(page.locator('.thanh-mon b')).toHaveText('CS1');
+  const a = await viTri(page, 'CS1', 'rang'), b = await viTri(page, 'SV1', 'truc');
   const tha = await vuot(page, { x: v.x, y: v.y }, { x: v.x + b.x - a.x, y: v.y + b.y - a.y }, false); await expect(page.locator('.goi-y-noi')).toContainText('Thả tay để gắn');
   await tha(); await expect(page.locator('.thong-bao')).toContainText('Đã gắn CS1 vào SV1'); await page.getByLabel('Hoàn tác').click(); expect((await mon(page, 'CS1')).gan).toBeUndefined();
 });
@@ -125,15 +127,15 @@ test('hai robot mẫu mở được, khớp chạy, sửa được', async ({ pa
   test.slow();
   await moBang(page, 'Hướng dẫn'); await page.getByRole('button', { name: 'Mở mẫu Cánh tay robot 3 khớp' }).click(); await expect(page.locator('.ten-bai b')).toHaveText('Mẫu: Cánh tay robot 3 khớp');
   const x0 = await viTri(page, 'TG1'); await moBang(page, 'Khớp'); await expect(page.locator('section:visible').getByRole('slider')).toHaveCount(4);
-  const khop = page.locator('section:visible').getByRole('slider').first(); await khop.fill('30'); await page.waitForTimeout(100); const x1 = await viTri(page, 'TG1'); expect(Math.hypot(x1.x - x0.x, x1.y - x0.y)).toBeGreaterThan(15); await keoThanh(page, 'TG1: ', 5); expect((await mon(page, 'TG1')).kt.mo).toBe(5);
+  const khop = page.locator('section:visible').getByRole('slider').first(); await khop.fill('30'); await page.waitForTimeout(100); const x1 = await viTri(page, 'TG1'); expect(Math.hypot(x1.x - x0.x, x1.y - x0.y)).toBeGreaterThan(15); await keoThanh(page, 'SV4 kéo ngón của TG1', 90); expect((await mon(page, 'TG1')).kt.mo).toBeCloseTo(20.1, 1); await expect(page.locator('.bao-cham')).toHaveCount(0);
   const tk = await goi(page, 'thongKe'); expect(tk.lanGoi).toBeLessThan(70); await dongBang(page); await page.screenshot({ path: `test-results/robot-canh-tay-${test.info().project.name}.png` });
   await moBang(page, 'Hướng dẫn'); await page.getByRole('button', { name: 'Mở mẫu Xe robot hai bánh' }).click(); await expect(page.locator('.ten-bai b')).toHaveText('Mẫu: Xe robot hai bánh'); await moBang(page, 'Khớp'); await expect(page.locator('section:visible').getByRole('slider')).toHaveCount(2); await keoThanh(page, 'BX1 quay trên', 90); await dongBang(page);
-  const cu = await bai(page), san = cu.find((m) => !m.gan); const n = await viTri(page, 'BX1'); await chonMon(page, san.ten); await moBang(page, 'Thông số'); const o = page.getByLabel('X', { exact: true }); await o.fill('40'); await o.press('Enter'); expect((await mon(page, san.ten)).p[0]).toBe(40); expect((await viTri(page, 'BX1')).x).not.toBeCloseTo(n.x, 0);
+  const cu = await bai(page), san = cu.find((m) => !m.gan); const n = await viTri(page, 'BX1'); await chonMon(page, san.ten, 'l5-7t'); await moBang(page, 'Thông số'); const o = page.getByLabel('X', { exact: true }); await o.fill('40'); await o.press('Enter'); expect((await mon(page, san.ten)).p[0]).toBe(40); expect((await viTri(page, 'BX1')).x).not.toBeCloseTo(n.x, 0);
 });
 
 test('món nào trong thư viện cũng đặt lên bàn được', async ({ page }) => {
-  test.slow(); await moBang(page, 'Linh kiện'); const ds = await page.locator('[data-loai]').evaluateAll((e) => e.map((x) => (x as HTMLElement).dataset.loai!)); expect(ds.length).toBe(31);
-  await expect(page.locator('.mon img')).toHaveCount(31, { timeout: 20_000 });
+  test.slow(); await moBang(page, 'Linh kiện'); const ds = await page.locator('[data-loai]').evaluateAll((e) => e.map((x) => (x as HTMLElement).dataset.loai!)); expect(ds.length).toBe(32);
+  await expect(page.locator('.mon img')).toHaveCount(32, { timeout: 20_000 });
   for (const l of ds) { await moBang(page, 'Linh kiện'); await page.locator(`[data-loai="${l}"]`).click(); }
   expect((await bai(page)).map((m) => m.loai)).toEqual(ds);
 });
@@ -166,4 +168,15 @@ test('nhiều món (hơn 200) vẫn nhẹ: gộp lần vẽ, cập nhật nhanh'
   await moBang(page, 'Hướng dẫn'); await page.getByRole('button', { name: 'Mở mẫu Cánh tay robot 3 khớp' }).click(); await dongBang(page); await page.locator('.canh-3d').focus(); await page.keyboard.press('Control+a'); for (let i = 0; i < 4; i++) { await page.keyboard.press('Control+d'); await page.keyboard.press('Control+a'); }
   const so = (await bai(page)).length; expect(so).toBeGreaterThan(200); const ms = await page.locator('.ban').evaluate((e) => { const c = (e as any).canh, t = performance.now(); for (let i = 0; i < 10; i++) c.capNhat(); return (performance.now() - t) / 10; });
   const tk = await goi(page, 'thongKe'); console.log(test.info().project.name, so, 'món', ms.toFixed(1), 'ms', JSON.stringify(tk)); expect(ms).toBeLessThan(60); expect(tk.lanGoi).toBeLessThan(90);
+});
+
+test('hai món xuyên nhau thì báo đỏ, dời ra thì hết báo', async ({ page }) => {
+  await them(page, 'servo-sg90'); await them(page, 'servo-mg996r'); await expect(page.locator('.bao-cham')).toHaveCount(0); await chonMon(page, 'SV2'); await moBang(page, 'Thông số'); const x = page.getByLabel('X', { exact: true }); await x.fill(String((await mon(page, 'SV1')).p[0] + 5)); await x.press('Enter'); await dongBang(page);
+  await page.getByRole('button', { name: /^1 chỗ xuyên vào nhau/ }).click(); const d = page.getByRole('button', { name: /^SV1 và SV2, sâu khoảng/ }); await expect(d).toBeVisible(); await page.screenshot({ path: `test-results/robot-cham-${test.info().project.name}.png` }); await d.click(); await expect(page.locator('.thanh-mon b')).toHaveText('2 món');
+  await page.getByLabel('Hoàn tác').click(); await expect(page.locator('.bao-cham')).toHaveCount(0);
+});
+
+test('tay gắp chưa có servo thì kéo tay, lắp servo vào thì servo kéo', async ({ page }) => {
+  await them(page, 'tay-gap'); await moBang(page, 'Khớp'); await expect(page.locator('section:visible').getByText('Chưa có servo nào lắp vào tay gắp')).toBeVisible(); await keoThanh(page, 'TG1: mở ngón', 10); await dongBang(page);
+  await them(page, 'servo-sg90'); await lap(page, 'SV1', 'Hai tai bắt vít, mặt trên', 'TG1: Chỗ lắp servo, mặt dưới'); await moBang(page, 'Khớp'); await keoThanh(page, 'SV1 kéo ngón của TG1', 180); expect((await mon(page, 'TG1')).kt.mo).toBeGreaterThan(39.5); await dongBang(page); await page.getByLabel('Xem toàn bộ').click(); await page.waitForTimeout(400); await expect(page.locator('.bao-cham')).toHaveCount(0); await page.screenshot({ path: `test-results/robot-gap-${test.info().project.name}.png` });
 });

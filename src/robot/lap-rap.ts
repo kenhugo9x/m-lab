@@ -172,7 +172,7 @@ export function chuanHoa(tho: any): Mon[] {
     const l = timLoai(m?.loai);
     if (!l || typeof m.id !== 'string' || thay.has(m.id) || !so3(m.p, 3) || !so3(m.q, 4)) throw new Error('hong');
     thay.add(m.id);
-    const kt = Object.fromEntries(l.kichThuoc.map((k) => { const v = m.kt?.[k.id]; return [k.id, (k.kieu === 'so' ? typeof v === 'number' && v >= k.min && v <= k.max : k.luaChon.some(([g]) => g === v)) ? v : k.macDinh]; }));
+    const kt = Object.fromEntries(l.kichThuoc.map((k) => { const v = m.kt?.[k.id]; return [k.id, (k.kieu === 'so' ? typeof v === 'number' && v >= k.min && v <= k.max : k.luaChon.some(([g]) => g === v)) ? v : v === undefined ? k.cu ?? k.macDinh : k.macDinh]; }));
     const q = new Quaternion(...(m.q as [number, number, number, number])); if (q.length() < 0.5) q.identity(); q.normalize();
     const g = m.gan, gan = g && typeof g.cha === 'string' && [g.goc, g.sau, g.khop?.gt, g.khop?.min, g.khop?.max].every(Number.isFinite) && ['co-dinh', 'xoay', 'truot'].includes(g.khop.kieu) ? { cha: g.cha, diemCha: String(g.diemCha), diemCon: String(g.diemCon), goc: g.goc, sau: g.sau, khop: { kieu: g.khop.kieu, gt: g.khop.gt, min: g.khop.min, max: g.khop.max } } : undefined;
     return { id: m.id, loai: l.loai, ten: String(m.ten ?? l.ten).slice(0, 40), kt, p: m.p as V3, q: [q.x, q.y, q.z, q.w], ...(gan && { gan }) };

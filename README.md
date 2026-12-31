@@ -33,11 +33,12 @@ Giới hạn: Bluetooth là loại cổ điển (BluetoothSerial), chưa có BLE
 
 ### Phòng Robot 3D
 
-- Bàn 3D theo mm (Three.js), chỉ tải khi mở phòng. 31 loại món: servo, cánh servo, giá đỡ, khung, ốc vít, N20, động cơ bước, bánh xe, trục, khớp nối, tay gắp, ESP32, Arduino.
+- Bàn 3D theo mm (Three.js), chỉ tải khi mở phòng. 32 loại món: servo, cánh servo, giá đỡ, khung, ốc vít, ống đệm, N20, động cơ bước, bánh xe, trục, khớp nối, tay gắp, ESP32, Arduino.
 - Mỗi kích thước ghi rõ nguồn: nhà sản xuất, tham khảo, chưa xác minh, tự chọn. Sửa được theo món thật.
 - Lắp bằng điểm nối thật (lỗ vít, trục, mặt lắp). Không vừa thì báo lý do. Khớp cố định, xoay, trượt có giới hạn.
-- Lưu riêng trong kho `m-lab-robot`, tệp sao lưu `.mlab-robot.json`. Hai mẫu: cánh tay 3 khớp, xe hai bánh.
-- Chưa có: trọng lực, va chạm, sức nâng, cho chương trình Arduino điều khiển robot, cơ cấu khép vòng, nhập xuất mô hình 3D.
+- Lưu riêng trong kho `m-lab-robot`, tệp sao lưu `.mlab-robot.json`. Hai mẫu bắt đủ ốc: cánh tay 3 khớp, xe hai bánh.
+- Báo đỏ khi hai món xuyên vào nhau, kèm tên hai món và độ sâu. Servo lắp dưới tay gắp thì kéo được ngón.
+- Chưa có: trọng lực, va đập (các món đẩy nhau), sức nâng, cho chương trình Arduino điều khiển robot, cơ cấu khép vòng, nhập xuất mô hình 3D.
 
 Chưa có: cơ khí, tự động hóa, danh sách vật tư.
 

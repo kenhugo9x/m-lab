@@ -4,7 +4,8 @@ import { dungKho } from '../trang-thai';
 import { ktMacDinh, timLoai } from './danh-muc';
 import { hopBao } from './hinh';
 import type { Dau } from './lap-rap';
-import { chinhGan, cum, daDung, doiMon, dungRieng, gan, gocCum, hopCum, maTranRieng, taoKhop, thao, theGioi, timDiem, xoa } from './lap-rap';
+import { chinhGan, chuanHoa, cum, daDung, doiMon, dungRieng, gan, gocCum, hopCum, maTranRieng, taoKhop, thao, theGioi, timDiem, xoa } from './lap-rap';
+import { timChamDan, type Cham } from './va-cham';
 import { docBai, dsBai, luuBai, xoaBai } from './luu';
 import type { Gan, KieuKhop, KT, Mon, V3 } from './kieu';
 
@@ -18,6 +19,8 @@ export interface DangLap { mon: string; tu?: string }
 interface KhoRobot {
   sanSang: boolean; id: string; ten: string; mon: Mon[]; chon: string[]; luu: 'da-luu' | 'dang-luu' | 'loi'; lanSua: number;
   truoc: Mon[][]; sau: Mon[][]; chonNhieu: boolean; lap: DangLap | null;
+  /** Các cặp món đang xuyên vào nhau */
+  cham: Cham[];
   khoiDong(): Promise<void>;
   ghiNho(): void; hoanTac(): void; lamLai(): void;
   /** Đổi ngay mà không ghi vào Hoàn tác, dùng khi đang kéo. Gọi ghiNho() trước. */
@@ -46,7 +49,7 @@ let hen: ReturnType<typeof setTimeout> | undefined;
 
 export const dungRobot = create<KhoRobot>((set, get) => {
   const sua = (mon: Mon[], khac: Partial<KhoRobot> = {}) => { get().ghiNho(); set((s) => ({ mon, lanSua: s.lanSua + 1, ...khac })); };
-  const nap = (id: string, ten: string, mon: Mon[]) => { localStorage.setItem(KHOA_MO, id); set({ id, ten, mon, chon: [], truoc: [], sau: [], lap: null, chonNhieu: false, luu: 'da-luu', sanSang: true }); };
+  const nap = (id: string, ten: string, mon: Mon[]) => { try { mon = chuanHoa(mon); } catch { /* bài lạ thì mở nguyên trạng */ } localStorage.setItem(KHOA_MO, id); set({ id, ten, mon, chon: [], truoc: [], sau: [], lap: null, chonNhieu: false, luu: 'da-luu', sanSang: true }); };
   const chep = (a: Mon[][], b: Mon[][], nguoc: boolean) => {
     if (!a.length) return;
     const mon = a[a.length - 1], co = new Set(mon.map((m) => m.id));
@@ -58,7 +61,7 @@ export const dungRobot = create<KhoRobot>((set, get) => {
   const kheNoi = (ds: Mon[], ids: Set<string>) => { for (const g of ids) { const z = hopCum(ds, cum(ds, g)).min.z; if (z < -0.05) ds = ds.map((m) => (m.id === g ? { ...m, p: [m.p[0], m.p[1], Math.round((m.p[2] - z) * 100) / 100] } : m)); } return ds; };
 
   return {
-    sanSang: false, id: '', ten: '', mon: [], chon: [], luu: 'da-luu', lanSua: 0, truoc: [], sau: [], chonNhieu: false, lap: null,
+    sanSang: false, id: '', ten: '', mon: [], chon: [], luu: 'da-luu', lanSua: 0, truoc: [], sau: [], chonNhieu: false, lap: null, cham: [],
     async khoiDong() {
       if (get().sanSang) return;
       try {
@@ -158,3 +161,12 @@ dungRobot.subscribe((s, cu) => {
 const xa = () => { if (dungRobot.getState().luu === 'dang-luu') { clearTimeout(hen); void dungRobot.getState().luuNgay(); } };
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && xa());
 addEventListener('pagehide', xa);
+
+/* Xét xuyên nhau sau khi bàn yên 0,2 giây. Làm từng đoạn 8 ms để kéo món, kéo khớp vẫn mượt. */
+let henCham: ReturnType<typeof setTimeout> | undefined;
+dungRobot.subscribe((s, cu) => {
+  if (s.mon === cu.mon) return;
+  clearTimeout(henCham);
+  const xet = timChamDan(s.mon), chay = () => { const het = performance.now() + 8; for (;;) { const r = xet.next(); if (r.done) { if (r.value.length || dungRobot.getState().cham.length) dungRobot.setState({ cham: r.value }); return; } if (performance.now() > het) { henCham = setTimeout(chay, 4); return; } } };
+  henCham = setTimeout(chay, 200);
+});

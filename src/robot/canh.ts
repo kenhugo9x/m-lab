@@ -1,7 +1,7 @@
 import { AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DynamicDrawUsage, HemisphereLight, InstancedMesh, LineBasicMaterial, LineSegments, type Matrix4, MeshLambertMaterial, PerspectiveCamera, Plane, Points, PointsMaterial, Raycaster, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, Matrix4 as M4 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { timLoai } from './danh-muc';
-import { hopBao, layHinh } from './hinh';
+import { hopBao, layHinh, maTranDong } from './hinh';
 import { bao, dungRobot, type DangLap } from './kho';
 import { cum, diemCua, gocCum, hopCum, theGioi, xetHop, type Dau } from './lap-rap';
 import type { Diem, Mon, V3 } from './kieu';
@@ -55,7 +55,7 @@ export class Canh {
     const ro = new ResizeObserver(() => this.doiCo()); ro.observe(khung); this.go.push(() => ro.disconnect());
     c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.noi('Bàn 3D tạm mất hình vì máy thiếu bộ nhớ. Hãy đóng bớt ứng dụng khác rồi chờ một chút.'); }); c.addEventListener('webglcontextrestored', () => { this.noi(''); this.ve(); });
     this.doiCo(); this.datLaiGoc();
-    this.go.push(dungRobot.subscribe((s, cu) => { if (s.mon !== cu.mon || s.chon !== cu.chon || s.lap !== cu.lap) this.capNhat(); if (s.id !== cu.id) { this.datLaiGoc(); this.vua(); } }));
+    this.go.push(dungRobot.subscribe((s, cu) => { if (s.mon !== cu.mon || s.chon !== cu.chon || s.lap !== cu.lap || s.cham !== cu.cham) this.capNhat(); if (s.id !== cu.id) { this.datLaiGoc(); this.vua(); } }));
     this.capNhat(); if (dungRobot.getState().mon.length) this.vua();
   }
   huy() { cancelAnimationFrame(this.hen); this.go.forEach((f) => f()); this.dk.dispose(); this.luoi.forEach((m) => m.dispose()); this.vl.dispose(); this.r.dispose(); this.r.forceContextLoss(); this.r.domElement.remove(); }
@@ -78,20 +78,20 @@ export class Canh {
 
   /* ---------- Vẽ món ---------- */
   capNhat() {
-    const { mon, chon, lap } = dungRobot.getState();
+    const { mon, chon, lap, cham } = dungRobot.getState();
     this.w = theGioi(mon);
     // Các món cùng hình được gộp thành một lần vẽ
     const nhom = new Map<string, { hinh: BufferGeometry; ds: [string, Matrix4][] }>(), themVao = (khoa: string, hinh: BufferGeometry, id: string, w: Matrix4) => { const g = nhom.get(khoa) ?? { hinh, ds: [] }; g.ds.push([id, w]); nhom.set(khoa, g); };
     for (const m of mon) {
       const w = this.w.get(m.id)!, h = layHinh(m.loai, m.kt); themVao(h.khoa, h.hinh, m.id, w);
-      timLoai(m.loai)!.dong?.(m.kt).forEach((p, i) => { const g = layHinh(m.loai, m.kt, i); themVao(g.khoa, g.hinh, m.id, w.clone().multiply(new M4().makeTranslation(...p.dich))); });
+      timLoai(m.loai)!.dong?.(m.kt).forEach((p, i) => { const g = layHinh(m.loai, m.kt, i); themVao(g.khoa, g.hinh, m.id, w.clone().multiply(maTranDong(p))); });
     }
     for (const [k, l] of this.luoi) if (!nhom.has(k)) { this.s.remove(l); this.aiO.delete(l); l.dispose(); this.luoi.delete(k); }
-    const ch = new Set(chon), sang = new Color(1.35, 1.2, 0.75), thuong = new Color(1, 1, 1), mo = new Color(0.82, 0.86, 0.84);
+    const ch = new Set(chon), sang = new Color(1.35, 1.2, 0.75), thuong = new Color(1, 1, 1), mo = new Color(0.82, 0.86, 0.84), do_ = new Color(16, 0.35, 0.3), dinh = new Set(cham.flatMap((c) => [c.a, c.b]));
     for (const [k, g] of nhom) {
       let l = this.luoi.get(k);
       if (!l || l.instanceMatrix.count < g.ds.length || l.geometry !== g.hinh) { if (l) { this.s.remove(l); this.aiO.delete(l); l.dispose(); } l = new InstancedMesh(g.hinh, this.vl, Math.max(4, Math.ceil(g.ds.length * 1.5))); l.instanceMatrix.setUsage(DynamicDrawUsage); this.luoi.set(k, l); this.s.add(l); }
-      l.count = g.ds.length; g.ds.forEach(([id, w], i) => { l!.setMatrixAt(i, w); l!.setColorAt(i, ch.has(id) ? sang : lap && lap.mon !== id ? mo : thuong); });
+      l.count = g.ds.length; g.ds.forEach(([id, w], i) => { l!.setMatrixAt(i, w); l!.setColorAt(i, dinh.has(id) ? do_ : ch.has(id) ? sang : lap && lap.mon !== id ? mo : thuong); });
       l.instanceMatrix.needsUpdate = true; l.instanceColor!.needsUpdate = true; l.computeBoundingSphere(); this.aiO.set(l, g.ds.map(([id]) => id));
     }
     this.veVien(mon.filter((m) => ch.has(m.id))); this.veCham(mon, lap); this.ve();
@@ -197,7 +197,7 @@ export async function chupHinhNho(ds: { loai: string; kt: Mon['kt'] }[], xong: (
   const s = new Scene(), may = new PerspectiveCamera(26, 152 / 104, 1, 5000), vl = vatLieu(); denSang(s); may.up.set(0, 0, 1);
   for (const d of ds) {
     if (dung()) break;
-    const nhom = [{ h: layHinh(d.loai, d.kt).hinh, p: [0, 0, 0] as V3 }, ...(timLoai(d.loai)!.dong?.(d.kt).map((p, j) => ({ h: layHinh(d.loai, d.kt, j).hinh, p: p.dich })) ?? [])].map(({ h, p }) => { const m = new InstancedMesh(h, vl, 1); m.setMatrixAt(0, new M4().makeTranslation(...p)); s.add(m); return m; });
+    const nhom = [{ h: layHinh(d.loai, d.kt).hinh, p: [0, 0, 0] as V3 }, ...(timLoai(d.loai)!.dong?.(d.kt).map((p, j) => ({ h: layHinh(d.loai, d.kt, j).hinh, p: p.dich, })) ?? [])].map(({ h, p }) => { const m = new InstancedMesh(h, vl, 1); m.setMatrixAt(0, new M4().makeTranslation(...p)); s.add(m); return m; });
     const h = hopBao(d.loai, d.kt), tam = h.getCenter(new Vector3()), bk = h.getSize(new Vector3()).length() / 2;
     may.position.copy(tam).add(new Vector3(-0.7, -1, 0.75).normalize().multiplyScalar((bk * 0.95) / Math.sin((13 * Math.PI) / 180))); may.lookAt(tam); may.updateMatrixWorld();
     r.render(s, may); xong(d.loai, r.domElement.toDataURL('image/png')); nhom.forEach((m) => { s.remove(m); m.dispose(); });
