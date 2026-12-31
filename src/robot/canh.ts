@@ -195,13 +195,13 @@ export class Canh {
 export async function chupHinhNho(ds: { loai: string; kt: Mon['kt'] }[], xong: (loai: string, url: string) => void, dung: () => boolean) {
   const r = new WebGLRenderer({ antialias: true, alpha: true }); r.setSize(152, 104); r.setPixelRatio(1); r.setClearColor(0, 0);
   const s = new Scene(), may = new PerspectiveCamera(26, 152 / 104, 1, 5000), vl = vatLieu(); denSang(s); may.up.set(0, 0, 1);
-  for (const [i, d] of ds.entries()) {
+  for (const d of ds) {
     if (dung()) break;
     const nhom = [{ h: layHinh(d.loai, d.kt).hinh, p: [0, 0, 0] as V3 }, ...(timLoai(d.loai)!.dong?.(d.kt).map((p, j) => ({ h: layHinh(d.loai, d.kt, j).hinh, p: p.dich })) ?? [])].map(({ h, p }) => { const m = new InstancedMesh(h, vl, 1); m.setMatrixAt(0, new M4().makeTranslation(...p)); s.add(m); return m; });
     const h = hopBao(d.loai, d.kt), tam = h.getCenter(new Vector3()), bk = h.getSize(new Vector3()).length() / 2;
     may.position.copy(tam).add(new Vector3(-0.7, -1, 0.75).normalize().multiplyScalar((bk * 0.95) / Math.sin((13 * Math.PI) / 180))); may.lookAt(tam); may.updateMatrixWorld();
     r.render(s, may); xong(d.loai, r.domElement.toDataURL('image/png')); nhom.forEach((m) => { s.remove(m); m.dispose(); });
-    if (i % 3 === 2) await new Promise((k) => setTimeout(k, 16));
+    await new Promise((k) => setTimeout(k, 16));
   }
   vl.dispose(); r.dispose(); r.forceContextLoss();
 }
