@@ -37,7 +37,7 @@ const phan = [
   ['eecircuit-engine: CMG-NOTICES', doc('eecircuit-engine/CMG-NOTICES.txt')],
   ['eecircuit-engine: PKP3-NOTICE', doc('eecircuit-engine/PKP3-NOTICE.txt')],
   ...['bsimimg-103.1.0', 'pkp3-1.1'].map((t) => [`eecircuit-engine: ${t}`, doc(`eecircuit-engine/dist/licenses/${t}/LICENSE.txt`)]),
-  ...['@wokwi/elements', '@xyflow/react', 'blockly', 'react', 'dexie', 'zustand'].map((t) => {
+  ...['@wokwi/elements', '@xyflow/react', 'blockly', 'react', 'dexie', 'zustand', 'three'].map((t) => {
     const tep = fs.readdirSync(path.join(goc, 'node_modules', t)).find((f) => /^licen[sc]e/i.test(f));
     return [t, tep ? doc(`${t}/${tep}`) : `Giấy phép ${JSON.parse(doc(`${t}/package.json`)).license}`];
   }),

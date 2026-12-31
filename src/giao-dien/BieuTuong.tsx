@@ -14,6 +14,11 @@ const NET: Record<string, string> = {
   bai: 'M4 6h6l2 2h8v11H4z',
   chay: 'M7 4l13 8-13 8z',
   dung: 'M6 6h12v12H6z',
+  lap: 'M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4',
+  thao: 'M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2M4 4l16 16',
+  'chon-nhieu': 'M4 4h9v9H4zM16 8h4v12H8v-4',
+  khop: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM14 10l6-6M10 14l-6 6',
+  nha: 'M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6',
   dong: 'M6 6l12 12M18 6L6 18',
 };
 export const BieuTuong = ({ ten }: { ten: string }) => (

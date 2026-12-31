@@ -1,0 +1,23 @@
+.ban-3d { overflow: hidden; background: #eef2ee; } .canh-3d { position: absolute; inset: 0; display: block; touch-action: none; outline-offset: -3px; -webkit-touch-callout: none; user-select: none; }
+.phong-robot { grid-template-rows: minmax(0, 1fr); } .phong-robot .tab-phai button { padding: 8px 4px; font-size: 15px; } .phong-robot .cot-phai, .phong-robot .bang-linh-kien { grid-row: 1; }
+.ban-3d .trong { bottom: 45%; } .cho-hinh { width: 76px; height: 52px; display: block; } .phong-robot .mon img { pointer-events: none; }
+.thanh-cong-cu button[aria-pressed=true] { background: #dcebe4; color: var(--xanh); box-shadow: inset 0 0 0 2px var(--xanh); }
+.huong-nhin { position: absolute; z-index: 5; top: 10px; right: 10px; display: flex; background: var(--giay); border: 1px solid var(--vien); border-radius: 10px; overflow: hidden; } .huong-nhin button { border: 0; border-radius: 0; background: none; min-height: 44px; padding: 0 12px; font-size: 14px; } .huong-nhin button + button { border-left: 1px solid var(--vien); }
+.thanh-mon { position: absolute; z-index: 6; left: 10px; bottom: 22px; max-width: calc(100% - 76px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--giay); border: 1px solid var(--vien); border-radius: 10px; padding: 6px 6px 6px 12px; font-size: 14px; } .thanh-mon button { display: flex; align-items: center; gap: 4px; padding: 4px 10px; min-height: 44px; } .thanh-mon b { margin-right: 4px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goi-y-noi { position: absolute; z-index: 8; left: 10px; right: 10px; top: 64px; margin: auto; width: fit-content; max-width: 460px; background: var(--xanh); color: #fff; border-radius: 10px; padding: 8px 14px; font-size: 14px; pointer-events: none; } .goi-y-noi.chua { background: #8d2f28; }
+.dang-lap select { min-height: 44px; }
+.luoi-xoay { display: flex; flex-direction: column; gap: 6px; } .luoi-xoay > div { display: grid; grid-template-columns: 22px repeat(4, 1fr); gap: 6px; align-items: center; } .luoi-xoay button { padding: 4px 0; min-height: 44px; } .truc-X { color: #c8372d; } .truc-Y { color: #1a7a42; } .truc-Z { color: #2563b8; }
+.ba-o { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .ba-o.hai { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ba-o .so { gap: 4px; } .ba-o .so input { padding: 8px 6px; } .ba-o .so em { font-size: 13px; }
+.cho-gan { border: 1px solid #9cc8b8; background: #f1f8f5; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.nguon { font-size: 12.5px; padding: 1px 7px; border-radius: 6px; background: #e6eae7; color: #3d4a46; white-space: nowrap; } .nguon a { color: inherit; } .nguon.hang { background: #d9ebe4; color: #155343; } .nguon.tham-khao { background: #dfe8f5; color: #1e4a86; } .nguon.chua { background: #fbe3cf; color: #83400a; } .nguon.nhap { background: #ece2f7; color: #5b2c91; } .hang-nguon { line-height: 1.7; }
+.ds-so { list-style: none; padding: 0; } .ds-so li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; border-top: 1px solid #e4eae6; padding: 7px 0; font-size: 14px; } .ds-so li > span:first-child:not(.nguon) { flex: 1 0 100%; color: var(--mo); } .ds-so li > span:last-child:not(.nguon) { flex: 1; min-width: 170px; }
+.cach-dung { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.khop { display: flex; flex-direction: column; } .khop > span, .khop > small { display: flex; justify-content: space-between; gap: 10px; } .khop em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; } .khop small { color: var(--mo); } .khop input { padding: 0; border: 0; background: none; accent-color: var(--xanh); min-height: 44px; touch-action: pan-y; }
+.mot-khop { border-top: 1px solid #e4eae6; padding-top: 10px; } .mot-khop .the { min-height: 36px; margin: 6px 0 0; }
+.cham.d-truc, .cham.d-lo-truc { border-color: #d98a00; } .cham.d-bich, .cham.d-hoc { border-color: #2563b8; }
+@media (max-width: 899px) {
+  .ung-dung:has(.phong-robot) .thong-bao { bottom: 158px; }
+  .huong-nhin { top: 64px; } .goi-y-noi { top: 118px; }
+  .phong-robot:has(.bang.mo) .huong-nhin { display: none; } .phong-robot:has(.bang.mo) .ban { bottom: calc(52% - 16px); }
+  .phong-robot .thu-phong { bottom: 22px; } .phong-robot:has(.bang.mo) .chon-chan { display: none; }
+}

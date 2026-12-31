@@ -4,7 +4,7 @@
 
 **Mở ứng dụng:** https://kenhugo9x.github.io/m-lab/
 
-## Đang có (Giai đoạn 2)
+## Đang có (Giai đoạn 3A)
 
 - 31 loại linh kiện, có vôn kế và ampe kế, kéo thả, nối dây, xoay, đổi thông số.
 - Chạm gần chân là nhận chân đó, chân sát nhau thì có bảng chọn; đổi được đầu dây đã nối.
@@ -31,7 +31,15 @@ Tụ điện nạp, xả theo thời gian thật (phương pháp SDIRK2), có bi
 
 Giới hạn: Bluetooth là loại cổ điển (BluetoothSerial), chưa có BLE. WiFi, Bluetooth của ESP32 là sóng ảo trong ứng dụng (một router ảo, hoặc ESP32 tự phát), không nối ra mạng thật; chưa có HTTPClient, MQTT. Mã C++ được ứng dụng tự đọc và chạy (không biên dịch), chưa có con trỏ, class tự viết, LCD loại 16 chân.
 
-Chưa có: robot 3D, cơ khí, tự động hóa, danh sách vật tư.
+### Phòng Robot 3D
+
+- Bàn 3D theo mm (Three.js), chỉ tải khi mở phòng. 31 loại món: servo, cánh servo, giá đỡ, khung, ốc vít, N20, động cơ bước, bánh xe, trục, khớp nối, tay gắp, ESP32, Arduino.
+- Mỗi kích thước ghi rõ nguồn: nhà sản xuất, tham khảo, chưa xác minh, tự chọn. Sửa được theo món thật.
+- Lắp bằng điểm nối thật (lỗ vít, trục, mặt lắp). Không vừa thì báo lý do. Khớp cố định, xoay, trượt có giới hạn.
+- Lưu riêng trong kho `m-lab-robot`, tệp sao lưu `.mlab-robot.json`. Hai mẫu: cánh tay 3 khớp, xe hai bánh.
+- Chưa có: trọng lực, va chạm, sức nâng, cho chương trình Arduino điều khiển robot, cơ cấu khép vòng, nhập xuất mô hình 3D.
+
+Chưa có: cơ khí, tự động hóa, danh sách vật tư.
 
 ## Dành cho người lập trình
 
@@ -48,6 +56,7 @@ npm run build && npm run test:web   # kiểm tra trên trình duyệt
 | `src/khoi-lenh` | Khối lệnh, thông dịch, xuất mã Arduino; `cpp/` đọc và chạy mã C++ |
 | `src/linh-kien` | Dữ liệu và hình linh kiện |
 | `src/phong-dien-tu` | Bàn thiết kế, dây điện |
+| `src/robot` | Phòng Robot: dữ liệu món, điểm nối, lắp ráp, bàn 3D |
 | `src/tinh-toan` | Tính toán, không chứa giao diện |
 | `src/luu-tru` | Lưu trên máy, tệp sao lưu |
 | `kiem-thu` | Kiểm thử tự động |
