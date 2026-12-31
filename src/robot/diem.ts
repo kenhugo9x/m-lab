@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { Vector3 } from 'three';
 import { chayDiem, dangChay } from './dieu-hanh';
+import { timChoHop, type ChoHop } from './cho-hop';
 import { DongHoc } from './dong-hoc';
 import { timDuong, type KetQuaDi, type KieuDi } from './duong-di';
 import type { BoiCanh } from './giai-diem';
@@ -14,8 +15,8 @@ import { dungThu } from './thu';
 import { XetDong, type TrangThaiVat } from './xet-dong';
 
 /* Mục “Đi tới điểm”: giữ điểm đang chọn và kết quả tính, không ghi gì vào bài. */
-export interface Diem3 { /** Đang mở: chạm bàn là đặt điểm */ mo: boolean; p: V3 | null; huong: HuongTay; /** Mọi khớp quay đều, hoặc tâm kẹp đi theo đường thẳng */ kieu: KieuDi; /** Hộp muốn gắp, khi điểm được đặt bằng cách chạm vào hộp */ hop: string; /** Đang sửa điểm của tư thế nào */ sua: string; /** Đang kéo điểm: chỉ tính góc khớp, chưa xét an toàn */ keo: boolean; tinh: boolean; kq: KetQuaDi | null; /** Tư thế vẽ mờ */ mo3: Goc | null }
-const TRONG: Diem3 = { mo: false, p: null, huong: 'tu-chon', kieu: 'khop', sua: '', hop: '', keo: false, tinh: false, kq: null, mo3: null };
+export interface Diem3 { /** Đang mở: chạm bàn là đặt điểm */ mo: boolean; p: V3 | null; huong: HuongTay; /** Mọi khớp quay đều, hoặc tâm kẹp đi theo đường thẳng */ kieu: KieuDi; /** Hộp muốn gắp, khi điểm được đặt bằng cách chạm vào hộp */ hop: string; /** Đang sửa điểm của tư thế nào */ sua: string; /** Đang kéo điểm: chỉ tính góc khớp, chưa xét an toàn */ keo: boolean; tinh: boolean; /** Đang tìm chỗ gắp được cho hộp */ tim: boolean; kq: KetQuaDi | null; /** Tư thế vẽ mờ */ mo3: Goc | null }
+const TRONG: Diem3 = { mo: false, p: null, huong: 'tu-chon', kieu: 'khop', sua: '', hop: '', keo: false, tinh: false, tim: false, kq: null, mo3: null };
 export const dungDiem = create<Diem3>(() => TRONG);
 const dat = (d: Partial<Diem3>) => dungDiem.setState(d), lay = () => dungDiem.getState();
 /** Chạm mặt bàn thì điểm được đặt cao chừng này, vì tâm kẹp nằm sát bàn thì tay gắp chạm bàn. Đo trên cánh tay 4 đến 6 khớp của M-Lab. */
@@ -55,6 +56,27 @@ export function xoayHop(id: string, goc: number) {
   const { [id]: cu, ...cho } = t.vat.cho; kho.datMon(kho.mon.map((m) => (m.id === id ? { ...m, p: cu?.p ?? m.p, q: [0, 0, Math.sin(a), Math.cos(a)] as Mon['q'] } : m)));
   // Đổi hộp không làm cánh tay quay về góc cũ
   dungThu.setState({ goc: t.goc, vat: { ...t.vat, cho } });
+}
+/** Chạy phép tìm chỗ thành từng đoạn ngắn. Bài đổi giữa chừng thì bỏ. */
+function timCho(id: string, xong: (c: ChoHop | null) => void, bo?: () => void) {
+  const { mon, dk } = dungRobot.getState(), { goc, vat } = dungThu.getState(), g = timChoHop(mon, dk, goc, vat, id, CAO_BAN);
+  const chay = () => { const t = performance.now(); for (;;) { if (dungRobot.getState().mon !== mon || dungThu.getState().vat !== vat || dangChay()) { dat({ tim: false }); return bo?.(); } const r = g.next(); if (r.done) { dat({ tim: false }); return xong(r.value); } if (performance.now() - t > 10) break; } setTimeout(chay); };
+  chay();
+}
+const datCho = (id: string, c: ChoHop) => {
+  const kho = dungRobot.getState(), t = dungThu.getState(), { [id]: _, ...cho } = t.vat.cho; kho.datMon(kho.mon.map((m) => (m.id === id ? { ...m, ...c } : m))); dungThu.setState({ goc: t.goc, vat: { ...t.vat, cho } });
+};
+/** Hộp vừa lấy từ thư viện: chuyển tới chỗ tay gắp với tới và ôm được, nếu chỗ vừa đặt không gắp được. */
+export function datDeGap(id: string) {
+  const { mon } = dungRobot.getState(), h = mon.find((m) => m.id === id); if (h?.loai !== 'hop-gap' || dangChay() || mon.filter((m) => m.loai === 'tay-gap').length !== 1) return;
+  timCho(id, (c) => { if (c && (c.p[0] !== h.p[0] || c.p[1] !== h.p[1] || c.q[2] !== h.q[2])) { datCho(id, c); bao(`Đã đặt ${h.ten} vào chỗ tay gắp với tới được.`); } },
+    // Đang tìm mà bài đổi, ví dụ thêm hộp nữa: hộp này còn nguyên chỗ thì tìm lại
+    () => { const x = dungRobot.getState().mon.find((m) => m.id === id); if (x && x.p === h.p && x.q === h.q) datDeGap(id); });
+}
+/** Nút “Dời hộp tới chỗ gắp được”. Đổi trong bài, Hoàn tác được. */
+export function doiHop(id: string) {
+  if (dangChay()) return; dat({ tim: true });
+  timCho(id, (c) => { const h = dungRobot.getState().mon.find((m) => m.id === id)!; if (!c) return bao(`Chưa tìm được chỗ nào để tay gắp được ${h.ten}.`); dungRobot.getState().ghiNho(); datCho(id, c); datDiem([c.p[0], c.p[1], CAO_BAN], false, id); bao(`Đã dời ${h.ten} tới chỗ gắp được.`); });
 }
 /** Chạm một món thì lấy chỗ chạm, riêng hộp thì lấy tâm hộp để hai ngón ôm vào giữa. */
 export function chamDiem(x: number, y: number, z: number, mon: Mon | null, tam: V3) {

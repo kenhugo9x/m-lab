@@ -91,3 +91,32 @@ test('chạy lại chuỗi lần hai vẫn gắp hộp; bài không có hộp th
 test('bài tự tạo: đặt hộp nằm xéo, xoay hộp cho vừa tay rồi gắp', async ({ page }) => {
   test.slow(); await moBang(page, 'Hướng dẫn'); await nut(page, 'Tạo cánh tay 4 khớp').click(); await expect(page.locator('.ten-bai b')).toHaveText('Cánh tay 4 khớp'); if (dt()) await moBang(page, 'Linh kiện'); await page.getByRole('button', { name: /Hộp nhỏ để gắp/ }).first().click(); await dongBang(page); await moBang(page, 'Thông số'); for (const [t, v] of [['X', 60], ['Y', 170]] as const) await nhap(page, t, v); await batDau(page); await cham(page, await goi(page, 'viTriMan', 'HG1')); await expect(dan(page)).toContainText('đang nằm xéo'); await anh(page, 'xeo'); await nut(page, 'Xoay hộp cho vừa tay').click(); await expect(dan(page)).toContainText('Gắp được HG1'); await nut(page, 'Đi tới').click(); await expect(dan(page)).toContainText('Bấm Kẹp', { timeout: 20000 }); await nut(page, 'Kẹp HG1').click(); await expect(dan(page)).toContainText('Đang cầm HG1', { timeout: 10000 });
 });
+const choHop = (page: Page) => page.locator('.ban').evaluate((e) => [...(e as any).canh.w.values()].slice(-2).map((m: any) => m.elements.slice(12, 14).map((x: number) => Math.round(x) + 0))) as Promise<number[][]>;
+/** Cánh tay 6 khớp và hai hộp lấy liền tay từ thư viện, chờ M-Lab đặt hộp xong. */
+const tay6HaiHop = async (page: Page) => {
+  await moBang(page, 'Hướng dẫn'); await page.getByRole('group', { name: 'Số khớp' }).getByRole('button', { name: '6' }).click(); await nut(page, 'Tạo cánh tay 6 khớp').click(); await expect(page.locator('.ten-bai b')).toHaveText('Cánh tay 6 khớp');
+  for (let i = 0; i < 2; i++) { if (dt()) await moBang(page, 'Linh kiện'); await page.getByRole('button', { name: /Hộp nhỏ để gắp/ }).first().click(); }
+  await expect.poll(async () => { const [a, b] = await choHop(page); return a[0] !== 80 && Math.hypot(a[0] - b[0], a[1] - b[1]) > 25; }, { timeout: 15000 }).toBe(true); await page.waitForTimeout(600);
+};
+const chiHop = async (page: Page, ten: string) => { await cham(page, await goi(page, 'viTriMan', ten)); await expect(dan(page)).toContainText(`Gắp được ${ten}`, { timeout: 10000 }); };
+const toiKep = async (page: Page, ten: string) => { await nut(page, 'Đi tới').click(); await expect(dan(page)).toContainText('Bấm Kẹp', { timeout: 20000 }); await nut(page, `Kẹp ${ten}`).click(); await expect(dan(page)).toContainText(`Đang cầm ${ten}`, { timeout: 10000 }); };
+const tha = async (page: Page, ten: string) => { await nut(page, `Thả ${ten}`).click(); await expect(dan(page)).toContainText('Bấm Kẹp', { timeout: 10000 }); };
+
+test('cánh tay 6 khớp tự tạo: thêm liền hai hộp từ thư viện là gắp được cả hai', async ({ page }) => {
+  test.slow(); await tay6HaiHop(page); await dongBang(page); await batDau(page); for (const t of ['HG1', 'HG2']) { await chiHop(page, t); await toiKep(page, t); await tha(page, t); }
+});
+test('hai hộp nằm sát nhau cạnh đế: chạm chọn được từng hộp, bấm Dời hộp rồi gắp', async ({ page }) => {
+  test.slow(); await tay6HaiHop(page); for (const [ten, x] of [['HG1', 80], ['HG2', 110]] as const) { await moBang(page, 'Chạy'); await o(page).locator('.ds-hop').getByRole('button', { name: new RegExp(ten) }).click(); await moBang(page, 'Thông số'); await nhap(page, 'X', x); await nhap(page, 'Y', 0); } await dongBang(page); expect(await choHop(page)).toEqual([[80, 0], [110, 0]]);
+  await batDau(page); await cham(page, await goi(page, 'viTriMan', 'HG1')); await expect(dan(page)).toContainText(/HG1 chạm TG1|TG1 chạm HG1/, { timeout: 10000 }); await anh(page, 'doi-1');
+  await cham(page, await goi(page, 'viTriMan', 'HG2')); await expect(dan(page)).toContainText('X 110', { timeout: 10000 }); await cham(page, await goi(page, 'viTriMan', 'HG1')); await expect(dan(page)).toContainText('X 80');
+  await nut(page, 'Dời HG1 tới chỗ gắp được').click(); await expect(dan(page)).toContainText('Gắp được HG1', { timeout: 15000 }); await anh(page, 'doi-2'); expect((await choHop(page))[1]).toEqual([110, 0]); await toiKep(page, 'HG1'); await tha(page, 'HG1');
+});
+test('dạy từng điểm trong bài tự tạo: chỉ, kẹp, chuyển, thả, lưu vào chuỗi rồi chạy lại hai lần', async ({ page }) => {
+  test.setTimeout(150000); await tay6HaiHop(page); await dongBang(page); await batDau(page);
+  const them = async () => { await moBang(page, 'Khớp'); await nut(page, 'Thêm vào chuỗi').click(); await dongBang(page); };
+  await chiHop(page, 'HG1'); await them(); await toiKep(page, 'HG1'); await them();
+  const m = await page.locator('.ban').evaluate((e) => { const c = (e as any).canh; c.may.updateMatrixWorld(); return c.raMan(c.dk.target.clone().set(60, 150, 0)); }); await cham(page, m); await expect(dan(page)).toContainText('Tới được', { timeout: 10000 }); await them(); await nut(page, 'Đi tới').click(); await expect(dan(page)).toContainText('Đang cầm HG1', { timeout: 20000 }); await tha(page, 'HG1'); await them(); await nut(page, 'Xong').click(); const cuoi = (await choHop(page))[0];
+  // Ba bước mẫu có sẵn vẫn nằm ở đầu chuỗi
+  await moBang(page, 'Chạy'); await anh(page, 'day-chuoi');
+  for (const _ of [1, 2]) { await moBang(page, 'Chạy'); await nut(page, 'Chạy thử chuỗi').click(); await expect(page.locator('.thanh-chay').first()).toContainText('Đã chạy hết chuỗi động tác.', { timeout: 60000 }); await expect(page.locator('.thanh-chay').first()).not.toContainText('chưa gắp'); const h = (await choHop(page))[0]; expect(Math.hypot(h[0] - cuoi[0], h[1] - cuoi[1])).toBeLessThan(4); }
+});

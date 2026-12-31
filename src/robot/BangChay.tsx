@@ -12,7 +12,7 @@ import { khopCanGhep, lkGhepDuoc, loaiCan, tenLk, xetGhep } from './ghep';
 import { OSo } from './BangRobot';
 import { bao, dungRobot } from './kho';
 import type { Buoc, Ghep } from './kieu';
-import { dungDiem } from './diem';
+import { dungDiem, datDeGap } from './diem';
 import { khoiLuong } from './khoi-luong';
 import { dungThu, dungXem } from './thu';
 import { goiY } from './suc-nang';
@@ -146,8 +146,8 @@ function VatGap() {
       <p className="luu-y">Hộp nặng thêm vào servo khi tay cầm, và rơi thẳng xuống khi thả. Chưa tính ma sát, lực kẹp, nghiêng, lăn và nảy.</p>
       <p role="status">{!hop.length ? 'Chưa có hộp nào trên bàn.' : kep ? `Tay gắp ${mon.find((m) => m.id === kep.tay)?.ten} đang giữ ${mon.find((m) => vat.kep[m.id])?.ten}.` : 'Chưa giữ hộp nào.'}</p>
       {hop.length > 0 && <ul className="ds-hop">{hop.map((h) => <li key={h.id}><button className="ten-khop" onClick={() => chonMot(h.id, false)}><b>{h.ten}</b><small>{vietSo(Number(h.kt.dai))} × {vietSo(Number(h.kt.rong))} × {vietSo(Number(h.kt.cao))} mm</small></button><OSo ten={`Khối lượng ${h.ten}`} v={khoiLuong(h).g} min={0} max={20000} donVi="g" doi={(g) => suaNang(h.id, { nang: g })} /></li>)}</ul>}
-      <div className="hang-nut" role="group" aria-label="Thêm hộp mẫu">{HOP_MAU.map((g) => <button key={g} disabled={viec !== 'nghi'} onClick={() => { them('hop-gap'); suaNang(dungRobot.getState().chon[0], { nang: g }); bao(`Đã đặt hộp ${g} g lên bàn. Muốn chồng lên hộp khác thì sửa vị trí X, Y, Z trong Thông số.`); }}>Hộp {g} g</button>)}</div>
-      <div className="hang-nut">{hop.length > 0 ? <button disabled={viec !== 'nghi' || !Object.keys(vat.cho).length} onClick={traHop}>Đặt hộp về chỗ cũ</button> : <button disabled={viec !== 'nghi'} onClick={() => { them('hop-gap'); bao('Đã đặt hộp lên bàn. Kéo hộp vào tầm với của tay gắp.'); }}>Đặt hộp lên bàn</button>}</div>
+      <div className="hang-nut" role="group" aria-label="Thêm hộp mẫu">{HOP_MAU.map((g) => <button key={g} disabled={viec !== 'nghi'} onClick={() => { them('hop-gap'); suaNang(dungRobot.getState().chon[0], { nang: g }); datDeGap(dungRobot.getState().chon[0]); bao(`Đã đặt hộp ${g} g lên bàn. Muốn chồng lên hộp khác thì sửa vị trí X, Y, Z trong Thông số.`); }}>Hộp {g} g</button>)}</div>
+      <div className="hang-nut">{hop.length > 0 ? <button disabled={viec !== 'nghi' || !Object.keys(vat.cho).length} onClick={traHop}>Đặt hộp về chỗ cũ</button> : <button disabled={viec !== 'nghi'} onClick={() => { them('hop-gap'); datDeGap(dungRobot.getState().chon[0]); bao('Đã đặt hộp lên bàn. Kéo hộp vào tầm với của tay gắp.'); }}>Đặt hộp lên bàn</button>}</div>
     </section>
   );
 }

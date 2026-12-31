@@ -39,7 +39,7 @@ export class Canh {
   private chamCu: { x: number; y: number; id: number; trung: string | null; keo: null | { z: Plane; dau: Vector3; goc: Map<string, V3>; dong: ChamManHinh[]; cum: Set<string>; da: boolean }; loai: string } | null = null;
   private ngon = new Set<number>(); private goiY: { a: Dau; b: Dau; hop: string | null } | null = null;
   /** Trọng tâm, vùng chân đế, màu tải của từng khớp, vệt đường xe đi. Bộ tính chỉ dựng lại khi robot đổi. */
-  private diem: LopDiem; private keoDiem: { id: number; truc: TruKeo; lech: Vector3; goc: Vector3 } | null = null;
+  private diem: LopDiem; private keoDiem: { id: number; truc: TruKeo; lech: Vector3; goc: Vector3; x: number; y: number; da: boolean } | null = null;
   private suc: SucNang | null = null; private net = duong([], '#fff'); private cham3 = new Points(); private vetXe = duong([], '#7a45b0'); private sanXe: LineSegments; private xeCu: Vector3 | null = null;
   /** Số lần đã vẽ, dùng khi kiểm thử để chắc bàn đứng yên thì không vẽ */
   lanVe = 0;
@@ -200,7 +200,7 @@ export class Canh {
     if (e.button > 0) return;
     if (dungDiem.getState().mo) {
       this.may.updateMatrixWorld(); const cu = e.pointerType === 'touch', truc = this.diem.trung(e.clientX, e.clientY, cu ? 26 : 13, (v) => this.raMan(v)), goc = this.diem.p?.clone();
-      if (truc !== null && goc) { this.tia.setFromCamera(this.ndc(e.clientX, e.clientY), this.may); const v = LopDiem.theo(this.tia.ray, truc, goc); if (v) { this.dk.enabled = false; this.keoDiem = { id: e.pointerId, truc, goc, lech: goc.clone().sub(v) }; return; } }
+      if (truc !== null && goc) { this.tia.setFromCamera(this.ndc(e.clientX, e.clientY), this.may); const v = LopDiem.theo(this.tia.ray, truc, goc); if (v) { this.dk.enabled = false; this.keoDiem = { id: e.pointerId, truc, goc, lech: goc.clone().sub(v), x: e.clientX, y: e.clientY, da: false }; return; } }
       this.chamCu = { x: e.clientX, y: e.clientY, id: e.pointerId, trung: null, keo: null, loai: e.pointerType }; return;
     }
     const { chon, mon, lap, chonNhieu } = dungRobot.getState(), t = lap ? null : this.trungGan(e.clientX, e.clientY, e.pointerType === 'touch');
@@ -217,7 +217,7 @@ export class Canh {
     return ds.flatMap((m) => { const w = this.w.get(m.id)!; return diemCua(m).filter((d) => !dung.has(`${m.id}/${d.id}`)).map((d) => { const v = new Vector3(...d.p).applyMatrix4(w); return { ...this.raMan(v), w: v, n: new Vector3(...d.n).transformDirection(w), d, mon: m.id }; }); });
   }
   private di(e: PointerEvent) {
-    const d = this.keoDiem; if (d && d.id === e.pointerId) { this.tia.setFromCamera(this.ndc(e.clientX, e.clientY), this.may); const v = LopDiem.theo(this.tia.ray, d.truc, d.goc)?.add(d.lech); if (v) datDiem(v.toArray(), true); return; }
+    const d = this.keoDiem; if (d && d.id === e.pointerId) { if (!d.da && Math.hypot(e.clientX - d.x, e.clientY - d.y) < (e.pointerType === 'touch' ? 9 : 4)) return; d.da = true; this.tia.setFromCamera(this.ndc(e.clientX, e.clientY), this.may); const v = LopDiem.theo(this.tia.ray, d.truc, d.goc)?.add(d.lech); if (v) datDiem(v.toArray(), true); return; }
     const c = this.chamCu, k = c?.keo; if (!c || c.id !== e.pointerId || !k) return;
     if (!k.da) { if (Math.hypot(e.clientX - c.x, e.clientY - c.y) < (c.loai === 'touch' ? 9 : 4)) return; k.da = true; dungRobot.getState().ghiNho(); }
     this.tia.setFromCamera(this.ndc(e.clientX, e.clientY), this.may);
@@ -244,7 +244,11 @@ export class Canh {
   private boKeo() { const k = this.chamCu?.keo; if (k?.da) dungRobot.getState().hoanTac(); this.goiY = null; this.noi(''); }
   private len(e: PointerEvent, huy = false) {
     this.ngon.delete(e.pointerId);
-    if (this.keoDiem?.id === e.pointerId) { this.keoDiem = null; this.dk.enabled = true; return thaDiem(); }
+    const kd = this.keoDiem; if (kd?.id === e.pointerId) {
+      this.keoDiem = null; this.dk.enabled = true; if (kd.da) return thaDiem(); if (huy) return;
+      // Chỉ chạm chứ không kéo: mũi tên che lên một hộp thì hiểu là muốn chọn hộp đó
+      this.may.updateMatrixWorld(); const t = this.trung(e.clientX, e.clientY), m = t && dungRobot.getState().mon.find((x) => x.id === t.id); if (m?.loai === 'hop-gap' && kepNay()?.hop.id !== m.id) chamDiem(...t!.p.toArray(), m, hopBao(m.loai, m.kt).getCenter(new Vector3()).applyMatrix4(this.w.get(m.id)!).toArray()); return;
+    }
     const c = this.chamCu; if (!c || c.id !== e.pointerId) { if (!this.ngon.size) this.dk.enabled = true; return; }
     this.chamCu = null; this.dk.enabled = true;
     if (huy) { if (c.keo?.da) dungRobot.getState().hoanTac(); this.goiY = null; this.noi(''); return; }

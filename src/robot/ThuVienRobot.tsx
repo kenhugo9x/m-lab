@@ -3,6 +3,7 @@ import { khongDau } from '../giao-dien/chu';
 import type { Canh } from './canh';
 import { chupHinhNho } from './canh';
 import { DANH_MUC, ktMacDinh, NHOM } from './danh-muc';
+import { datDeGap } from './diem';
 import { bao, dungRobot } from './kho';
 import type { LoaiMon } from './kieu';
 
@@ -19,7 +20,7 @@ export function ThuVienRobot({ dong, canh }: { dong(): void; canh: () => Canh | 
     return () => { thoi = true; clearTimeout(hen); g.removeEventListener('touchmove', chan); };
   }, []);
   const tu = khongDau(tim.trim()), hop = DANH_MUC.filter((l) => khongDau(`${l.ten} ${l.nhom} ${l.chucNang}`).includes(tu));
-  const them = (l: LoaiMon) => { if (boBam.current) { boBam.current = false; return; } dungRobot.getState().them(l.loai); bao(`Đã đặt ${l.ten} lên bàn.`); dong(); setTimeout(() => canh()?.vua(), 80); };
+  const them = (l: LoaiMon) => { if (boBam.current) { boBam.current = false; return; } dungRobot.getState().them(l.loai); bao(`Đã đặt ${l.ten} lên bàn.`); datDeGap(dungRobot.getState().chon[0]); dong(); setTimeout(() => canh()?.vua(), 80); };
   /** Chuột: kéo ngay. Cảm ứng: giữ 0,3 giây rồi kéo, để vẫn cuộn được danh sách. Máy đang bận thì hẹn giờ đến muộn, nên xét cả thời điểm chạm. */
   const batDau = (e: PE, l: LoaiMon) => {
     if (e.button) return;
