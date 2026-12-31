@@ -94,8 +94,10 @@ export interface Mon {
 export type VatLieu = 'nhua' | 'mica' | 'go' | 'nhom' | 'thep';
 /** Giá trị các khớp theo mã khớp: độ với khớp xoay, mm với khớp trượt và tay gắp. */
 export type Goc = Record<string, number>;
-export interface TuThe { id: string; ten: string; goc: Goc }
-export interface Buoc { tuThe: string; /** Số giây để đi từ tư thế trước tới tư thế này */ giay: number }
+/** Hướng của tay gắp khi tới điểm. */
+export type HuongTay = 'tu-chon' | 'xuong' | 'ngang';
+export interface TuThe { id: string; ten: string; goc: Goc; /** Tư thế được tính từ một điểm: tâm kẹp tới đâu, tay hướng nào */ diem?: { p: V3; huong: HuongTay } }
+export interface Buoc { tuThe: string; /** Số giây để đi từ tư thế trước tới tư thế này */ giay: number; /** Tâm kẹp đi theo đường thẳng thay vì mọi khớp quay đều */ thang?: true }
 /** Một động cơ trên robot ghép với một động cơ trong bài mạch điện. */
 export interface Cap { lk: string; ten: string; loai: string }
 export interface Ghep { bai: string; tenBai: string; noi: Record<string, Cap> }
@@ -105,4 +107,4 @@ export interface DieuKhien { tenKhop: Record<string, string>; tuThe: TuThe[]; ch
   /** Đế bắt chặt vào bàn */ batChat?: boolean;
   /** Tắt cảnh báo sức nặng và không dừng khi servo quá tải */ tatCanh?: boolean;
   /** Hộp không rơi, như bản 0.5.0 */ tatRoi?: boolean }
-export interface BanRobot { /** 1: tới bản 0.4.3. 2: thêm phần điều khiển. 3: thêm khối lượng, vật liệu, mô-men */ phienBan: 1 | 2 | 3; mon: Mon[]; dk?: DieuKhien }
+export interface BanRobot { /** 1: tới bản 0.4.3. 2: thêm phần điều khiển. 3: thêm khối lượng, vật liệu, mô-men. 4: thêm điểm đích và kiểu đi thẳng */ phienBan: 1 | 2 | 3 | 4; mon: Mon[]; dk?: DieuKhien }
