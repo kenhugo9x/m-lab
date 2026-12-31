@@ -1,0 +1,6 @@
+{
+  "ghiChu": "Phần trăm tải của servo nặng nhất khi cánh tay duỗi ngang, số tham khảo tính trên cánh tay 3B lúc lập kế hoạch 3C. Khối lượng khung ước lượng theo nhựa in 3D. Lúc đó chưa tính hai ngón, thanh răng và bánh răng của tay gắp. Không phải số đo robot thật.",
+  "hop": [0, 20, 50, 100],
+  "phanTram": { "2": [3, 5, 9, 14], "3": [9, 17, 29, 48], "4": [23, 35, 53, 84], "5": [36, 52, 74, 112], "6": [71, 93, 127, 182] },
+  "servo": { "2": "servo-mg996r", "3": "servo-mg90s", "4": "servo-mg90s", "5": "servo-mg90s", "6": "servo-mg90s" }
+}

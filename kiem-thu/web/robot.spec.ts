@@ -137,8 +137,8 @@ test('hai robot mẫu mở được, khớp chạy, sửa được', async ({ pa
 });
 
 test('món nào trong thư viện cũng đặt lên bàn được', async ({ page }) => {
-  test.slow(); await moBang(page, 'Linh kiện'); const ds = await page.locator('[data-loai]').evaluateAll((e) => e.map((x) => (x as HTMLElement).dataset.loai!)); expect(ds.length).toBe(33);
-  await expect(page.locator('.mon img')).toHaveCount(33, { timeout: 20_000 });
+  test.slow(); await moBang(page, 'Linh kiện'); const ds = await page.locator('[data-loai]').evaluateAll((e) => e.map((x) => (x as HTMLElement).dataset.loai!)); expect(ds.length).toBe(34);
+  await expect(page.locator('.mon img')).toHaveCount(34, { timeout: 20_000 });
   for (const l of ds) { await moBang(page, 'Linh kiện'); await page.locator(`[data-loai="${l}"]`).click(); }
   expect((await bai(page)).map((m) => m.loai)).toEqual(ds);
 });

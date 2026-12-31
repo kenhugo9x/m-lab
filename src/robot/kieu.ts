@@ -82,7 +82,16 @@ export interface Mon {
   p: V3;
   q: [number, number, number, number];
   gan?: Gan;
+  /** Vật liệu do người dùng chọn, không có thì theo mặc định của loại món */
+  vl?: VatLieu;
+  /** Khối lượng riêng tự nhập, g/cm³. Có số này thì không dùng số của vật liệu. */
+  rho?: number;
+  /** Số gam người dùng cân được rồi nhập */
+  nang?: number;
+  /** Mô-men tối đa của servo do người dùng nhập, kg·cm */
+  luc?: number;
 }
+export type VatLieu = 'nhua' | 'mica' | 'go' | 'nhom' | 'thep';
 /** Giá trị các khớp theo mã khớp: độ với khớp xoay, mm với khớp trượt và tay gắp. */
 export type Goc = Record<string, number>;
 export interface TuThe { id: string; ten: string; goc: Goc }
@@ -91,5 +100,9 @@ export interface Buoc { tuThe: string; /** Số giây để đi từ tư thế t
 export interface Cap { lk: string; ten: string; loai: string }
 export interface Ghep { bai: string; tenBai: string; noi: Record<string, Cap> }
 /** Phần điều khiển của robot. Bài lưu từ bản 0.4.3 trở về trước không có phần này. */
-export interface DieuKhien { tenKhop: Record<string, string>; tuThe: TuThe[]; chuoi: Buoc[]; lap: boolean; ghep?: Ghep }
-export interface BanRobot { /** 1: tới bản 0.4.3. 2: thêm phần điều khiển */ phienBan: 1 | 2; mon: Mon[]; dk?: DieuKhien }
+export interface DieuKhien { tenKhop: Record<string, string>; tuThe: TuThe[]; chuoi: Buoc[]; lap: boolean; ghep?: Ghep;
+  /** Điện áp cấp cho servo, dùng khi chưa chạy mạch. Không ghi là 4,8 V */ dienAp?: number;
+  /** Đế bắt chặt vào bàn */ batChat?: boolean;
+  /** Tắt cảnh báo sức nặng và không dừng khi servo quá tải */ tatCanh?: boolean;
+  /** Hộp không rơi, như bản 0.5.0 */ tatRoi?: boolean }
+export interface BanRobot { /** 1: tới bản 0.4.3. 2: thêm phần điều khiển. 3: thêm khối lượng, vật liệu, mô-men */ phienBan: 1 | 2 | 3; mon: Mon[]; dk?: DieuKhien }

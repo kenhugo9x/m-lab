@@ -58,7 +58,7 @@ export function canhTay(): Mon[] {
   return x.xong();
 }
 /** Cánh tay có 2 đến 6 khớp servo, chưa tính tay gắp. Dùng đúng các món trong thư viện, bắt đủ ốc. */
-export function dungCanhTay(soKhop: number): { mon: Mon[]; dk: DieuKhien } {
+export function dungCanhTay(soKhop: number, tay3: { canh: number; thanh: number; kt?: KT } = { canh: 95, thanh: 88 }): { mon: Mon[]; dk: DieuKhien } {
   const TEN: Record<number, string[]> = { 2: ['Eo', 'Vai'], 3: ['Eo', 'Vai', 'Khuỷu'], 4: ['Eo', 'Vai', 'Khuỷu', 'Cổ tay'], 5: ['Eo', 'Vai', 'Khuỷu', 'Xoay cổ tay', 'Gập cổ tay'], 6: ['Eo', 'Vai', 'Khuỷu', 'Cổ tay', 'Xoay cổ tay', 'Gập cổ tay'] };
   const so = Math.min(6, Math.max(2, Math.round(soKhop))), ten = TEN[so], x = new Xay();
   const de = x.them('tam-khung', { dai: 120, rong: 100, mau: '#d8dcd6' }), g0 = x.gan('gia-dung-to', {}, 'de1d', de, 'l3-6t');
@@ -68,7 +68,7 @@ export function dungCanhTay(soKhop: number): { mon: Mon[]; dk: DieuKhien } {
   if (so === 2) { const t = x.gan('thanh-noi', { dai: 130, rong: 12, buoc: 10 }, 'l1d', c1, 'l3t'); tay = x.gan('tay-gap', { ren: '3', buoc: 20, mo: 30 }, 'l2d', t, 'l13t'); }
   else {
     // Đoạn cánh tay có hốc servo ở đầu, dùng lại cho từng khớp gập
-    let sv = x.gan('servo-mg90s', {}, 'tai-d', x.gan('canh-tay', { dai: 95 }, 'l4d', c1, 'l1t'), 'hoc-t', { goc: 180 }), c = x.gan('canh-servo-nho', {}, 'rang', sv, 'truc', { goc: 90, gt: 90 });
+    let sv = x.gan('servo-mg90s', {}, 'tai-d', x.gan('canh-tay', { dai: tay3.canh }, 'l4d', c1, 'l1t'), 'hoc-t', { goc: 180 }), c = x.gan('canh-servo-nho', {}, 'rang', sv, 'truc', { goc: 90, gt: 90 });
     if (so === 4 || so === 6) { sv = x.gan('servo-mg90s', {}, 'tai-d', x.gan('canh-tay', { dai: 70, be: 20, ren: '2', buoc: 8 }, 'l2d', c, 'l4t'), 'hoc-t', { goc: 180 }); c = x.gan('canh-servo-nho', {}, 'rang', sv, 'truc', { goc: 90, gt: 90 }); }
     if (so >= 5) {
       const tam = x.gan('tam-khung', { dai: 74, rong: 30, buoc: 8, ren: '2', mau: '#c4573a' }, 'l2-2d', c, 'l4t');
@@ -76,7 +76,7 @@ export function dungCanhTay(soKhop: number): { mon: Mon[]; dk: DieuKhien } {
       const cx = x.gan('canh-servo-nho', {}, 'rang', xoay, 'truc', { gt: 90, goc: 90 }), gg = x.gan('gia-l-nho', { ren: '2', loDe: 16 }, 'de1d', cx, 'l4t', { goc: 90 });
       sv = x.gan('servo-mg90s', {}, 'tai-d', gg, 'hoc-t'); c = x.gan('canh-servo-nho', {}, 'rang', sv, 'truc', { goc: -180, gt: 90 });
     }
-    const t = x.gan('thanh-noi', { dai: so === 3 ? 88 : 64, rong: 9, buoc: 8, ren: '2', mau: '#c4573a' }, 'l1d', c, 'l4t'); tay = x.gan('tay-gap', { buoc: 16, mo: 30 }, 'l2d', t, so === 3 ? 'l10t' : 'l7t');
+    const t = x.gan('thanh-noi', { dai: so === 3 ? tay3.thanh : 64, rong: 9, buoc: 8, ren: '2', mau: '#c4573a', ...tay3.kt }, 'l1d', c, 'l4t'); tay = x.gan('tay-gap', { buoc: 16, mo: 30 }, 'l2d', t, so === 3 ? `l${Math.floor((tay3.thanh - 10) / 8) + 1}t` : 'l7t');
   }
   x.gan('servo-sg90', {}, 'tai-t', tay, 'hoc-s');
   x.batHetOc(); x.vitGiua();

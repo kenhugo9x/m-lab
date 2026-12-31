@@ -3,14 +3,16 @@ import { docBai, luuBai } from '../luu-tru/csdl';
 import { nangCap } from '../luu-tru/tep';
 import { dungKho } from '../trang-thai';
 import { apDung, chupTuThe, dsKhop, tenMoi, trongHan, xetChuoi, type KhopDong } from './dieu-khien';
-import { DongTac } from './dong-tac';
+import { DongTac, type Tuy } from './dong-tac';
 import { xetGhep, type Soat } from './ghep';
 import { LaiTheoMach, quayTheo } from './lai-theo-mach';
 import { bao, dungRobot } from './kho';
 import type { Goc, TuThe } from './kieu';
 import type { MauDu } from './mau-day-du';
 import { dungThu, THU_TRONG, type Thu } from './thu';
-import { BAN, soBuocXet, VAT_TRONG, XetDong } from './xet-dong';
+import { BAN, soBuocXet, XetDong } from './xet-dong';
+import { LOI_TAI, SucNang, taTai, type Tai } from './suc-nang';
+import { DI_TRONG, XeChay } from './xe';
 import type { Cham } from './va-cham';
 
 const dat = (d: Partial<Thu>) => dungThu.setState(d), thu = () => dungThu.getState(), robot = () => dungRobot.getState();
@@ -18,6 +20,16 @@ export const tenKhopHien = () => dsKhop(robot().mon, robot().dk.tenKhop);
 const ma = () => Math.random().toString(36).slice(2, 10);
 export const taCham = (c: Cham) => { const t = (id: string) => (id === BAN ? 'mặt bàn' : robot().mon.find((m) => m.id === id)?.ten ?? 'một món'); return `${t(c.a)} chạm ${t(c.b)}`; };
 export const dangChay = (t = thu()) => t.viec !== 'nghi';
+
+/** Phần tính sức nặng dùng khi chạy, theo công tắc của bài. */
+const tuyChay = (): Tuy => { const { mon, dk } = robot(); return { can: dk.tatCanh ? null : new SucNang(mon, dk), roi: !dk.tatRoi }; };
+const loiTai = (t: Tai, ap?: number) => `${LOI_TAI}. ${taTai(t, ap ?? robot().dk.dienAp ?? 4.8)}. Robot đã dừng ở góc trước đó.`;
+const quaTai = (t: Tai, dau: string, ap?: number): Partial<Thu> => ({ viec: 'nghi', chamLai: false, tai: t, loi: `${dau}${loiTai(t, ap)}` });
+/** Hộp lơ lửng không ai giữ thì rơi xuống, kể cả khi robot đứng yên. */
+function roiTuDo() {
+  const { mon, dk } = robot(); if (dk.tatRoi || dangChay() || !mon.some((m) => m.loai === 'hop-gap')) return; const xet = new XetDong(mon), t = thu(); if (xet.roi(t.goc, t.vat, 1e-4) === t.vat) return;
+  lap((g) => { const t = thu(), vat = xet.roi(t.goc, t.vat, g); if (robot().mon !== mon || vat === t.vat) return false; dat({ vat }); return Object.keys(vat.roi ?? {}).length > 0; });
+}
 
 let khungHinh = 0, dt: DongTac | null = null, truoc = 0, luot = 0;
 const ngung = () => { luot++; cancelAnimationFrame(khungHinh); khungHinh = 0; dt = null; if (thu().che === 'chuong-trinh' && dungMay.getState().trangThai !== 'dung') dungMach(); };
@@ -41,18 +53,25 @@ export function keoKhop(id: string, v: number) {
   const { mon } = robot(), t = thu(), xet = new XetDong(mon, t.goc, t.vat), k = xet.khop.find((x) => x.id === id); if (!k) return;
   const den = { [id]: trongHan(k, v) }, tu = t.goc[id] ?? k.gt, n = xet.mon.some((m) => m.loai === 'hop-gap') ? soBuocXet([k], t.goc, den) : 1; let goc = t.goc, vat = t.vat;
   for (let i = 1; i <= n; i++) { const r = xet.gap({ ...goc, [id]: tu + ((den[id] - tu) * i) / n }, vat); goc = r.goc; vat = r.vat; }
-  dat({ goc, vat, chamDong: [], loi: '', tin: '' });
+  dat({ goc, vat, chamDong: [], tai: null, loi: '', tin: '' }); roiTuDo();
 }
 const tronVat = (vat: Thu['vat'], goc: Goc) => ({ goc, vat });
 /** Góc đang thử khác góc đã lưu không. */
 export const coThu = (t: Thu) => Object.keys(t.goc).length > 0 || Object.keys(t.vat.cho).length > 0;
 export function giuGoc() {
-  if (dangChay()) return; const { mon, ghiGoc } = robot(), { goc, vat } = thu(); if (!Object.keys(goc).length) return;
-  ghiGoc(apDung(mon, goc)); if (Object.keys(vat.cho).length) dat(tronVat(vat, {}));
+  if (dangChay()) return; const { mon, ghiGoc } = robot(), { goc, vat, xe } = thu(); if (!Object.keys(goc).length) return;
+  ghiGoc(apDung(mon, goc)); if (Object.keys(vat.cho).length) dat({ ...tronVat(vat, {}), xe });
   bao('Đã ghi góc này vào bài. Bấm Hoàn tác nếu muốn lấy lại góc cũ.');
 }
 export function boThu() { ngung(); dat({ ...THU_TRONG }); }
-export function traHop() { const t = thu(); if (dangChay()) return; dat({ vat: VAT_TRONG, goc: t.goc }); }
+export function traHop() { const t = thu(); if (dangChay()) return; ngung(); const { mon } = robot(); dat({ vat: { cho: Object.fromEntries(Object.entries(t.vat.cho).filter(([id]) => mon.find((m) => m.id === id)?.loai !== 'hop-gap')), kep: {} }, goc: t.goc }); }
+/** Đưa xe về chỗ đậu ghi trong bài, xóa vệt đường. */
+export function datXeVe() {
+  const t = thu(), { mon } = robot(), xet = new XetDong(mon); if (dangChay()) return; ngung();
+  const vat = { ...t.vat, cho: Object.fromEntries(Object.entries(t.vat.cho).filter(([id]) => mon.find((m) => m.id === id)?.loai === 'hop-gap')) };
+  dat({ vat: Object.keys(vat.kep).length ? xet.gap(t.goc, vat).vat : vat, xe: DI_TRONG, tin: '', loi: '', chamDong: [] }); roiTuDo();
+}
+export const taXeDung = (x: XeChay) => x.dung!.chu || `Xe đụng: ${x.dung!.cham.slice(0, 2).map(taCham).join(', ')}. Xe đã dừng lại.`;
 
 /* ---------- Tư thế ---------- */
 export function luuTuThe(ten = '') {
@@ -68,8 +87,8 @@ export const datTenKhop = (id: string, ten: string) => { const { [id]: _, ...con
 
 /* ---------- Chạy thử động tác ---------- */
 function chayDongTac(che: 'tu-the' | 'chuoi', buocs: { tuThe: string; giay: number }[], tuThe: TuThe[], quayLai: boolean) {
-  ngung(); const { mon } = robot(), t = thu(), xet = new XetDong(mon, t.goc, t.vat), x = (dt = new DongTac(xet, t.goc, t.vat, buocs, tuThe, quayLai));
-  dat({ viec: 'chay', che, buoc: 0, tenBuoc: x.ten, loi: '', tin: '', chamDong: [], chamLai: false, rpm: {}, muc: {}, soat: [], daQua: [] });
+  ngung(); const { mon } = robot(), t = thu(), xet = new XetDong(mon, t.goc, t.vat), x = (dt = new DongTac(xet, t.goc, t.vat, buocs, tuThe, quayLai, tuyChay()));
+  dat({ viec: 'chay', che, tai: null, ap: {}, buoc: 0, tenBuoc: x.ten, loi: '', tin: '', chamDong: [], chamLai: false, rpm: {}, muc: {}, soat: [], daQua: [] });
   chayTiep(x, che);
 }
 function chayTiep(x: DongTac, che: 'tu-the' | 'chuoi') {
@@ -79,8 +98,9 @@ function chayTiep(x: DongTac, che: 'tu-the' | 'chuoi') {
     if (!xong) return true;
     dt = null;
     if (x.viec === 'va-cham') dat({ viec: 'nghi', chamDong: x.cham, chamLai: false, loi: `${che === 'chuoi' ? `Bước ${x.i + 1} (${x.ten})` : `Đi tới “${x.ten}”`}: ${x.cham.slice(0, 2).map(taCham).join(', ')}. Robot đã dừng lại.` });
+    else if (x.viec === 'qua-tai') dat(quaTai(x.tai!, che === 'chuoi' ? `Bước ${x.i + 1} (${x.ten}): ` : ''));
     else dat({ viec: 'nghi', chamLai: false, tin: x.viec === 'xong' ? (che === 'chuoi' ? 'Đã chạy hết chuỗi động tác.' : `Đã tới tư thế “${x.ten}”.`) : 'Đã dừng.' });
-    return false;
+    roiTuDo(); return false;
   });
 }
 export function toiTuThe(id: string) { const t = robot().dk.tuThe.find((x) => x.id === id); if (t) chayDongTac('tu-the', [{ tuThe: id, giay: 0 }], [t], false); }
@@ -92,18 +112,25 @@ export function chayChuoi() {
 }
 /** Chạy thử động cơ quay liên tục. `muc` là phần trăm điện áp, âm là quay ngược. */
 export function quayThu(muc: Record<string, number>) {
-  const t0 = thu(); if (dangChay() && t0.che !== 'dong-co') return bao('Hãy dừng việc đang chạy trước.');
+  const t0 = thu(); if (dangChay() && t0.che !== 'dong-co') return bao('Hãy dừng việc đang chạy trước.'); ngung();
   const ds = dsKhop(robot().mon).filter((k) => k.kieu === 'quay'), m = { ...t0.muc, ...muc }, rpm = Object.fromEntries(ds.map((k) => [k.id, ((m[k.id] ?? 0) / 100) * Number(k.dongCo!.kt.rpm)]));
   if (!Object.values(rpm).some((v) => v)) { if (t0.che === 'dong-co') { ngung(); dat({ viec: 'nghi', rpm: {}, muc: m, tin: 'Động cơ đã dừng.' }); } else dat({ muc: m }); return; }
-  dat({ viec: 'chay', che: 'dong-co', muc: m, rpm, loi: '', tin: '', chamDong: [], buoc: -1 });
+  dat({ viec: 'chay', che: 'dong-co', tai: null, muc: m, rpm, loi: '', tin: '', chamDong: [], buoc: -1 });
   lapQuay(ds);
 }
-const lapQuay = (ds: KhopDong[]) => { let goc = thu().goc; lap((g) => { goc = quayTheo(ds, goc, thu().rpm, g); if (nhipVe(g, false)) dat({ goc }); return true; }); };
+const lapQuay = (ds: KhopDong[]) => {
+  const t = thu(), xet = new XetDong(robot().mon, t.goc, t.vat), xe = new XeChay(xet, t.goc, t.vat, t.xe); let { goc, vat } = t;
+  lap((g) => {
+    goc = quayTheo(ds, goc, thu().rpm, g); vat = xe.buoc(goc, vat, thu().rpm, g);
+    if (xe.dung) { dat({ goc, vat, xe: xe.di, viec: 'nghi', rpm: {}, muc: {}, chamDong: xe.dung.cham, loi: taXeDung(xe) }); return false; }
+    if (nhipVe(g, false)) dat({ goc, vat, xe: xe.di }); return true;
+  });
+};
 
 /* ---------- Chạy chương trình ---------- */
 export async function chayChuongTrinh() {
   ngung(); const cua = ++luot, { mon, dk } = robot();
-  dat({ viec: 'nap', che: 'chuong-trinh', loi: '', tin: '', soat: [], daQua: [], chamDong: [], rpm: {}, muc: {}, chamLai: false, buoc: -1 });
+  dat({ viec: 'nap', che: 'chuong-trinh', tai: null, ap: {}, loi: '', tin: '', soat: [], daQua: [], chamDong: [], rpm: {}, muc: {}, chamLai: false, buoc: -1 });
   const dungLai = (loi: string, soat: Soat[] = thu().soat) => { luot++; if (dungMay.getState().trangThai !== 'dung') dungMach(); dat({ viec: 'nghi', loi, soat, rpm: {}, chamLai: false }); };
   let ban = null;
   try { if (dungKho.getState().luu === 'dang-luu') await dungKho.getState().luuNgay(); const b = dk.ghep && (await docBai(dk.ghep.bai)); if (b) ban = nangCap(b.ban); } catch { /* không đọc được kho thì coi như mất bài */ }
@@ -112,18 +139,20 @@ export async function chayChuongTrinh() {
   if (soat.some((s) => s.muc === 'loi') || !ban) return dungLai('Chưa chạy được. Robot đứng yên, hãy sửa các lỗi bên dưới.', soat);
   const qua = ['Bài robot', 'Danh sách khớp', 'Bảng ghép', 'Chương trình'];
   dat({ soat, daQua: qua });
-  const lai = new LaiTheoMach(mon, dk, thu().goc, thu().vat); let lanCham = 0;
+  const lai = new LaiTheoMach(mon, dk, thu().goc, thu().vat, tuyChay(), thu().xe); let lanCham = 0;
   await chayMach({
     ban, heSo: () => lai.heSo, goc: lai.gocDau(),
     nhip(m, giay) {
       if (cua !== luot) return;
       lai.nhip(m, giay); lanCham = lai.heSo < 1 ? lanCham + 1 : 0;
       const cu = thu(), het = lai.viec !== 'chay', gop = [...lai.soat, ...soat];
-      if (het || nhipVe(giay / lai.heSo, false)) dat({ viec: cu.viec === 'tam-dung' ? 'tam-dung' : 'chay', goc: lai.goc, vat: lai.vat, chamLai: lanCham > 3, tin: lai.han, rpm: lai.rpm });
+      if (het || nhipVe(giay / lai.heSo, false)) dat({ viec: cu.viec === 'tam-dung' ? 'tam-dung' : 'chay', goc: lai.goc, vat: lai.vat, chamLai: lanCham > 3, tin: lai.han, rpm: lai.rpm, xe: lai.xe.di, ap: { ...lai.ap } });
       if (JSON.stringify(gop) !== JSON.stringify(cu.soat)) dat({ soat: gop });
       if (lai.daSoat && cu.daQua.length < 6) dat({ daQua: [...qua, 'Giới hạn góc và tốc độ', 'Kết nối mạch'] });
       if (lai.viec === 'loi') dungLai('Mạch hoặc chương trình có lỗi nên robot đứng yên.', gop.sort((x, y) => +(x.muc !== 'loi') - +(y.muc !== 'loi')));
       if (lai.viec === 'va-cham') { dat({ chamDong: lai.cham }); dungLai(`Va chạm: ${lai.cham.slice(0, 2).map(taCham).join(', ')}. Robot và chương trình đã dừng lại.`); }
+      if (lai.viec === 'xe-dung') { dat({ chamDong: lai.cham }); dungLai(`${taXeDung(lai.xe)} Chương trình cũng dừng.`); }
+      if (lai.viec === 'qua-tai') { const x = quaTai(lai.tai!, '', lai.ap[lai.tai!.id]); dungLai(x.loi!); dat(x); }
     },
   });
   if (cua === luot && dungMay.getState().trangThai === 'dung') dat({ viec: 'nghi', loi: dungMay.getState().loi || 'Mô phỏng đã dừng.' });
@@ -142,12 +171,13 @@ export function tiepTuc() {
   if (t.che === 'chuong-trinh') tiepTucMach(); else if (t.che === 'dong-co') lapQuay(dsKhop(robot().mon).filter((k) => k.kieu === 'quay')); else if (dt) { dt.tiepTuc(); chayTiep(dt, t.che as 'chuoi'); }
 }
 /** Dừng khẩn cấp: mọi khớp và động cơ đứng ngay tại chỗ. */
-export function dungKhan() { if (!dangChay()) return; ngung(); dat({ viec: 'nghi', rpm: {}, muc: {}, chamLai: false, tin: 'Đã dừng khẩn cấp. Mọi khớp đứng ở góc hiện tại.' }); }
+export function dungKhan() { if (!dangChay()) return; ngung(); dat({ viec: 'nghi', rpm: {}, muc: {}, chamLai: false, tin: 'Đã dừng khẩn cấp. Mọi khớp đứng ở góc hiện tại.' }); roiTuDo(); }
 export const roiPhong = () => { ngat(); dungThu.setState({ ...THU_TRONG }); };
 
 /* ---------- Bài mẫu hoàn chỉnh ---------- */
 /** Mở mẫu: bài mạch nằm ở kho của phòng Điện tử, bài robot nằm ở kho robot và nhớ bài mạch đã ghép. Bài mạch đang mở ở phòng Điện tử không bị đổi. */
 export async function moMauDu(b: MauDu) {
-  const { mon, dk, mach } = b.tao(), id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const { mon, dk, mach } = b.tao(); if (!mach) return dungRobot.getState().taoBai(b.ten, mon, dk);
+  const id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   await luuBai({ id, ten: mach.ten, suaLuc: Date.now(), ban: mach.ban }); await dungRobot.getState().taoBai(b.ten, mon, { ...dk, ghep: { ...dk.ghep!, bai: id, tenBai: mach.ten } });
 }

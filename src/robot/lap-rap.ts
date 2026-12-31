@@ -132,6 +132,8 @@ export function xoa(ds: Mon[], bo: Set<string>): Mon[] { const w = theGioi(ds); 
 /** Đổi loại hoặc kích thước của một món rồi xét lại mọi chỗ nối của nó. Chỗ nào hết hợp thì tách ra và nói rõ. */
 export function doiMon(ds: Mon[], id: string, moi: Pick<Mon, 'loai' | 'kt'> & { ten?: string }): { ds: Mon[]; tach: string[] } {
   const w = theGioi(ds), tach: string[] = [], cu = ds.find((m) => m.id === id)!, thay: Mon = { ...cu, ...moi };
+  // Thay bằng món khác thì số cân, vật liệu, mô-men của món cũ không còn đúng
+  if (moi.loai !== cu.loai) { delete thay.nang; delete thay.vl; delete thay.rho; delete thay.luc; }
   const dich = (d: string) => timDiem(thay, d);
   const kq = ds.map((m) => {
     const x = m.id === id ? thay : m;
@@ -164,6 +166,7 @@ export function loTrung(ds: Mon[], id: string): number {
 }
 export function hopCum(ds: Mon[], ids: Iterable<string>, w = theGioi(ds)): Box3 { const h = new Box3(); for (const id of ids) { const m = ds.find((x) => x.id === id); if (m) h.union(hopBao(m.loai, m.kt).clone().applyMatrix4(w.get(id)!)); } return h; }
 
+const VL = ['nhua', 'mica', 'go', 'nhom', 'thep'], so1 = (x: unknown, a: number, b: number) => typeof x === 'number' && x >= a && x <= b;
 /** Kiểm tra bài đọc từ tệp hoặc từ kho: số sai thì về mặc định, chỗ nối sai thì tách ra. Loại lạ thì báo hỏng. */
 export function chuanHoa(tho: any): Mon[] {
   if (!Array.isArray(tho) || tho.length > 2000) throw new Error('hong');
@@ -175,7 +178,7 @@ export function chuanHoa(tho: any): Mon[] {
     const kt = Object.fromEntries(l.kichThuoc.map((k) => { const v = m.kt?.[k.id]; return [k.id, (k.kieu === 'so' ? typeof v === 'number' && v >= k.min && v <= k.max : k.luaChon.some(([g]) => g === v)) ? v : v === undefined ? k.cu ?? k.macDinh : k.macDinh]; }));
     const q = new Quaternion(...(m.q as [number, number, number, number])); if (q.length() < 0.5) q.identity(); q.normalize();
     const g = m.gan, gan = g && typeof g.cha === 'string' && [g.goc, g.sau, g.khop?.gt, g.khop?.min, g.khop?.max].every(Number.isFinite) && ['co-dinh', 'xoay', 'truot'].includes(g.khop.kieu) ? { cha: g.cha, diemCha: String(g.diemCha), diemCon: String(g.diemCon), goc: g.goc, sau: g.sau, khop: { kieu: g.khop.kieu, gt: g.khop.gt, min: g.khop.min, max: g.khop.max } } : undefined;
-    return { id: m.id, loai: l.loai, ten: String(m.ten ?? l.ten).slice(0, 40), kt, p: m.p as V3, q: [q.x, q.y, q.z, q.w], ...(gan && { gan }) };
+    return { id: m.id, loai: l.loai, ten: String(m.ten ?? l.ten).slice(0, 40), kt, p: m.p as V3, q: [q.x, q.y, q.z, q.w], ...(gan && { gan }), ...(VL.includes(m.vl) && { vl: m.vl }), ...(so1(m.rho, 0.01, 25) && { rho: m.rho }), ...(so1(m.nang, 0, 20_000) && { nang: m.nang }), ...(so1(m.luc, 0.01, 1000) && { luc: m.luc }) };
   });
   const dung = new Set<string>();
   for (const { id } of ds) {

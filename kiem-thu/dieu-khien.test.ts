@@ -183,7 +183,7 @@ describe('Động cơ DC và xe hai bánh', () => {
 describe('Bài robot lưu từ bản 0.4.3', () => {
   const cu = JSON.parse(readFileSync('kiem-thu/du-lieu/robot-0.4.3.json', 'utf8'));
   it('mở được, giữ nguyên từng món và từng góc, phần điều khiển trống', () => {
-    for (const t of [cu.tay, cu.xe]) { const m = docTep(JSON.stringify(t)); expect(m.dk).toEqual(DK_TRONG); expect(m.mon.length).toBe(t.mon.length); m.mon.forEach((x, i) => { const { rpm: _, ...kt } = x.kt; expect({ ...x, kt }).toEqual({ ...t.mon[i], q: x.q }); x.q.forEach((v, j) => expect(v).toBeCloseTo(t.mon[i].q[j], 5)); if (x.loai === 'dong-co-n20') expect(x.kt.rpm).toBe(290); }); }
+    for (const t of [cu.tay, cu.xe]) { const m = docTep(JSON.stringify(t)); expect(m.dk).toEqual(DK_TRONG); expect(m.mon.length).toBe(t.mon.length); m.mon.forEach((x, i) => { const { rpm: _, tiSo: __, ...kt } = x.kt; /* hai ô thêm về sau, bài cũ nhận số mặc định của hãng */ expect({ ...x, kt }).toEqual({ ...t.mon[i], q: x.q }); x.q.forEach((v, j) => expect(v).toBeCloseTo(t.mon[i].q[j], 5)); if (x.loai === 'dong-co-n20') expect([x.kt.rpm, x.kt.tiSo]).toEqual([290, 75.81]); }); }
     const g = dsKhop(docTep(JSON.stringify(cu.tay)).mon).map((k) => Math.round(k.gt * 10) / 10); expect(g).toEqual([61, 118, 140, Math.round(moTuGoc(90) * 10) / 10]);
   });
   it('bài cũ thêm được tư thế, lưu rồi mở lại đúng', () => {

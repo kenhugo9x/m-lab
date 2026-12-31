@@ -25,6 +25,8 @@ const L = {
   omc: 'https://www.omc-stepperonline.com/nema-17-bipolar-1-8deg-45ncm-64oz-in-1-68a-2-8v-42x42x48mm-4-wires-17hs19-1684s1',
   n20lo: 'https://github.com/ethanmazor/auto-tuner/blob/main/hardware/mechanical/handle/motor_handle.scad',
   biCau: 'https://www.pololu.com/product/955',
+  pin: 'https://pololu.com/product/1153/specs',
+  aa: 'https://data.energizer.com/pdfs/E91_Max_NA.pdf',
   sg90do: 'https://github.com/bsalsa2/varn/blob/main/hardware/pantilt.scad',
   mgDo: 'https://github.com/collinalexbell/demeter/blob/master/src/body/structs/mg996rServo.scad',
   hub: 'https://www.pololu.com/product/1998/specs',
@@ -196,6 +198,7 @@ const CUM_KHOAN: Record<string, { ten: string; ren: number; lo: [number, number]
   bi: { ten: 'Bánh bi, 2 lỗ M2 nằm dọc', ren: 2, lo: gocLo(15.5, 0) },
   'bi-ngang': { ten: 'Bánh bi, 2 lỗ M2 nằm ngang', ren: 2, lo: [[0, -7.75], [0, 7.75]] },
   esp32: { ten: 'Bo ESP32, 4 lỗ M2,5', ren: 2.5, lo: gocLo(46.7, 23.4) },
+  pin: { ten: 'Hộp pin 4 viên AA, 2 lỗ M2', ren: 2, lo: gocLo(57, 0) },
   uno: { ten: 'Bo Arduino Uno, 4 lỗ M3', ren: 3, lo: ([[15.24, 50.8], [66.04, 35.56], [66.04, 7.62], [13.97, 2.54]] as [number, number][]).map(([x, y]) => [x - 34.3, y - 26.7]) },
 };
 function loThem(k: KT) {
@@ -212,10 +215,10 @@ function loLuoi(k: KT): [string, number, number][] {
 export const DANH_MUC: LoaiMon[] = [
   servo({ loai: 'servo-sg90', ten: 'Servo SG90', than: '#2f6fb5', dai: [23.1, 'tham-khao', L.sg90], rong: [12.2, 'tham-khao', L.sg90], cao: [29, 'tham-khao', L.sg90], tai: [32.3, 'tham-khao', L.sg90do], taiCao: [15.9, 'tham-khao', L.sg90do], nho: [4.1, 'tham-khao', L.towerpro], a: [27.5, 'tham-khao', L.mint], b: 0, ren: 2, rang: 'rang-21', dkRang: 4.8,
     chucNang: 'Động cơ quay tới đúng góc được ra lệnh rồi giữ yên. Loại nhỏ, bánh răng nhựa, hợp với tay gắp và cánh tay nhẹ.',
-    thongSo: [{ ten: 'Khối lượng', giaTri: '9 g', nguon: 'tham-khao', link: L.sg90 }, { ten: 'Lực xoay', giaTri: '1,8 kg·cm ở 4,8 V (có bảng ghi 1,2)', nguon: 'tham-khao', link: L.sg90 }, { ten: 'Tốc độ', giaTri: '0,1 giây cho 60 độ', nguon: 'tham-khao', link: L.sg90 }] }),
+    thongSo: [{ ten: 'Khối lượng', giaTri: '9 g', nguon: 'tham-khao', link: L.sg90 }, { ten: 'Lực xoay', giaTri: '1,8 kg·cm ở 4,8 V (có bảng ghi 1,2; M-Lab tính theo 1,2 cho an toàn)', nguon: 'tham-khao', link: L.sg90 }, { ten: 'Tốc độ', giaTri: '0,1 giây cho 60 độ', nguon: 'tham-khao', link: L.sg90 }] }),
   servo({ loai: 'servo-mg90s', ten: 'Servo MG90S', than: '#3c4348', dai: [22.8, 'hang', L.towerpro], rong: [12.4, 'hang', L.towerpro], cao: [28.4, 'hang', L.towerpro], tai: [32.1, 'hang', L.towerpro], taiCao: [16, 'tham-khao', L.towerpro], nho: [4.1, 'hang', L.towerpro], a: [27.5, 'tham-khao', L.mint], b: 0, ren: 2, rang: 'rang-21', dkRang: 4.8,
     chucNang: 'Cùng cỡ với SG90 nhưng bánh răng kim loại, bền hơn. Hợp với khớp khuỷu và cổ tay của robot nhỏ.',
-    thongSo: [{ ten: 'Từ đáy tới tai', giaTri: 'Hãng ghi 18,5 mm. M-Lab hiểu là tới mặt trên của tai, nên trừ 2,5 mm bề dày tai còn 16 mm, khớp với số đo SG90 cùng cỡ', nguon: 'tham-khao', link: L.sg90do }, { ten: 'Khối lượng', giaTri: '13,4 g', nguon: 'hang', link: L.towerpro }, { ten: 'Lực xoay', giaTri: '1,8 kg·cm ở 4,8 V', nguon: 'hang', link: L.towerpro }, { ten: 'Tốc độ', giaTri: '0,1 giây cho 60 độ ở 4,8 V', nguon: 'hang', link: L.towerpro }] }),
+    thongSo: [{ ten: 'Từ đáy tới tai', giaTri: 'Hãng ghi 18,5 mm. M-Lab hiểu là tới mặt trên của tai, nên trừ 2,5 mm bề dày tai còn 16 mm, khớp với số đo SG90 cùng cỡ', nguon: 'tham-khao', link: L.sg90do }, { ten: 'Khối lượng', giaTri: '13,4 g', nguon: 'hang', link: L.towerpro }, { ten: 'Lực xoay', giaTri: '1,8 kg·cm ở 4,8 V, 2,2 kg·cm ở 6,6 V', nguon: 'hang', link: L.towerpro }, { ten: 'Tốc độ', giaTri: '0,1 giây cho 60 độ ở 4,8 V', nguon: 'hang', link: L.towerpro }] }),
   servo({ loai: 'servo-mg996r', ten: 'Servo MG996R', than: '#2b2f33', dai: [40.7, 'hang', L.mg996r], rong: [19.7, 'hang', L.mg996r], cao: [39.1, 'tham-khao', L.mg996r], tai: [54, 'tham-khao', L.mgDo], taiCao: [26.9, 'tham-khao', L.mgDo], nho: [3.8, 'tham-khao', 'https://www.tinytronics.nl/en/mechanics-and-actuators/motors/servomotors/mg996r-servo'], a: [49.5, 'tham-khao', L.mint], b: 10, ren: 3, rang: 'rang-25', dkRang: 5.9,
     chucNang: 'Servo cỡ tiêu chuẩn, khỏe, bánh răng kim loại. Hợp với khớp đế và khớp vai, nơi phải nâng cả cánh tay.',
     thongSo: [{ ten: 'Cao tổng cộng', giaTri: '42,9 mm', nguon: 'hang', link: L.mg996r }, { ten: 'Khối lượng', giaTri: '55 g', nguon: 'hang', link: L.mg996r }, { ten: 'Lực xoay', giaTri: '9,4 kg·cm ở 4,8 V, 11 kg·cm ở 6 V', nguon: 'hang', link: L.mg996r }, { ten: 'Tốc độ', giaTri: '0,17 giây cho 60 độ ở 4,8 V', nguon: 'hang', link: L.mg996r }] }),
@@ -285,8 +288,8 @@ export const DANH_MUC: LoaiMon[] = [
   {
     loai: 'dong-co-n20', ten: 'Động cơ DC N20', kyHieu: 'DC', nhom: 'Động cơ', chucNang: 'Động cơ nhỏ có hộp số, quay liên tục. Hay dùng làm bánh xe robot.',
     luuY: 'Tốc độ và lực kéo tùy tỉ số hộp số. Khi mua phải xem đúng số vòng/phút ghi trên sản phẩm.',
-    kichThuoc: [so('rong', 'Hộp số rộng', 12, 8, 30, 'hang', L.n20), so('cao', 'Hộp số cao', 10, 6, 30, 'hang', L.n20), so('hopSo', 'Hộp số dài', 9, 5, 40, 'hang', L.n20ve), so('than', 'Thân động cơ dài', 15.2, 8, 50, 'tham-khao', L.n20than), so('truc', 'Đường kính trục', 3, 2, 8, 'hang', L.n20), so('daiTruc', 'Trục dài', 9, 4, 60, 'hang', L.n20), so('a', 'Khoảng cách hai lỗ vít M1,6', 9, 5, 20, 'tham-khao', L.n20lo), { ...so('rpm', 'Tốc độ khi không tải', 290, 1, 30_000, 'hang', L.n20, 'Bản 6 V, hộp số 75,81:1. Khi kéo xe, tốc độ thật thấp hơn số này.'), donVi: 'vòng/phút' } as KichThuoc],
-    thongSo: [{ ten: 'Ví dụ bản 6 V', giaTri: '290 vòng/phút, lực xoay tối đa 0,78 kg·cm', nguon: 'hang', link: L.n20 }, { ten: 'Dạng trục', giaTri: 'chữ D', nguon: 'hang', link: L.n20 }],
+    kichThuoc: [so('rong', 'Hộp số rộng', 12, 8, 30, 'hang', L.n20), so('cao', 'Hộp số cao', 10, 6, 30, 'hang', L.n20), so('hopSo', 'Hộp số dài', 9, 5, 40, 'hang', L.n20ve), so('than', 'Thân động cơ dài', 15.2, 8, 50, 'tham-khao', L.n20than), so('truc', 'Đường kính trục', 3, 2, 8, 'hang', L.n20), so('daiTruc', 'Trục dài', 9, 4, 60, 'hang', L.n20), so('a', 'Khoảng cách hai lỗ vít M1,6', 9, 5, 20, 'tham-khao', L.n20lo), { ...so('tiSo', 'Tỉ số hộp số', 75.81, 5, 1000, 'hang', L.n20, 'Đổi tỉ số thì M-Lab tính lại số vòng/phút, coi động cơ bên trong giữ nguyên.'), donVi: ': 1' } as KichThuoc, { ...so('rpm', 'Tốc độ khi không tải', 290, 1, 30_000, 'hang', L.n20, 'Bản 6 V, hộp số 75,81:1. Khi kéo xe, tốc độ thật thấp hơn số này.'), donVi: 'vòng/phút' } as KichThuoc],
+    thongSo: [{ ten: 'Ví dụ bản 6 V', giaTri: '290 vòng/phút, lực xoay tối đa 0,78 kg·cm', nguon: 'hang', link: L.n20 }, { ten: 'Dạng trục', giaTri: 'chữ D', nguon: 'hang', link: L.n20 }, { ten: 'Khối lượng', giaTri: '9,5 g', nguon: 'hang', link: 'https://www.pololu.com/product/2380/specs' }],
     hinh(k) {
       const [r, c, h, t] = [n(k, 'rong'), n(k, 'cao'), n(k, 'hopSo'), n(k, 'than')];
       return [{ k: 'tam', s: [r, c, 1], lo: [[-n(k, 'a') / 2, 0, 1.6], [n(k, 'a') / 2, 0, 1.6]], p: [0, 0, -1], m: '#d9b24a' }, { k: 'hop', s: [r * 0.88, c * 0.8, h - 2], p: [0, 0, 1 - h], m: '#c39a34' }, { k: 'hop', s: [r, c, 1], p: [0, 0, -h], m: '#d9b24a' }, { k: 'hop', s: [r, c * 0.8, t], p: [0, 0, -h - t], m: '#b8bdbf' }, { k: 'tru', d: c, h: t, p: [0, 0, -h - t], m: '#b8bdbf' }, { k: 'tru', d: 4, h: 0.8, m: '#d9b24a' }, { k: 'tru', d: n(k, 'truc'), h: n(k, 'daiTruc'), m: '#8e9699' }];
@@ -315,7 +318,7 @@ export const DANH_MUC: LoaiMon[] = [
   {
     loai: 'bi-cau', ten: 'Bánh bi đa hướng', kyHieu: 'BB', nhom: 'Bánh xe', chucNang: 'Viên bi lăn được mọi hướng, đỡ phần đầu hoặc đuôi của xe hai bánh cho khỏi đổ.',
     kichThuoc: [so('cao', 'Chiều cao', 20.8, 8, 60, 'hang', L.biCau, 'Lót thêm miếng đệm đi kèm thì cao tới 28 mm.'), so('bi', 'Đường kính bi', 19, 5, 40, 'hang', L.biCau), so('a', 'Khoảng cách hai lỗ vít', 15.5, 10, 60, 'hang', L.biCau), chon('ren', 'Cỡ lỗ', '2', REN, 'hang', L.biCau)],
-    thongSo: [{ ten: 'Mẫu đang dùng', giaTri: 'Pololu bi thép 3/4 inch, mã 955', nguon: 'hang', link: L.biCau }, { ten: 'Chọn cỡ', giaTri: 'Có nhiều cỡ, chọn loại cao bằng khoảng hở dưới sàn xe', nguon: 'tu-chon' }],
+    thongSo: [{ ten: 'Mẫu đang dùng', giaTri: 'Pololu bi thép 3/4 inch, mã 955', nguon: 'hang', link: L.biCau }, { ten: 'Khối lượng', giaTri: '29,8 g (1,05 oz), chưa tính miếng đệm và vít', nguon: 'hang', link: L.biCau }, { ten: 'Chọn cỡ', giaTri: 'Có nhiều cỡ, chọn loại cao bằng khoảng hở dưới sàn xe', nguon: 'tu-chon' }],
     // Tai bắt vít ở trên cùng, vỏ ôm bi nằm giữa hai tai
     hinh(k) { const a = n(k, 'a'), b = n(k, 'bi'), c = n(k, 'cao'), lk = loKhoan(n(k, 'ren')), hoc = Math.max(1, Math.min(c - 2, c - b * 0.35)); return [{ k: 'tam', s: [a + lk + 4, 10, 2], bo: 3, p: [0, 0, -2], lo: [[-a / 2, 0, lk], [a / 2, 0, lk]], m: '#3a4145' }, { k: 'tam', s: [Math.max(4, a - DAU_BU[String(k.ren)][0] - 0.8), b + 4, 2], bo: 3, p: [0, 0, -2], m: '#3a4145' }, { k: 'tru', d: Math.max(4, a - DAU_BU[String(k.ren)][0] - 0.8), d2: Math.max(4, a - DAU_BU[String(k.ren)][0] - 0.8), h: hoc - 2, p: [0, 0, -hoc], m: '#3a4145' }, { k: 'bi', d: b, p: [0, 0, -c + b / 2], m: '#c0c5c8' }]; },
     diem: (k) => [...loThong('l1', 'Lỗ 1', -n(k, 'a') / 2, 0, -2, 0, n(k, 'ren')), ...loThong('l2', 'Lỗ 2', n(k, 'a') / 2, 0, -2, 0, n(k, 'ren'))],
@@ -383,13 +386,21 @@ export const DANH_MUC: LoaiMon[] = [
     loai: 'arduino-uno', ten: 'Bo Arduino Uno R3', kyHieu: 'U', nhom: 'Bo mạch', chucNang: 'Bộ não của robot, dễ học. Ở đây dùng để xem chỗ đặt và chỗ bắt vít.',
     luuY: 'Bốn lỗ của bo không cùng một hàng, nên lưới lỗ đều của tấm khung chỉ khớp được một lỗ. Hãy mở Thông số của tấm khung, chọn “Khoan thêm cụm lỗ” cho Arduino Uno. Lập trình bo ở phòng Điện tử.',
     kichThuoc: [so('dai', 'Chiều dài', 68.6, 60, 110, 'hang', L.uno), so('rong', 'Chiều rộng', 53.4, 45, 60, 'hang', L.uno)],
-    thongSo: [{ ten: 'Lỗ vít', giaTri: '3,2 mm, dùng vít M3', nguon: 'tham-khao', link: L.unoLo }, { ten: 'Vị trí bốn lỗ', giaTri: 'hai nguồn độc lập ghi giống nhau', nguon: 'tham-khao', link: L.nop }],
+    thongSo: [{ ten: 'Khối lượng', giaTri: '25 g', nguon: 'hang', link: 'https://store.arduino.cc/en-de/products/arduino-uno-rev3' }, { ten: 'Lỗ vít', giaTri: '3,2 mm, dùng vít M3', nguon: 'tham-khao', link: L.unoLo }, { ten: 'Vị trí bốn lỗ', giaTri: 'hai nguồn độc lập ghi giống nhau', nguon: 'tham-khao', link: L.nop }],
     hinh(k) { const d = n(k, 'dai'), r = n(k, 'rong'); return [{ k: 'tam', s: [d, r, 1.6], bo: 1.5, lo: loUno(k).map(([x, y]) => [x, y, 3.2]), m: '#1d6f8a' }, { k: 'hop', s: [16, 12, 10.9], p: [-d / 2 + 2, r / 2 - 15, 1.6], m: '#c0c5c8' }, { k: 'hop', s: [14, 9, 10.9], p: [-d / 2 + 5, -r / 2 + 8, 1.6], m: '#111516' }, { k: 'hop', s: [35, 8, 4], p: [d / 2 - 21, -r / 2 + 14, 1.6], m: '#23272a' }, { k: 'hop', s: [46, 2.5, 8.5], p: [d / 2 - 28, r / 2 - 2.8, 1.6], m: '#111516' }, { k: 'hop', s: [37, 2.5, 8.5], p: [d / 2 - 23, -r / 2 + 2.8, 1.6], m: '#111516' }]; },
     diem: (k) => boLo(1.6, loUno(k)),
   },
   {
+    loai: 'hop-pin', ten: 'Hộp pin 4 viên AA', kyHieu: 'HP', nhom: 'Nguồn điện', chucNang: 'Hộp giữ 4 viên pin AA. Pin là một trong những món nặng nhất của xe, đặt thấp và gần giữa thì xe vững hơn.',
+    luuY: 'Vị trí hai lỗ vít chưa có tài liệu chắc chắn, hãy đo hộp của bạn. Phần này chỉ để tính nặng và chỗ đặt, mạch điện làm ở phòng Điện tử.',
+    kichThuoc: [so('dai', 'Chiều dài', 63, 55, 90, 'hang', L.pin), so('rong', 'Chiều rộng', 58, 56, 80, 'hang', L.pin), so('cao', 'Chiều cao', 16, 15.5, 30, 'hang', L.pin), so('a', 'Khoảng cách hai lỗ vít', 57, 54, 84, 'chua'), chon('pin', 'Trong hộp', 'co', [['co', 'Đủ 4 viên pin AA kiềm'], ['khong', 'Hộp trống']])],
+    thongSo: [{ ten: 'Hộp trống', giaTri: '14,2 g (0,5 oz)', nguon: 'hang', link: L.pin }, { ten: 'Một viên pin AA kiềm', giaTri: '23 g (Energizer E91)', nguon: 'hang', link: L.aa }],
+    hinh(k) { const d = n(k, 'dai'), r = n(k, 'rong'), a = n(k, 'a') / 2; return [{ k: 'tam', s: [d, r, 1.4], bo: 1, lo: [[-a, 0, loKhoan(2)], [a, 0, loKhoan(2)]], m: '#23272a' }, ...[-1, 1].map((s): Khoi => ({ k: 'hop', s: [51, 1, n(k, 'cao') - 5], p: [0, s * (r / 2 - 0.5), 1.4], m: '#23272a' })), ...(k.pin === 'khong' ? [] : [-1.5, -0.5, 0.5, 1.5].map((i): Khoi => ({ k: 'tru', d: 13.9, h: 50, p: [-25, i * 14, 8.5], r: [0, 90, 0], m: i % 1 && Math.floor(i) % 2 ? '#c4573a' : '#3a4145' })))]; },
+    diem: (k) => gocLo(n(k, 'a'), 0).flatMap(([x, y], i) => loThong(`l${i + 1}`, `Lỗ vít ${i + 1}`, x, y, 0, 1.4, 2)),
+  },
+  {
     loai: 'hop-gap', ten: 'Hộp nhỏ để gắp', kyHieu: 'HG', nhom: 'Vật để gắp', chucNang: 'Khối hộp để tập gắp. Đặt vào giữa hai ngón rồi khép tay gắp: hai ngón chạm hai bên thì hộp đi theo tay.',
-    luuY: 'Đây là mô phỏng quy tắc gắp đơn giản, chưa tính trọng lực, ma sát, lực va đập và lực giữ thực tế.',
+    luuY: 'Hộp nặng thêm vào tay gắp và rơi thẳng xuống khi thả. Chưa tính ma sát, lực kẹp, nghiêng, lăn và nảy.',
     kichThuoc: [so('dai', 'Chiều dài', 20, 5, 100), so('rong', 'Bề ngang', 20, 5, 100), so('cao', 'Chiều cao', 20, 5, 100), mauTam('#c9a26b')],
     thongSo: [{ ten: 'Kẹp được khi', giaTri: 'cạnh nằm giữa hai ngón không quá 40 mm', nguon: 'tu-chon' }],
     hinh: (k) => [{ k: 'hop', s: [n(k, 'dai'), n(k, 'rong'), n(k, 'cao')], m: String(k.mau) }],

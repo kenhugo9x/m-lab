@@ -121,3 +121,21 @@ export function servoKeo(ds: Mon[], tg: Mon): { servo: Mon } | { loi: string } {
 }
 export const gocTuMo = (mo: number) => (mo / 2 / BK / Math.PI) * 180;
 export const moTuGoc = (goc: number) => ((goc * Math.PI) / 180) * BK * 2;
+
+/** Những điểm có thể chạm bàn của một món: góc của khối hộp, điểm thấp nhất trên vành khối tròn, đáy quả cầu. */
+export function diemThap(m: Mon, w: Matrix4): Vector3[] {
+  const kq: Vector3[] = [], truc = new Vector3(), v = new Vector3();
+  for (const x of vatCua(m).vat) {
+    const t = w.clone().multiply(x.m), k = x.k, tron = k.k === 'tru' || (k.k === 'tam' && k.tron);
+    if (k.k === 'bi') { const c = new Vector3().applyMatrix4(t); c.z -= k.d / 2; kq.push(c); continue; }
+    if (!tron) { for (let i = 0; i < 8; i++) kq.push(new Vector3(i & 1 ? x.hop.max.x : x.hop.min.x, i & 2 ? x.hop.max.y : x.hop.min.y, i & 4 ? x.hop.max.z : x.hop.min.z).applyMatrix4(t)); continue; }
+    truc.set(0, 0, 1).transformDirection(t); const cao = k.k === 'tru' ? k.h : k.s[2], [r0, r1] = k.k === 'tru' ? [k.d / 2, (k.d2 ?? k.d) / 2] : [k.s[0] / 2, k.s[0] / 2];
+    for (const [z, r] of [[0, r0], [cao, r1]] as const) {
+      const c = new Vector3(0, 0, z).applyMatrix4(t);
+      // Mặt tròn nằm gần như bằng phẳng thì lấy cả vành, dựng đứng thì chỉ lấy điểm thấp nhất
+      if (Math.abs(truc.z) > 0.999) for (let i = 0; i < 12; i++) kq.push(new Vector3(Math.cos(i * Math.PI / 6) * r, Math.sin(i * Math.PI / 6) * r, z).applyMatrix4(t));
+      else { v.set(0, 0, -1).addScaledVector(truc, truc.z).normalize(); kq.push(c.addScaledVector(v, r)); }
+    }
+  }
+  return kq;
+}

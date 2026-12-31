@@ -95,7 +95,7 @@ export function chuanHoaDk(tho: any): DieuKhien {
   const tuThe = (Array.isArray(tho?.tuThe) ? tho.tuThe : []).slice(0, 200).flatMap((t: any): TuThe[] => { if (typeof t?.id !== 'string' || thay.has(t.id)) return []; thay.add(t.id); return [{ id: t.id, ten: chu(t.ten) || 'Tư thế', goc: Object.fromEntries(Object.entries(vat(t.goc)).filter(([, v]) => Number.isFinite(v))) as Goc }]; });
   const chuoi = (Array.isArray(tho?.chuoi) ? tho.chuoi : []).slice(0, 200).flatMap((b: any): Buoc[] => (typeof b?.tuThe === 'string' ? [{ tuThe: b.tuThe, giay: Number.isFinite(b.giay) ? kep(b.giay, 0.1, 60) : 1 }] : []));
   const g = tho?.ghep, noi = Object.fromEntries(Object.entries(vat(g?.noi)).flatMap(([k, c]: [string, any]) => (typeof c?.lk === 'string' ? [[k, { lk: c.lk, ten: chu(c.ten) || c.lk, loai: chu(c.loai) }]] : [])));
-  return { tenKhop, tuThe, chuoi, lap: tho?.lap === true, ...(typeof g?.bai === 'string' && { ghep: { bai: g.bai, tenBai: chu(g.tenBai, 60) || 'Bài mạch', noi } }) };
+  return { tenKhop, tuThe, chuoi, lap: tho?.lap === true, ...(Number.isFinite(tho?.dienAp) && { dienAp: kep(tho.dienAp, 3, 8.4) }), ...(['batChat', 'tatCanh', 'tatRoi'] as const).reduce((o, k) => (tho?.[k] === true ? { ...o, [k]: true } : o), {}), ...(typeof g?.bai === 'string' && { ghep: { bai: g.bai, tenBai: chu(g.tenBai, 60) || 'Bài mạch', noi } }) };
 }
 export const giaTriServo = (k: KhopDong, v: number) => (k.kieu === 'gap' ? gocTuMo(v) : v);
 export const tuServo = (k: KhopDong, goc: number) => (k.kieu === 'gap' ? moTuGoc(goc) : goc);

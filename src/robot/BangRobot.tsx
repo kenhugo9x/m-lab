@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { docSo, khongDau, vietSo } from '../giao-dien/chu';
 import { DANH_MUC, timLoai } from './danh-muc';
+import { NangMon, ThanhTai, ThuSuc } from './BangSuc';
 import { DsTuThe, GiuGoc } from './BangTuThe';
 import { dsKhop, type KhopDong } from './dieu-khien';
 import { datTenKhop, keoKhop, moMauDu } from './dieu-hanh';
@@ -8,6 +9,7 @@ import { bao, coTrong, dungRobot, hai } from './kho';
 import { dungThu } from './thu';
 import type { KichThuoc, KieuKhop, LoaiDiem, Mon, Nguon } from './kieu';
 import { TEN_NGUON } from './kieu';
+import { doiTiSo } from './xe';
 import { bienKhop, cum, diemCua, gocCum, khopDuoc, loTrung, nacGoc, sauMax, timDiem } from './lap-rap';
 import { docTep, dsBai, xuatTep, type BaiRobot } from './luu';
 import { dungCanhTay, MAU } from './mau';
@@ -76,6 +78,8 @@ function MotMon({ m, dong }: { m: Mon; dong(): void }) {
       {khac && <button onClick={() => s.suaKt(m.id, Object.fromEntries(khop.map((k) => [k.id, k.macDinh])))}>Trả về số ban đầu</button>}
       <p className="mo">Đổi cỡ xong, M-Lab kiểm tra lại mọi chỗ nối. Chỗ nào không còn vừa sẽ được tách ra và báo lý do.</p>
 
+      <NangMon m={m} />
+
       <h3>Thông số</h3>
       <ul className="ds-so">{l.thongSo.map((t) => <li key={t.ten}><span>{t.ten}</span><b>{t.giaTri}</b><NguonSo nguon={t.nguon} link={t.link} /></li>)}</ul>
 
@@ -90,7 +94,7 @@ function MotMon({ m, dong }: { m: Mon; dong(): void }) {
 function OKichThuoc({ k, m }: { k: KichThuoc; m: Mon }) {
   const { suaKt } = dungRobot.getState(), v = m.kt[k.id], tuNhap = v !== k.macDinh && k.nguon !== 'tu-chon';
   const nguon = <small className="hang-nguon">{tuNhap ? <span className="nguon nhap">Bạn nhập</span> : <NguonSo nguon={k.nguon} link={k.link} />}{tuNhap && k.kieu === 'so' && <> Số gốc: {vietSo(k.macDinh)} {k.donVi ?? 'mm'}.</>}{k.giaiThich && <> {k.giaiThich}</>}</small>;
-  if (k.kieu === 'so') return <OSo ten={k.ten} v={Number(v)} min={k.min} max={k.max} donVi={k.donVi} doi={(x) => suaKt(m.id, { [k.id]: x })} duoi={nguon} />;
+  if (k.kieu === 'so') return <OSo ten={k.ten} v={Number(v)} min={k.min} max={k.max} donVi={k.donVi} doi={(x) => suaKt(m.id, k.id === 'tiSo' ? doiTiSo(m.kt, x) : { [k.id]: x })} duoi={nguon} />;
   return <label className="o"><span>{k.ten}</span><select value={v} onChange={(e) => suaKt(m.id, { [k.id]: e.target.value })}>{k.luaChon.map(([g, c]) => <option key={g} value={g}>{c}</option>)}</select>{nguon}</label>;
 }
 /** Chỗ món này đang gắn: kiểu khớp, giới hạn, góc lắp, độ sâu. */
@@ -129,7 +133,7 @@ function MotKhop({ k }: { k: KhopDong }) {
   const [sua, datSua] = useState(false), [ten, datTen] = useState(''), chon = dungRobot((s) => s.chonMot), mo = dungThu((s) => s.goc[k.id]) ?? k.gt, xong = () => { if (sua) { if (ten.trim() !== (k.ten === k.nhan ? '' : k.ten)) datTenKhop(k.id, ten); datSua(false); } };
   const keo = k.kieu === 'gap' && !k.dongCo ? servoKeo(dungRobot.getState().mon, dungRobot.getState().mon.find((m) => m.id === k.id)!) : null;
   return (
-    <div className="mot-khop"><ThanhKhop k={k} />
+    <div className="mot-khop"><ThanhKhop k={k} /><ThanhTai id={k.id} />
       {k.kieu === 'gap' && <p className="mo">{k.dongCo ? `Servo quay bánh răng, hai ngón mở ${vietSo(Math.round(mo * 10) / 10)} mm.` : keo && 'loi' in keo ? keo.loi : ''}</p>}
       {k.dongCo?.loai === 'dong-co-n20' && <p className="mo">Động cơ này quay liên tục. Muốn cho chạy thử thì mở bảng Chạy.</p>}
       {sua ? <div className="so"><input aria-label={`Tên mới cho ${k.nhan}`} value={ten} maxLength={40} placeholder="Ví dụ: Vai" autoFocus onChange={(e) => datTen(e.target.value)} onBlur={xong} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /><button onClick={xong}>Xong</button></div>
@@ -148,7 +152,8 @@ export function BangKhop() {
       {ds.map((k) => <MotKhop key={k.id} k={k} />)}
       {ds.length > 0 && <GiuGoc />}
       {ds.some((k) => k.kieu !== 'quay') && <DsTuThe />}
-      <p className="mo">M-Lab báo đỏ khi hai món xuyên vào nhau, nhưng chưa tính trọng lực và sức nâng. Đây là mô phỏng, không phải robot thật đang chạy.</p>
+      <ThuSuc />
+      <p className="mo">Đây là mô phỏng và tính bằng công thức, không phải robot thật đang chạy.</p>
     </div>
   );
 }
@@ -172,11 +177,11 @@ export function HuongDan({ dong }: { dong(): void }) {
       <ol className="buoc">{buoc.map(([t, ok]) => <li key={t} className={ok ? 'xong' : ''}><i aria-hidden="true">{ok ? '✓' : ''}</i><span>{t}<span className="an">{ok ? ' (đã xong)' : ' (chưa xong)'}</span></span></li>)}</ol>
       {buoc.every((b) => b[1]) && <p className="muc dieu-khien" role="status"><b>Xong khớp đầu tiên!</b> Hãy lắp thêm một thanh nối vào cánh servo để làm cánh tay.</p>}
       <h2>Bài mẫu hoàn chỉnh</h2>
-      <p className="mo">Có sẵn robot, mạch điện, chương trình và bảng ghép. Mở ra là một bài robot mới và một bài mạch mới, sửa thoải mái.</p>
+      <p className="mo">Hai bài đầu có sẵn robot, mạch điện, chương trình và bảng ghép. Bài thứ ba để tập tìm và sửa chỗ thiếu sức. Mở ra là bài mới, sửa thoải mái.</p>
       <ul className="ds-mau du">{MAU_DU.map((b) => <li key={b.ten}><span><b>{b.ten}</b><small>{b.moTa}</small><details><summary>Các bước làm</summary><ol>{b.buoc.map((t) => <li key={t}>{t}</li>)}</ol></details></span><button aria-label={`Mở bài mẫu ${b.ten}`} onClick={() => void moMauDu(b).then(() => { dong(); bao('Đã mở bài mẫu. Mở bảng Chạy để cho robot chạy.'); }, () => bao('Trình duyệt không cho lưu bài trên máy.'))}>Mở</button></li>)}</ul>
       <h2>Tạo cánh tay robot</h2>
       <div className="tao-tay">
-        <p className="mo">Chọn số khớp, chưa tính tay gắp. M-Lab lắp đủ đế, các khớp, tay gắp, ốc vít và ba tư thế mẫu thành một robot mới. Cánh tay càng nhiều khớp thì càng nặng, M-Lab chưa tính servo thật có nâng nổi không.</p>
+        <p className="mo">Chọn số khớp, chưa tính tay gắp. M-Lab lắp đủ đế, các khớp, tay gắp, ốc vít và ba tư thế mẫu thành một robot mới. Cánh tay càng nhiều khớp thì càng nặng. Tạo xong, mở bảng Khớp để xem servo có đủ sức không.</p>
         <div className="chon-so" role="group" aria-label="Số khớp">{[2, 3, 4, 5, 6].map((n) => <button key={n} aria-pressed={soKhop === n} onClick={() => datSoKhop(n)}>{n}</button>)}</div>
         <button className="chinh" onClick={() => { const { mon: m, dk } = dungCanhTay(soKhop); void taoBai(`Cánh tay ${soKhop} khớp`, m, dk).then(dong, () => bao('Trình duyệt không cho lưu bài trên máy.')); }}>Tạo cánh tay {soKhop} khớp</button>
       </div>

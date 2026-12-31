@@ -2,7 +2,8 @@ import { ban, CAM, DEN, DO, XANH } from '../khoi-lenh/bai-mau';
 import type { BanThietKe } from '../kieu';
 import { ktMacDinh, timLoai } from './danh-muc';
 import { DK_TRONG, dsKhop } from './dieu-khien';
-import type { DieuKhien, Goc, Mon } from './kieu';
+import type { DieuKhien, Goc, LoaiMon, Mon } from './kieu';
+import { doiMon, theGioi } from './lap-rap';
 import { dungCanhTay, xeHaiBanh } from './mau';
 
 /** Góc các khớp khi gắp hộp: eo, vai, khuỷu, cổ tay (độ) và độ mở của ngón (mm). Hai chỗ đặt hộp chỉ khác góc eo. */
@@ -92,30 +93,43 @@ void loop() {
   delay(700);
 }
 `;
-export interface MauDu { ten: string; moTa: string; buoc: string[]; tao(): { mon: Mon[]; dk: DieuKhien; mach: { ten: string; ban: BanThietKe } } }
+export interface MauDu { ten: string; moTa: string; buoc: string[]; tao(): { mon: Mon[]; dk: DieuKhien; /** Bài chỉ để tập tính sức thì không có mạch */ mach?: { ten: string; ban: BanThietKe } } }
+/** Hộp 50 g và 100 g nằm cùng tầm với hộp 20 g, chỉ khác góc eo 135 và 180 độ, để đổi góc eo là gắp được. */
+function hopThem(tay: Mon[], hop: LoaiMon): Mon[] {
+  const eo = dsKhop(tay).find((k) => k.kieu === 'xoay')!, t = theGioi(tay).get(eo.con)!.elements;
+  return [[50, 45], [100, 90]].map(([g, do_], i) => { const a = (do_ * Math.PI) / 180, x = 143.8 - t[12], y = 108.5 - t[13], n = (v: number) => Math.round(v * 100) / 100; return { id: `hop-${i + 2}`, loai: 'hop-gap', ten: `HG${i + 2}`, kt: { ...ktMacDinh(hop), mau: ['#3f74b5', '#c4573a'][i] }, nang: g, p: [n(t[12] + x * Math.cos(a) - y * Math.sin(a)), n(t[13] + x * Math.sin(a) + y * Math.cos(a)), 0], q: [0, 0, Math.sin(a / 2), Math.cos(a / 2)] }; });
+}
 export const MAU_DU: MauDu[] = [
   {
-    ten: 'Cánh tay gắp đồ', moTa: 'Cánh tay 4 khớp và tay gắp, 5 servo, Arduino Uno, nguồn 5 V riêng, một hộp nhỏ. Chương trình gắp hộp từ chỗ này đặt sang chỗ kia.',
-    buoc: ['Bấm Mở. M-Lab tạo một bài robot và một bài mạch.', 'Mở bảng Khớp, bấm “Tới” ở từng tư thế để xem tay cử động.', 'Mở bảng Chạy, bấm “Chạy thử chuỗi”: tay gắp hộp, xoay sang bên rồi thả. Phần này chưa cần mạch.', 'Bấm “Đặt hộp về chỗ cũ”, rồi về tư thế Nghỉ.', 'Kéo xuống phần B, xem bảng ghép: mỗi servo trên robot đi với một servo trong mạch. Bấm vào tên để thấy servo đó sáng lên trên bàn.', 'Bấm “Chạy chương trình”. Lúc này chương trình trong Arduino ảo điều khiển robot.', 'Muốn sửa mạch hoặc chương trình thì qua phòng Điện tử, mở bài “Mạch: Cánh tay gắp đồ”.'],
+    ten: 'Cánh tay gắp đồ', moTa: 'Cánh tay 4 khớp và tay gắp, 5 servo, Arduino Uno, nguồn 5 V riêng, ba hộp nặng 20, 50 và 100 g. Chương trình gắp hộp 20 g từ chỗ này đặt sang chỗ kia.',
+    buoc: ['Bấm Mở. M-Lab tạo một bài robot và một bài mạch.', 'Mở bảng Khớp, bấm “Tới” ở từng tư thế để xem tay cử động. Dưới mỗi khớp có thanh màu cho biết servo đang gánh nặng bao nhiêu.', 'Mở bảng Chạy, bấm “Chạy thử chuỗi”: tay gắp hộp, xoay sang bên rồi thả. Phần này chưa cần mạch.', 'Hai hộp 50 g và 100 g nằm ở góc eo 135 và 180 độ. Cách nhanh nhất để so sánh là đổi số gam của hộp HG1 thành 50 rồi 100, chạy lại và xem thanh màu ở bảng Khớp.', 'Bấm “Đặt hộp về chỗ cũ”, rồi về tư thế Nghỉ.', 'Kéo xuống phần B, xem bảng ghép: mỗi servo trên robot đi với một servo trong mạch. Bấm vào tên để thấy servo đó sáng lên trên bàn.', 'Bấm “Chạy chương trình”. Lúc này chương trình trong Arduino ảo điều khiển robot.', 'Muốn sửa mạch hoặc chương trình thì qua phòng Điện tử, mở bài “Mạch: Cánh tay gắp đồ”.'],
     tao() {
-      const { mon: tay, dk } = dungCanhTay(4), hop = timLoai('hop-gap')!, mon: Mon[] = [...tay, { id: 'hop-1', loai: 'hop-gap', ten: 'HG1', kt: ktMacDinh(hop), p: [143.8, 108.5, 0], q: [0, 0, 0, 1] }], khop = dsKhop(mon), xoay = khop.filter((k) => k.kieu === 'xoay'), kep = khop.find((k) => k.kieu === 'gap')!;
+      const { mon: tay, dk } = dungCanhTay(4), hop = timLoai('hop-gap')!, mon: Mon[] = [...tay, { id: 'hop-1', loai: 'hop-gap', ten: 'HG1', kt: ktMacDinh(hop), nang: 20, p: [143.8, 108.5, 0], q: [0, 0, 0, 1] }, ...hopThem(tay, hop)], khop = dsKhop(mon), xoay = khop.filter((k) => k.kieu === 'xoay'), kep = khop.find((k) => k.kieu === 'gap')!;
       const the = (id: string, ten: string, eo: number, g: number[], mo: number) => ({ id, ten, goc: { [xoay[0].id]: eo, [xoay[1].id]: g[0], [xoay[2].id]: g[1], [xoay[3].id]: g[2], [kep.id]: mo } as Goc });
       const them = [the('g1', 'Trên hộp', A, TREN, MO), the('g2', 'Hạ xuống hộp', A, DUOI, MO), the('g3', 'Kẹp hộp', A, DUOI, KEP), the('g4', 'Nhấc hộp', A, TREN, KEP), the('g5', 'Xoay sang bên', B, TREN, KEP), the('g6', 'Đặt hộp xuống', B, DUOI, KEP), the('g7', 'Thả hộp', B, DUOI, MO), the('g8', 'Nhấc tay lên', B, TREN, MO)];
       const S = ['SV1', 'SV2', 'SV3', 'SV4', 'SV5'], CHAN = ['D3', 'D5', 'D6', 'D9', 'D10'], MAU_CHAN = [CAM, XANH, '#2563b8', '#7a45b0', CAM], to = { loaiServo: 'mg996r', tocDo: 0.17 }, nho = { loaiServo: 'mg90s', tocDo: 0.1 };
       const m = ban([['U1', 'arduino-uno', 0, 330, {}, { dung: 'ma', ma: MA_TAY }], ['N1', 'nguon-5v', 60, 60, { dongMax: 5 }], ...S.map((s, i): [string, string, number, number, Record<string, string | number>] => [s, 'servo', 480 + (i % 2) * 260, i * 130, i < 2 ? to : i < 4 ? nho : { loaiServo: 'sg90', tocDo: 0.1 }])],
         ['n1', 'am', 'u1', 'GND2', DEN], ...S.flatMap((s, i): [string, string, string, string, string][] => [['n1', 'duong', s.toLowerCase(), 'vcc', DO], ['n1', 'am', s.toLowerCase(), 'gnd', DEN], ['u1', CHAN[i], s.toLowerCase(), 'lenh', MAU_CHAN[i]]]));
-      return { mon, mach: { ten: 'Mạch: Cánh tay gắp đồ', ban: m }, dk: { ...dk, tuThe: [...dk.tuThe, ...them], chuoi: [...them.map((t, i) => ({ tuThe: t.id, giay: [1.2, 0.8, 0.5, 0.8, 1, 0.8, 0.5, 0.8][i] })), { tuThe: 'mau-1', giay: 1.2 }], ghep: { bai: '', tenBai: '', noi: Object.fromEntries([...xoay, kep].map((k, i) => [k.id, { lk: S[i].toLowerCase(), ten: S[i], loai: 'servo' }])) } } };
+      return { mon, mach: { ten: 'Mạch: Cánh tay gắp đồ', ban: m }, dk: { ...dk, batChat: true, tuThe: [...dk.tuThe, ...them], chuoi: [...them.map((t, i) => ({ tuThe: t.id, giay: [1.2, 0.8, 0.5, 0.8, 1, 0.8, 0.5, 0.8][i] })), { tuThe: 'mau-1', giay: 1.2 }], ghep: { bai: '', tenBai: '', noi: Object.fromEntries([...xoay, kep].map((k, i) => [k.id, { lk: S[i].toLowerCase(), ten: S[i], loai: 'servo' }])) } } };
     },
   },
   {
-    ten: 'Xe hai bánh', moTa: 'Xe có hai động cơ N20, mạch L298N, Arduino Uno. Chương trình cho xe tiến, lùi và quay tại chỗ.',
-    buoc: ['Bấm Mở. M-Lab tạo một bài robot và một bài mạch.', 'Mở bảng Chạy. Ở phần A, bấm Tiến, Lùi, Quay tại chỗ để xem hai bánh quay ra sao. Kéo “Mức điện” để đổi tốc độ.', 'Để ý: muốn xe tiến, hai động cơ quay ngược chiều nhau, vì chúng được lắp quay lưng vào nhau.', 'Kéo xuống phần B, xem bảng ghép hai động cơ với DC1 và DC2 trong mạch.', 'Bấm “Chạy chương trình”. Dòng trạng thái ghi xe đang tiến, lùi hay quay tại chỗ và số vòng mỗi phút.', 'Xe đứng yên trên bàn, chỉ có bánh quay. Muốn đổi thứ tự chạy thì sửa chương trình ở phòng Điện tử, bài “Mạch: Xe hai bánh”.'],
+    ten: 'Xe hai bánh', moTa: 'Xe có hai động cơ N20, mạch L298N, Arduino Uno và một hộp làm vật cản. Chương trình cho xe tiến, lùi và quay tại chỗ.',
+    buoc: ['Bấm Mở. M-Lab tạo một bài robot và một bài mạch.', 'Mở bảng Chạy. Ở phần A, bấm Tiến, Lùi, Quay tại chỗ để xe chạy trên mặt bàn. Kéo “Mức điện” để đổi tốc độ. Bấm “Đặt xe về chỗ cũ” để xe quay lại.', 'Kéo hộp HG1 tới trước đầu xe rồi cho xe tiến: xe dừng lại trước hộp và báo.', 'Bỏ hộp ra, cho xe tiến mãi: tới mép bàn thì xe dừng.', 'Để ý: muốn xe tiến, hai động cơ quay ngược chiều nhau, vì chúng được lắp quay lưng vào nhau.', 'Kéo xuống phần B, xem bảng ghép hai động cơ với DC1 và DC2 trong mạch.', 'Bấm “Chạy chương trình”. Dòng trạng thái ghi xe đang tiến, lùi hay quay tại chỗ và số vòng mỗi phút.', 'Muốn đổi thứ tự chạy thì sửa chương trình ở phòng Điện tử, bài “Mạch: Xe hai bánh”.'],
     tao() {
-      const mon = xeHaiBanh(), khop = dsKhop(mon).filter((k) => k.kieu === 'quay');
+      const mon: Mon[] = [...xeHaiBanh(), { id: 'hop-1', loai: 'hop-gap', ten: 'HG1', kt: { ...ktMacDinh(timLoai('hop-gap')!), dai: 40, rong: 40, cao: 40 }, nang: 50, p: [260, 220, 0], q: [0, 0, 0, 1] }], khop = dsKhop(mon).filter((k) => k.kieu === 'quay');
       const m = ban([['U1', 'arduino-uno', 0, 300, {}, { dung: 'ma', ma: MA_XE }], ['N1', 'nguon-dc', 60, 40, { dienAp: 8 }], ['DK1', 'l298n', 440, 120], ['DC1', 'dong-co-dc', 740, 60], ['DC2', 'dong-co-dc', 740, 260]],
         ['n1', 'duong', 'dk1', '12v', DO], ['n1', 'am', 'dk1', 'gnd', DEN], ['u1', 'GND2', 'dk1', 'gnd', DEN], ['u1', 'D5', 'dk1', 'ena', CAM], ['u1', 'D7', 'dk1', 'in1', XANH], ['u1', 'D8', 'dk1', 'in2', XANH], ['u1', 'D6', 'dk1', 'enb', CAM], ['u1', 'D9', 'dk1', 'in3', '#2563b8'], ['u1', 'D10', 'dk1', 'in4', '#2563b8'],
         ['dk1', 'out1', 'dc1', '1', DO], ['dk1', 'out2', 'dc1', '2', DEN], ['dk1', 'out3', 'dc2', '2', DO], ['dk1', 'out4', 'dc2', '1', DEN]);
       return { mon, mach: { ten: 'Mạch: Xe hai bánh', ban: m }, dk: { ...DK_TRONG, tenKhop: { [khop[0].id]: 'Bánh trái', [khop[1].id]: 'Bánh phải' }, ghep: { bai: '', tenBai: '', noi: Object.fromEntries(khop.map((k, i) => [k.id, { lk: `dc${i + 1}`, ten: `DC${i + 1}`, loai: 'dong-co-dc' }])) } } };
+    },
+  },
+  {
+    ten: 'Cánh tay quá dài', moTa: 'Bài cố ý làm sai để tập sửa: cánh tay 3 khớp dùng thanh nhôm dày và dài, khuỷu lại lắp servo SG90 yếu. Không cần mạch điện.',
+    buoc: ['Bấm Mở, rồi mở bảng Chạy và bấm “Chạy thử chuỗi”. Robot dừng giữa chừng và báo servo khuỷu quá tải.', 'Mở bảng Khớp, bấm “Trả về góc đã lưu” rồi “Tìm tư thế nặng nhất” để thấy lúc nào khuỷu nặng nhất.', 'Bấm “Kết luận trước khi mua”: dòng đỏ nói khớp nào thiếu sức và robot có đổ không.', 'Sửa lần 1: bấm vào thanh TN2 màu cam, trong Thông số đổi vật liệu từ Nhôm sang Nhựa in 3D. Làm tương tự với tay gắp TG1. Tải giảm nhưng vẫn còn cao.', 'Sửa lần 2: bấm vào servo SV3, thay bằng Servo MG90S. Cùng cỡ nên lắp vừa ngay.', 'Vì tay vẫn dài nên robot còn dễ đổ. Bật “Đế bắt chặt vào bàn”, hoặc làm đế rộng và nặng hơn.', 'Chạy lại chuỗi. Lần này robot đi hết ba tư thế.'],
+    tao() {
+      const { mon, dk } = dungCanhTay(3, { canh: 150, thanh: 184, kt: { day: 8, rong: 16 } }), khuyu = mon.find((m) => m.loai === 'servo-mg90s')!;
+      return { mon: doiMon(mon, khuyu.id, { loai: 'servo-sg90', kt: ktMacDinh(timLoai('servo-sg90')!) }).ds.map((m) => (m.loai === 'thanh-noi' || m.loai === 'tay-gap' ? { ...m, vl: 'nhom' as const } : m)), dk };
     },
   },
 ];

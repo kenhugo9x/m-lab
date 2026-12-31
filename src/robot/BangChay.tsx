@@ -1,16 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BieuTuong } from '../giao-dien/BieuTuong';
 import { docSo, vietSo } from '../giao-dien/chu';
 import { dsBai as dsBaiMach, type BaiLam } from '../luu-tru/csdl';
 import { nangCap } from '../luu-tru/tep';
 import { GiuGoc } from './BangTuThe';
-import { chayChuoi, chayChuongTrinh, dungKhan, quayThu, tamDung, tiepTuc, traHop } from './dieu-hanh';
+import { chayChuoi, chayChuongTrinh, dungKhan, quayThu, tamDung, tiepTuc, traHop, datXeVe } from './dieu-hanh';
 import { dsKhop, giayNhoNhat, dichTuThe, xetChuoi, type KhopDong } from './dieu-khien';
 import { khopCanGhep, lkGhepDuoc, loaiCan, tenLk, xetGhep } from './ghep';
+import { OSo } from './BangRobot';
 import { bao, dungRobot } from './kho';
 import type { Buoc, Ghep } from './kieu';
-import { dungThu } from './thu';
-import { huongXe } from './xe';
+import { khoiLuong } from './khoi-luong';
+import { dungThu, dungXem } from './thu';
+import { goiY } from './suc-nang';
+import { benBanh, doiTiSo, huongXe, MEP, tinhXe } from './xe';
 
 const CHE = { '': '', 'tu-the': 'Chạy thử động tác', chuoi: 'Chạy thử động tác', 'dong-co': 'Chạy thử động cơ', 'chuong-trinh': 'Chạy chương trình' } as const;
 /** Bốn nút dùng chung: Tạm dừng, Tiếp tục, Dừng khẩn cấp. */
@@ -21,7 +24,7 @@ function NutDangChay() {
 const Rpm = () => { const rpm = dungThu((s) => s.rpm), { mon, dk } = dungRobot(), ds = dsKhop(mon, dk.tenKhop).filter((k) => k.kieu === 'quay'); if (!Object.values(rpm).some((v) => v)) return null; const x = huongXe(mon, rpm); return <small>{x && <b>{x}. </b>}{ds.map((k) => `${k.dongCo!.ten}: ${rpm[k.id] ? `${Math.round(Math.abs(rpm[k.id]))} vòng/phút${rpm[k.id] < 0 ? ', quay ngược' : ''}` : 'đứng yên'}`).join('; ')}</small>; };
 /** Dòng trạng thái trên bàn, để dừng được cả khi bảng đang đóng. */
 export function ThanhChay({ moChay }: { moChay(): void }) {
-  const { viec, che, tenBuoc, buoc, chamLai, loi, tin, chamDong } = dungThu(), tong = dungRobot((s) => s.dk.chuoi.length), xoa = () => dungThu.setState({ loi: '', tin: '', chamDong: [] });
+  const { viec, che, tenBuoc, buoc, chamLai, loi, tin, chamDong, tai, vat } = dungThu(), tong = dungRobot((s) => s.dk.chuoi.length), xoa = () => dungThu.setState({ loi: '', tin: '', chamDong: [], tai: null });
   return (
     <>
       <GiuGoc />
@@ -29,8 +32,8 @@ export function ThanhChay({ moChay }: { moChay(): void }) {
         <div className={`thanh-chay${loi ? ' loi' : ''}`} role="status">
           {viec !== 'nghi' && <span><b>{CHE[che]}{viec === 'tam-dung' ? ', đang tạm dừng' : viec === 'nap' ? ', đang kiểm tra…' : ''}</b>{che === 'chuoi' && ` Bước ${buoc + 1} trên ${tong}: ${tenBuoc}`}{che === 'tu-the' && ` Tới “${tenBuoc}”`}{chamLai && ' Sắp vướng, đang chạy chậm lại.'}</span>}
           <Rpm />
-          {(loi || tin) && <span>{loi || tin}</span>}
-          {viec !== 'nghi' ? <NutDangChay /> : <div className="hang-nut">{chamDong.length > 0 && <button onClick={() => dungRobot.setState({ chon: chamDong.flatMap((c) => [c.a, c.b]).filter((id) => id !== 'mat-ban'), lap: null })}>Chọn món vướng</button>}{loi && (che === 'chuong-trinh' || che === 'chuoi') && !chamDong.length && <button onClick={moChay}>Xem lỗi</button>}<button onClick={xoa}>Đóng</button></div>}
+          {(loi || tin) && <span>{loi || tin}</span>}{tai && viec === 'nghi' && <ul className="goi-y-tai">{goiY(tai, Object.keys(vat.kep).length > 0).slice(0, 3).map((g) => <li key={g}>{g}</li>)}</ul>}
+          {viec !== 'nghi' ? <NutDangChay /> : <div className="hang-nut">{tai && <button onClick={() => dungRobot.setState({ chon: [tai.servo.id], lap: null })}>Chọn servo quá tải</button>}{chamDong.length > 0 && <button onClick={() => dungRobot.setState({ chon: chamDong.flatMap((c) => [c.a, c.b]).filter((id) => id !== 'mat-ban'), lap: null })}>Chọn món vướng</button>}{loi && (che === 'chuong-trinh' || che === 'chuoi') && !chamDong.length && !tai && <button onClick={moChay}>Xem lỗi</button>}<button onClick={xoa}>Đóng</button></div>}
         </div>
       )}
     </>
@@ -72,15 +75,16 @@ function ChuoiDongTac({ dong }: { dong(): void }) {
 function DongCoThu({ ds }: { ds: KhopDong[] }) {
   const { mon } = dungRobot(), { muc, che, viec, rpm } = dungThu(), [toc, datToc] = useState(100), khoa = viec !== 'nghi' && che !== 'dong-co';
   // Chiều quay của từng động cơ để cả xe đi tới: thử quay thuận từng cái xem bánh đẩy xe về đâu
-  const thuan = (kieu: 'toi' | 'lui' | 'xoay') => { const d: Record<string, number> = {}; ds.forEach((k, i) => { const v = huongXe(mon, { [k.id]: 100 }, true); const c = v === 'Tiến' ? 1 : -1; d[k.id] = toc * (kieu === 'toi' ? c : kieu === 'lui' ? -c : i % 2 ? c : -c); }); quayThu(d); };
+  const thuan = (kieu: 'toi' | 'lui' | 'xoay' | 'trai' | 'phai') => { const d: Record<string, number> = {}; ds.forEach((k, i) => { const v = huongXe(mon, { [k.id]: 100 }, true); const c = v === 'Tiến' ? 1 : -1; const ben = benBanh(mon, k); d[k.id] = kieu === 'trai' || kieu === 'phai' ? toc * c * (ben === kieu ? 0.4 : 1) : toc * (kieu === 'toi' ? c : kieu === 'lui' ? -c : i % 2 ? c : -c); }); quayThu(d); };
   return (
     <section aria-label="Động cơ quay liên tục" className="dong-co-thu">
       <h3>Động cơ quay liên tục</h3>
       <label className="khop"><span><b>Mức điện</b><em>{toc}%</em></span><input type="range" min={10} max={100} step={5} value={toc} aria-label="Mức điện" onChange={(e) => { const t = Number(e.target.value); datToc(t); if (che === 'dong-co' && viec === 'chay') quayThu(Object.fromEntries(Object.entries(dungThu.getState().muc).map(([k, v]) => [k, Math.sign(v) * t]))); }} /></label>
-      {ds.length > 1 && huongXe(mon, { [ds[0].id]: 100 }, true) && <div className="hang-nut" role="group" aria-label="Cả xe"><button disabled={khoa} onClick={() => thuan('toi')}>Tiến</button><button disabled={khoa} onClick={() => thuan('lui')}>Lùi</button><button disabled={khoa} onClick={() => thuan('xoay')}>Quay tại chỗ</button></div>}
-      {ds.map((k) => <div key={k.id} className="mot-khop"><b>{k.ten}</b> <small className="mo">{rpm[k.id] ? `${Math.round(Math.abs(rpm[k.id]))} vòng/phút${rpm[k.id] < 0 ? ', quay ngược' : ''}` : 'đứng yên'}</small><div className="hang-nut">{([['Quay thuận', 1], ['Quay ngược', -1], ['Dừng', 0]] as const).map(([t, c]) => <button key={t} disabled={khoa} aria-label={`${t} ${k.dongCo!.ten}`} aria-pressed={Math.sign(muc[k.id] ?? 0) === c} onClick={() => quayThu({ [k.id]: c * toc })}>{t}</button>)}</div></div>)}
+      {ds.length > 1 && huongXe(mon, { [ds[0].id]: 100 }, true) && <div className="hang-nut" role="group" aria-label="Cả xe"><button disabled={khoa} onClick={() => thuan('toi')}>Tiến</button><button disabled={khoa} onClick={() => thuan('lui')}>Lùi</button><button disabled={khoa} onClick={() => thuan('trai')}>Rẽ trái</button><button disabled={khoa} onClick={() => thuan('phai')}>Rẽ phải</button><button disabled={khoa} onClick={() => thuan('xoay')}>Quay tại chỗ</button><button disabled={khoa} onClick={() => quayThu(Object.fromEntries(ds.map((k) => [k.id, 0])))}>Dừng xe</button></div>}
+      {ds.map((k) => <div key={k.id} className="mot-khop"><b>{k.ten}</b> <small className="mo">{rpm[k.id] ? `${Math.round(Math.abs(rpm[k.id]))} vòng/phút${rpm[k.id] < 0 ? ', quay ngược' : ''}` : 'đứng yên'}</small><div className="hang-nut">{([['Quay thuận', 1], ['Quay ngược', -1], ['Dừng', 0]] as const).map(([t, c]) => <button key={t} disabled={khoa} aria-label={`${t} ${k.dongCo!.ten}`} aria-pressed={Math.sign(muc[k.id] ?? 0) === c} onClick={() => quayThu({ [k.id]: c * toc })}>{t}</button>)}</div><label className="khop"><span><b>Mức điện riêng</b><em>{Math.round(muc[k.id] ?? 0)}%</em></span><input type="range" min={-100} max={100} step={5} value={muc[k.id] ?? 0} disabled={khoa} aria-label={`Mức điện riêng của ${k.dongCo!.ten}`} onChange={(e) => quayThu({ [k.id]: Number(e.target.value) })} /></label></div>)}
       {che === 'dong-co' && <NutDangChay />}
-      <p className="mo">Số vòng tính theo tốc độ không tải ghi trên động cơ, tỉ lệ với mức điện. Khi kéo xe, động cơ thật quay chậm hơn. Xe đứng yên trên bàn, chỉ có bánh quay.</p>
+      <XeDi ds={ds} />
+      <p className="mo">Số vòng tính theo tốc độ không tải ghi trên động cơ, tỉ lệ với mức điện. Khi kéo xe, động cơ thật quay chậm hơn.</p>
     </section>
   );
 }
@@ -112,14 +116,31 @@ function GhepMach({ dong }: { dong(): void }) {
     </>
   );
 }
+/** Xe đã đi tới đâu so với chỗ đậu ghi trong bài. */
+function XeDi({ ds }: { ds: KhopDong[] }) {
+  const xe = dungThu((s) => s.xe), goc = dungThu((s) => s.goc), vat = dungThu((s) => s.vat), rpm = dungThu((s) => s.rpm), mon = dungRobot((s) => s.mon), suaKt = dungRobot((s) => s.suaKt), t = useMemo(() => tinhXe(mon, goc, vat, rpm), [mon, goc, vat, rpm]), chay = dungThu((s) => s.viec !== 'nghi'), theo = dungXem((s) => s.theoXe);
+  return (
+    <>
+      <p role="status" data-xe={Math.round(xe.quang)}>Đã đi {vietSo(Math.round(xe.quang / 10))} cm, quay {vietSo(Math.round(Math.abs(xe.goc)))} độ{Math.abs(xe.goc) >= 0.5 ? (xe.goc > 0 ? ' sang trái' : ' sang phải') : ''}.</p>
+      {t ? <ul className="so-xe" aria-label="Số liệu xe"><li><span>Tốc độ lý thuyết</span><b>{vietSo(Math.round(t.toc) / 1000)} m/s</b></li><li><span>Tốc độ quay</span><b>{vietSo(Math.round(t.quay))} độ/s</b></li><li><span>Vị trí hiện tại</span><b>X {vietSo(Math.round(t.x))}, Y {vietSo(Math.round(t.y))} mm</b></li><li><span>Khoảng cách hai bánh</span><b>{vietSo(Math.round(t.rong * 10) / 10)} mm</b></li></ul> : <p className="luu-y">Xe chưa tự đi được: cần ít nhất hai bánh có động cơ cùng chạm mặt bàn. Bánh vẫn quay tại chỗ.</p>}
+      <div className="hang-nut"><button disabled={chay || !xe.vet.length} onClick={datXeVe}>Đặt xe về chỗ cũ</button></div>
+      <label className="lap-lai"><input type="checkbox" checked={theo} onChange={(e) => dungXem.setState({ theoXe: e.target.checked })} /> Góc nhìn đi theo xe</label>
+      <details><summary>Chỉnh bánh và động cơ</summary>{ds.map((k) => { const b = mon.find((m) => m.id === k.con), dc = k.dongCo!; return <div key={k.id} className="chinh-banh"><b>{k.ten}</b><div className="ba-o hai"><OSo ten="Số vòng không tải" v={Number(dc.kt.rpm)} min={1} max={30000} donVi="v/phút" doi={(v) => suaKt(dc.id, { rpm: v })} /><OSo ten="Tỉ số hộp số" v={Number(dc.kt.tiSo)} min={5} max={1000} donVi=": 1" doi={(v) => suaKt(dc.id, doiTiSo(dc.kt, v))} />{b?.loai.startsWith('banh-xe') && <OSo ten="Đường kính bánh" v={Number(b.kt.dk)} min={15} max={200} doi={(v) => suaKt(b.id, { dk: v })} />}{b?.gan && <OSo ten="Trục cắm sâu vào bánh" v={b.gan.sau} min={0} max={7} doi={(v) => dungRobot.getState().suaGan(b.id, { sau: v })} />}</div></div>; })}<p className="mo">Khoảng cách hai bánh theo đúng chỗ lắp trên robot. Muốn đổi thì chỉnh độ cắm sâu của trục, hoặc lắp giá động cơ sang hàng lỗ khác. Đổi cỡ bánh thì nhớ chỉnh lại chiều cao bánh bi.</p></details>
+      <p className="mo">Quãng đường tính theo số vòng bánh quay × chu vi bánh, coi như bánh không trượt. Xe thật đi ít hơn. Mặt bàn rộng {vietSo((MEP * 2) / 1000)} × {vietSo((MEP * 2) / 1000)} m do M-Lab tự chọn. Gặp hộp hoặc mép bàn thì xe dừng. Chỗ đậu xe trong bài không đổi.</p>
+    </>
+  );
+}
+const HOP_MAU = [20, 50, 100];
 function VatGap() {
-  const { mon, them } = dungRobot(), { vat, viec } = dungThu(), hop = mon.filter((m) => m.loai === 'hop-gap'), kep = Object.values(vat.kep)[0];
+  const { mon, them, suaNang, chonMot } = dungRobot(), { vat, viec } = dungThu(), hop = mon.filter((m) => m.loai === 'hop-gap'), kep = Object.values(vat.kep)[0];
   if (!mon.some((m) => m.loai === 'tay-gap')) return null;
   return (
     <section aria-label="Hộp để gắp">
       <h3>Hộp để gắp</h3>
-      <p className="luu-y">Đây là mô phỏng quy tắc gắp đơn giản, chưa tính trọng lực, ma sát, lực va đập và lực giữ thực tế.</p>
+      <p className="luu-y">Hộp nặng thêm vào servo khi tay cầm, và rơi thẳng xuống khi thả. Chưa tính ma sát, lực kẹp, nghiêng, lăn và nảy.</p>
       <p role="status">{!hop.length ? 'Chưa có hộp nào trên bàn.' : kep ? `Tay gắp ${mon.find((m) => m.id === kep.tay)?.ten} đang giữ ${mon.find((m) => vat.kep[m.id])?.ten}.` : 'Chưa giữ hộp nào.'}</p>
+      {hop.length > 0 && <ul className="ds-hop">{hop.map((h) => <li key={h.id}><button className="ten-khop" onClick={() => chonMot(h.id, false)}><b>{h.ten}</b><small>{vietSo(Number(h.kt.dai))} × {vietSo(Number(h.kt.rong))} × {vietSo(Number(h.kt.cao))} mm</small></button><OSo ten={`Khối lượng ${h.ten}`} v={khoiLuong(h).g} min={0} max={20000} donVi="g" doi={(g) => suaNang(h.id, { nang: g })} /></li>)}</ul>}
+      <div className="hang-nut" role="group" aria-label="Thêm hộp mẫu">{HOP_MAU.map((g) => <button key={g} disabled={viec !== 'nghi'} onClick={() => { them('hop-gap'); suaNang(dungRobot.getState().chon[0], { nang: g }); bao(`Đã đặt hộp ${g} g lên bàn. Muốn chồng lên hộp khác thì sửa vị trí X, Y, Z trong Thông số.`); }}>Hộp {g} g</button>)}</div>
       <div className="hang-nut">{hop.length > 0 ? <button disabled={viec !== 'nghi' || !Object.keys(vat.cho).length} onClick={traHop}>Đặt hộp về chỗ cũ</button> : <button disabled={viec !== 'nghi'} onClick={() => { them('hop-gap'); bao('Đã đặt hộp lên bàn. Kéo hộp vào tầm với của tay gắp.'); }}>Đặt hộp lên bàn</button>}</div>
     </section>
   );

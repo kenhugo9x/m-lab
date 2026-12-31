@@ -12,12 +12,16 @@ export const soBuocXet = (ds: KhopDong[], tu: Goc, den: Goc) => { let n = 0; for
 
 /** Hộp nào đang bị kẹp bởi tay gắp nào, và chỗ của hộp so với tay gắp. */
 export type Kep = Record<string, { tay: string; so: Matrix4 }>;
-export interface TrangThaiVat { cho: ChoVat; kep: Kep }
+/** Hộp đang rơi: bắt đầu từ độ cao nào và đã rơi được bao lâu. */
+export type Roi = Record<string, { z: number; t: number }>;
+export interface TrangThaiVat { cho: ChoVat; kep: Kep; roi?: Roi }
+/** Gia tốc rơi tự do, mm/s². */
+export const G = 9810;
 export const VAT_TRONG: TrangThaiVat = { cho: {}, kep: {} };
-interface Khung { goc: Mon; mon: { m: Mon; so: Matrix4 }[]; cha?: { khung: number; so: Matrix4; dc: Diem; dn: Diem } }
+export interface Khung { goc: Mon; mon: { m: Mon; so: Matrix4 }[]; cha?: { khung: number; so: Matrix4; dc: Diem; dn: Diem } }
 
 export class XetDong {
-  readonly khop: KhopDong[]; private khung: Khung[] = []; private cua = new Map<string, number>(); private theoCon = new Map<string, KhopDong>();
+  readonly khop: KhopDong[]; readonly khung: Khung[] = []; readonly cua = new Map<string, number>(); private theoCon = new Map<string, KhopDong>();
   private tay: Mon[]; private hop: Mon[]; private nen: Map<string, number> | null = null; private nenBan = new Map<string, number>(); private ktMo = new Map<string, Mon>();
   constructor(readonly mon: Mon[], private tuDau: Goc = {}, private vatDau: TrangThaiVat = VAT_TRONG) {
     this.khop = dsKhop(mon); this.khop.forEach((k) => k.kieu !== 'gap' && this.theoCon.set(k.con, k));
@@ -65,8 +69,44 @@ export class XetDong {
         else { const thua = x.be / 2 + Math.abs(x.lech) - mo / 2; if (thua > 0) { x.so.elements[13] -= Math.sign(x.lech) * thua; datCho(h, wt.clone().multiply(x.so)); } }
       }
     }
-    return { goc: g, vat: cho === vat.cho && kep === vat.kep ? vat : { cho, kep } };
+    return { goc: g, vat: cho === vat.cho && kep === vat.kep ? vat : { ...vat, cho, kep } };
   }
+
+  /* ---------- Hộp rơi ---------- */
+  /** Hộp hạ xuống `z` thì có vướng món nào bên dưới không. Chỉ tính chỗ vướng sâu thêm vì hạ xuống, ngón tay ép bên hông thì không đỡ được hộp. */
+  private vuongDuoi(h: Mon, w: Map<string, Matrix4>, z: number): number {
+    const nay = w.get(h.id)!, xuong = nay.clone(); xuong.elements[14] = z; const hop = vatCua(h).hop, a = hop.clone().applyMatrix4(xuong), quet = a.clone().union(hop.clone().applyMatrix4(nay)); let sau = 0;
+    for (const k of this.mon) { if (k.id === h.id) continue; const wk = w.get(k.id)!; if (!vatCua(k).hop.clone().applyMatrix4(wk).intersectsBox(quet)) continue; const s = sauDoi(h, k, xuong, wk); if (s > 0.6 && s > sauDoi(h, k, nay, wk) + 0.3) sau = Math.max(sau, s); }
+    return sau;
+  }
+  /** Cho các hộp không ai giữ rơi thẳng xuống trong `giay` giây: đã rơi t giây thì xuống được g·t²/2. Gặp mặt bàn, hộp khác hoặc món bên dưới thì nằm lại. */
+  roi(goc: Goc, vat: TrangThaiVat, giay: number): TrangThaiVat {
+    if (!this.hop.length) return vat;
+    let { cho } = vat, roi = vat.roi ?? {}, doi = false; const w = this.theGioi(goc, cho), dayCu = new Map(this.hop.map((h) => [h.id, day(h, w.get(h.id)!)]));
+    // Hộp ở dưới rơi trước để hộp trên không vướng nhầm
+    for (const h of [...this.hop].sort((a, b) => dayCu.get(a.id)! - dayCu.get(b.id)!)) {
+      const wh = w.get(h.id)!, z0 = wh.elements[14], cao = dayCu.get(h.id)!, dang = roi[h.id], thoi = () => { if (roi[h.id]) { const { [h.id]: _, ...con } = roi; roi = con; doi = true; } };
+      if (vat.kep[h.id] || cao < 0.05) { thoi(); continue; }
+      if (!dang && this.vuongDuoi(h, w, z0 - 1)) continue;
+      const t = (dang?.t ?? 0) + giay, tu = dang?.z ?? z0, san = z0 - cao; let den = Math.max(san, tu - (G * t * t) / 2), z = z0, cham = den === san;
+      while (z > den + 1e-6) { const s = Math.max(den, z - 1.5), v = this.vuongDuoi(h, w, s); if (v) { cham = true; den = z; let lo = s, sau = v; for (let i = 0; i < 6; i++) { const g = (lo + den) / 2, x = this.vuongDuoi(h, w, g); if (x) { lo = g; sau = x; } else den = g; } den = Math.min(z0, lo + sau); break; } z = s; }
+      // Mặt trên của khối ngay dưới lệch chưa tới 0,65 mm thì đặt khít, không lún
+      if (cham && den !== san) for (const k of this.mon) if (k !== h) { const wk = w.get(k.id)!; if (Math.abs(vatCua(k).hop.clone().applyMatrix4(wk).max.z - (den - z0 + cao)) < 60) for (const x of vatCua(k).vat) { const khit = x.hop.clone().applyMatrix4(wk.clone().multiply(x.m)).max.z + (z0 - cao); if (Math.abs(khit - den) < 0.65) { den = khit; break; } } }
+      wh.elements[14] = den; const p = new Vector3(), q = new Quaternion(); wh.decompose(p, q, new Vector3());
+      cho = { ...cho, [h.id]: { p: p.toArray(), q: [q.x, q.y, q.z, q.w] } }; doi = true;
+      if (cham) thoi(); else roi = { ...roi, [h.id]: { z: tu, t } };
+    }
+    return doi ? { ...vat, cho, roi } : vat;
+  }
+  /** Hộp đang nằm trên một trong các món này. */
+  hopTren(ids: Set<string>, w: Map<string, Matrix4>): Mon[] { return this.hop.filter((h) => !ids.has(h.id) && day(h, w.get(h.id)!) > 0.05 && this.mon.some((k) => { if (!ids.has(k.id)) return false; const a = w.get(h.id)!, b = a.clone(), wk = w.get(k.id)!; b.elements[14] -= 1; if (!vatCua(h).hop.clone().applyMatrix4(b).intersectsBox(vatCua(k).hop.clone().applyMatrix4(wk))) return false; const s = sauDoi(h, k, b, wk); return s > 0.6 && s > sauDoi(h, k, a, wk) + 0.3; })); }
+  /** Nhóm món đang đi có đụng món nào ngoài nhóm không. */
+  chamNgoai(ids: Set<string>, w: Map<string, Matrix4>): Cham[] {
+    const kq: Cham[] = [], hop = (m: Mon) => vatCua(m).hop.clone().applyMatrix4(w.get(m.id)!).expandByScalar(-0.3), trong = this.mon.filter((m) => ids.has(m.id)).map((m) => ({ m, h: hop(m) })), tong = trong.reduce((b, x) => b.union(x.h), new Box3());
+    for (const n of this.mon) { if (ids.has(n.id)) continue; const h = hop(n); if (!h.intersectsBox(tong)) continue; for (const x of trong) if (x.h.intersectsBox(h)) { const s = sauDoi(x.m, n, w.get(x.m.id)!, w.get(n.id)!); if (s > 0.6) kq.push({ a: x.m.id, b: n.id, sau: Math.round(s * 10) / 10 }); } }
+    return kq;
+  }
+  get coHop() { return this.hop.length > 0; }
 
   /* ---------- Va chạm ---------- */
   private xet(goc: Goc, vat: TrangThaiVat, w: Map<string, Matrix4>): Cham[] {
