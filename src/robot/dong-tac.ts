@@ -12,18 +12,20 @@ export const CHAM_LAI = 0.35;
 interface Doan { noi(u: number): Goc; giay: number; t: number; n: number; xet: number; chan: number; vat: TrangThaiVat[]; cham: Cham[] }
 
 /** Phần tính sức nặng, bật tắt được. Không có thì robot chạy như bản 0.5.0. */
-export interface Tuy { can?: SucNang | null; roi?: boolean }
+export interface Tuy { can?: SucNang | null; roi?: boolean; /** Các góc phải qua trước khi vào bước 1, khi đi thẳng tới bước 1 thì vướng */ ve?(goc: Goc, vat: TrangThaiVat): Goc[] }
 /** Đưa robot qua một dãy tư thế. Mọi khớp trong một bước khởi hành và tới nơi cùng lúc. Không đụng tới bài đã lưu. */
 export class DongTac {
   viec: 'chay' | 'tam-dung' | 'xong' | 'dung' | 'va-cham' | 'qua-tai' | 'loi' = 'chay'; /** Bước đi thẳng không đi được */ loi = ''; tai: Tai | null = null; i = 0; chamLai = false; cham: Cham[] = []; private d: Doan | null = null; private ds: KhopDong[];
-  constructor(private xet: XetDong, public goc: Goc, public vat: TrangThaiVat, private buocs: Buoc[], private tuThe: TuThe[], private lap = false, private tuy: Tuy = {}) { this.ds = xet.khop; if (!buocs.length) this.viec = 'xong'; }
-  get ten() { return this.tuThe.find((t) => t.id === this.buocs[this.i]?.tuThe)?.ten ?? ''; }
+  constructor(private xet: XetDong, public goc: Goc, public vat: TrangThaiVat, private buocs: Buoc[], private tuThe: TuThe[], private lap = false, private tuy: Tuy = {}, private vatDau?: TrangThaiVat) { this.ds = xet.khop; if (!buocs.length) this.viec = 'xong'; }
+  private veTruoc: Goc[] | null = null;
+  get ten() { if (this.veTruoc?.length) return 'Về góc ban đầu trước'; return this.tuThe.find((t) => t.id === this.buocs[this.i]?.tuThe)?.ten ?? ''; }
   tamDung() { if (this.viec === 'chay') this.viec = 'tam-dung'; }
   tiepTuc() { if (this.viec === 'tam-dung') this.viec = 'chay'; }
   /** Dừng khẩn cấp: mọi khớp đứng ngay tại góc hiện tại. */
   dung() { if (this.viec !== 'xong') this.viec = 'dung'; }
   private moDoan(): Doan | null {
-    const b = this.buocs[this.i], t = this.tuThe.find((x) => x.id === b.tuThe); if (!t) return null;
+    if (this.i === 0) this.veTruoc ??= this.tuy.ve?.(this.goc, this.vat) ?? [];
+    const v = this.veTruoc?.[0], b: Buoc = v ? { tuThe: '', giay: 0 } : this.buocs[this.i], t = v ? { id: '', ten: '', goc: v } : this.tuThe.find((x) => x.id === b.tuThe); if (!t) return null;
     const d = doanBuoc(this.xet, this.vat.cho, this.goc, dichTuThe(this.ds, t), b, t); if ('loi' in d) { this.loi = d.loi; return null; }
     return { noi: d.noi, giay: Math.max(0.05, b.giay, d.giay), t: 0, n: d.n, xet: 0, chan: 0, vat: [this.vat], cham: [] };
   }
@@ -48,7 +50,12 @@ export class DongTac {
     this.tai = this.tuy.can?.quaTai(this.goc, this.vat) ?? null; if (this.tai) { this.goc = cu.goc; this.vat = cu.vat; this.viec = 'qua-tai'; return; }
     if (d.chan && u >= cuoi) { this.viec = 'va-cham'; this.cham = d.cham; return; }
     if (u < 1) return;
-    this.d = null; this.chamLai = false;
-    if (this.i + 1 < this.buocs.length) this.i++; else if (this.lap) this.i = 0; else this.viec = 'xong';
+    this.d = null; this.chamLai = false; if (this.veTruoc?.length) { this.veTruoc.shift(); return; }
+    if (this.i + 1 < this.buocs.length) this.i++; else if (this.lap) { this.i = 0; this.veTruoc = null; this.veCho(); } else this.viec = 'xong';
+  }
+  /** Sang vòng mới: hộp đã thả thì đặt lại chỗ cũ như có hộp mới tới, để tay không kẹp vào khoảng trống. Tay đang đứng choán chỗ đó thì để yên. */
+  private veCho() {
+    const dau = this.vatDau; if (!dau || Object.keys(this.vat.kep).length) return; const hop = new Set(this.xet.mon.filter((m) => m.loai === 'hop-gap').map((m) => m.id)), giu = Object.fromEntries(Object.entries(this.vat.cho).filter(([id]) => !hop.has(id))), cu = Object.fromEntries(Object.entries(dau.cho).filter(([id]) => hop.has(id)));
+    const vat: TrangThaiVat = { cho: { ...giu, ...cu }, kep: {} }; if (!this.xet.cham(this.goc, vat).length) this.vat = vat;
   }
 }

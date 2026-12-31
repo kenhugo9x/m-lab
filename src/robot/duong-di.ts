@@ -1,11 +1,12 @@
 import { Vector3 } from 'three';
 import { doanKhop, doanThang, type DoanDi } from './doan';
-import type { DongHoc } from './dong-hoc';
+import { DongHoc } from './dong-hoc';
+import { DongTac } from './dong-tac';
 import { keCham, timCach, type BoiCanh, type Cach, type KetQuaDiem, type LoiDiem } from './giai-diem';
 import { timOm } from './gap-hop';
 import { xemKep } from './kep';
-import type { Goc, HuongTay, Mon, V3 } from './kieu';
-import type { TrangThaiVat } from './xet-dong';
+import type { Buoc, Goc, HuongTay, Mon, TuThe, V3 } from './kieu';
+import type { TrangThaiVat, XetDong } from './xet-dong';
 
 /* Từ chỗ đang đứng tới tư thế đích: xét cả đường đi, vướng thì đổi tư thế đích hoặc nhấc tay lên cao rồi mới sang. */
 export type KieuDi = 'khop' | 'thang';
@@ -15,7 +16,7 @@ interface Thu { duong: V3[]; loi: LoiDiem | null; chan?: number }
 const GOI_Y = 'Đi tới một điểm cao hơn ở phía trên trước, rồi mới tới điểm này.';
 
 /** Đi thử từng nấc như lúc chạy thật: va chạm, quá tải, đổ. */
-function* diThu(c: BoiCanh, dh: DongHoc, chang: Chang[], huong: HuongTay): Generator<void, Thu> {
+export function* diThu(c: BoiCanh, dh: DongHoc, chang: Chang[], huong: HuongTay): Generator<void, Thu> {
   let goc = c.goc, vat: TrangThaiVat = c.vat; const duong: V3[] = [dh.tam(goc)], dau = c.suc.do(goc, vat), xetDo = !c.dk.batChat && !c.dk.tatCanh;
   for (const x of chang) {
     const d: DoanDi | { loi: string } = x.thang ? doanThang(dh, c.xet.khop, goc, x.goc, huong) : doanKhop(c.xet.khop, goc, x.goc); if ('loi' in d) return { duong, loi: { loai: 'duong', chu: d.loi, goiY: 'Chọn kiểu “Quay khớp”, hoặc chọn điểm gần hơn.' } };
@@ -62,6 +63,16 @@ export function* timDuong(c: BoiCanh, dh: DongHoc, p: V3, huong: HuongTay, kieu:
     } }
   }
   for (const x of an.slice(0, 3)) for (const g of yield* quaTren(c, dh, x, huong)) for (const v of hop ? luiRa(dh, x.q, false).slice(0, 2) : [null]) { const chang = [...mo(x), ...g.map((goc) => ({ goc: { ...goc, ...them(x) }, thang })), ...(v ? [{ goc: { ...v, ...them(x) }, thang }] : []), dich(x, thang || !!v)], r = yield* diThu(c, dh, chang, huong); if (!r.loi) return { ...kq, cach: x, chang, duong: r.duong, nhac: !hop }; dau ??= r; }
+  // Tay đang ở chỗ thấp, chật: về góc ban đầu của robot rồi mới sang
+  const nghi = dh.goc(dh.gocNghi()), roiCho: (Goc | null)[] = [...luiRa(dh, dh.q(c.goc), true).slice(0, 1), null];
+  for (const x of an.slice(0, 3)) for (const l of roiCho) for (const v of hop || nay?.cam ? luiRa(dh, x.q, !hop).slice(0, 2) : [null]) { const chang: Chang[] = [...(l ? [{ goc: l, thang: true }] : []), { goc: nghi, thang: false }, ...mo(x).map((m) => ({ ...m, goc: { ...nghi, ...them(x) } })), ...(v ? [{ goc: { ...v, ...them(x) }, thang: false }] : []), dich(x, thang || !!v)], r = yield* diThu(c, dh, chang, huong); if (!r.loi) return { ...kq, cach: x, chang, duong: r.duong, nhac: !hop }; }
   return { ...kq, loi: dau?.loi ?? { loai: 'duong', chu: `Tới được ${hop ? hop.ten : 'đích'} nhưng không có chỗ để tay gắp tiến vào.`, goiY: GOI_Y }, chang: [], duong: dau?.duong ?? [], chan: dau?.chan, nhac: false };
 }
 function* om(c: BoiCanh, dh: DongHoc, p: V3, hop: Mon, huong: HuongTay): Generator<void, KetQuaDiem & { ds: Cach[] }> { const { ds, loi } = yield* timOm(c, dh, p, hop, huong), cach = ds[0] ?? null; return { ds, cach, loi, tam: cach && dh.xuoi(cach.q).p.toArray(), so: ds.length, an: ds.filter((x) => !x.loi).length }; }
+
+/** Bắt đầu chuỗi khi tay đang ở chỗ thấp: đi thẳng tới bước 1 mà vướng thì cần qua những góc nào trước. Không vướng, hoặc không có cách nào, thì trả về rỗng. */
+export function duongVe(xet: XetDong, goc: Goc, vat: TrangThaiVat, buoc: Buoc, tuThe: TuThe): Goc[] {
+  const thu = (qua: Goc[]) => { const ds = [...qua.map((g, i): TuThe => ({ id: `ve-${i}`, ten: '', goc: g })), tuThe], d = new DongTac(xet, goc, vat, ds.map((t) => (t === tuThe ? buoc : { tuThe: t.id, giay: 0 })), ds, false, { roi: true }); for (let i = 0; i < 4000 && d.viec === 'chay'; i++) d.buoc(1 / 30); return d.viec === 'xong'; };
+  if (thu([])) return []; const nghi: Goc = Object.fromEntries(xet.khop.filter((k) => k.kieu !== 'quay').map((k) => [k.id, k.gt])); if (thu([nghi])) return [nghi];
+  const dh = DongHoc.tao(xet, vat.cho); if (!('loi' in dh)) for (const l of luiRa(dh, dh.q(goc), false)) { const g = { ...goc, ...l }; if (thu([g])) return [g]; if (thu([g, nghi])) return [g, nghi]; } return [];
+}

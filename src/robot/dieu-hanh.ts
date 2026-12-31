@@ -5,7 +5,7 @@ import { dungKho } from '../trang-thai';
 import { apDung, chupTuThe, dsKhop, tenMoi, trongHan, xetChuoi, type KhopDong } from './dieu-khien';
 import { DongTac, type Tuy } from './dong-tac';
 import { giayThang } from './doan';
-import type { Chang } from './duong-di';
+import { duongVe, type Chang } from './duong-di';
 import { xetGhep, type Soat } from './ghep';
 import { LaiTheoMach, quayTheo } from './lai-theo-mach';
 import { bao, dungRobot } from './kho';
@@ -91,7 +91,7 @@ export const datTenKhop = (id: string, ten: string) => { const { [id]: _, ...con
 /* ---------- Chạy thử động tác ---------- */
 type CheThu = 'tu-the' | 'chuoi' | 'diem';
 function chayDongTac(che: CheThu, buocs: Buoc[], tuThe: TuThe[], quayLai: boolean) {
-  ngung(); const { mon } = robot(), t = thu(), xet = new XetDong(mon, t.goc, t.vat), x = (dt = new DongTac(xet, t.goc, t.vat, buocs, tuThe, quayLai, tuyChay()));
+  ngung(); const { mon } = robot(), t = thu(), xet = new XetDong(mon, t.goc, t.vat), x = (dt = new DongTac(xet, t.goc, t.vat, buocs, tuThe, quayLai, { ...tuyChay(), ...(che === 'chuoi' && { ve: (g, v) => { const b = buocs[0], x = tuThe.find((y) => y.id === b.tuThe); return x ? duongVe(xet, g, v, b, x) : []; } }) }, t.vat));
   dat({ viec: 'chay', che, tai: null, ap: {}, buoc: 0, tenBuoc: x.ten, loi: '', tin: '', chamDong: [], chamLai: false, rpm: {}, muc: {}, soat: [], daQua: [] });
   chayTiep(x, che);
 }
