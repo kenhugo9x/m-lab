@@ -7,7 +7,7 @@ const moBang = async (p: Page, ten: string) => {
   else if (ten === 'Bài làm') await p.locator('.ten-bai').click();
 };
 const dongBang = async (p: Page) => { const n = p.locator('.thanh-duoi [aria-pressed=true]'); if (dt() && (await n.count())) await n.click(); };
-const them = async (p: Page, loai: string) => { await moBang(p, 'Linh kiện'); await p.locator(`[data-loai="${loai}"]`).click(); };
+const them = async (p: Page, loai: string) => { await moBang(p, 'Linh kiện'); /* Mở bảng thì bàn tự thu phóng sau 60 ms, đóng thì trả lại góc cũ: chờ xong rồi mới bấm, như người thật */ if (dt()) await p.waitForTimeout(400); await p.locator(`[data-loai="${loai}"]`).click(); if (dt()) await p.waitForTimeout(200); };
 const chan = (p: Page, ten: string) => p.locator(`.react-flow__handle[aria-label^="${ten}"]`);
 const nut = (p: Page, ten: string) => p.locator('.react-flow__node', { has: p.getByText(ten, { exact: true }) });
 const chonNut = (p: Page, ten: string) => nut(p, ten).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }).then(([x, y]) => (dt() ? p.touchscreen.tap(x, y) : p.mouse.click(x, y)));
