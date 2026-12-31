@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { ktMacDinh, timLoai } from './danh-muc';
-import type { Gan, KieuKhop, KT, Mon, V3 } from './kieu';
+import { apDung, dsKhop } from './dieu-khien';
+import type { DieuKhien, Gan, KieuKhop, KT, Mon, TuThe, V3 } from './kieu';
 import { chinhGan, diemCua, gan, hopCum, taoKhop, theGioi, timDiem } from './lap-rap';
 import { timCham } from './va-cham';
 
@@ -55,6 +56,36 @@ export function canhTay(): Mon[] {
   x.gan('servo-sg90', {}, 'tai-t', k, 'hoc-s');
   x.batHetOc(); x.vitGiua();
   return x.xong();
+}
+/** Cánh tay có 2 đến 6 khớp servo, chưa tính tay gắp. Dùng đúng các món trong thư viện, bắt đủ ốc. */
+export function dungCanhTay(soKhop: number): { mon: Mon[]; dk: DieuKhien } {
+  const TEN: Record<number, string[]> = { 2: ['Eo', 'Vai'], 3: ['Eo', 'Vai', 'Khuỷu'], 4: ['Eo', 'Vai', 'Khuỷu', 'Cổ tay'], 5: ['Eo', 'Vai', 'Khuỷu', 'Xoay cổ tay', 'Gập cổ tay'], 6: ['Eo', 'Vai', 'Khuỷu', 'Cổ tay', 'Xoay cổ tay', 'Gập cổ tay'] };
+  const so = Math.min(6, Math.max(2, Math.round(soKhop))), ten = TEN[so], x = new Xay();
+  const de = x.them('tam-khung', { dai: 120, rong: 100, mau: '#d8dcd6' }), g0 = x.gan('gia-dung-to', {}, 'de1d', de, 'l3-6t');
+  const eo = x.gan('servo-mg996r', {}, 'tai-d', g0, 'hoc-t'), c0 = x.gan('canh-servo-to', {}, 'rang', eo, 'truc', { gt: 90, goc: -90 });
+  const g1 = x.gan('gia-l-to', {}, 'de1d', c0, 'l1t', { goc: -90 }), vai = x.gan('servo-mg996r', {}, 'tai-d', g1, 'hoc-t'), c1 = x.gan('canh-servo-to', {}, 'rang', vai, 'truc', { goc: -180, gt: 90 });
+  let tay: string;
+  if (so === 2) { const t = x.gan('thanh-noi', { dai: 130, rong: 12, buoc: 10 }, 'l1d', c1, 'l3t'); tay = x.gan('tay-gap', { ren: '3', buoc: 20, mo: 30 }, 'l2d', t, 'l13t'); }
+  else {
+    // Đoạn cánh tay có hốc servo ở đầu, dùng lại cho từng khớp gập
+    let sv = x.gan('servo-mg90s', {}, 'tai-d', x.gan('canh-tay', { dai: 95 }, 'l4d', c1, 'l1t'), 'hoc-t', { goc: 180 }), c = x.gan('canh-servo-nho', {}, 'rang', sv, 'truc', { goc: 90, gt: 90 });
+    if (so === 4 || so === 6) { sv = x.gan('servo-mg90s', {}, 'tai-d', x.gan('canh-tay', { dai: 70, be: 20, ren: '2', buoc: 8 }, 'l2d', c, 'l4t'), 'hoc-t', { goc: 180 }); c = x.gan('canh-servo-nho', {}, 'rang', sv, 'truc', { goc: 90, gt: 90 }); }
+    if (so >= 5) {
+      const tam = x.gan('tam-khung', { dai: 74, rong: 30, buoc: 8, ren: '2', mau: '#c4573a' }, 'l2-2d', c, 'l4t');
+      const gx = x.gan('gia-l-nho', { ren: '2', loDe: 16, be: 38 }, 'de1d', tam, 'l8-1t', { goc: 180 }), xoay = x.gan('servo-mg90s', {}, 'tai-d', gx, 'hoc-t');
+      const cx = x.gan('canh-servo-nho', {}, 'rang', xoay, 'truc', { gt: 90, goc: 90 }), gg = x.gan('gia-l-nho', { ren: '2', loDe: 16 }, 'de1d', cx, 'l4t', { goc: 90 });
+      sv = x.gan('servo-mg90s', {}, 'tai-d', gg, 'hoc-t'); c = x.gan('canh-servo-nho', {}, 'rang', sv, 'truc', { goc: -180, gt: 90 });
+    }
+    const t = x.gan('thanh-noi', { dai: so === 3 ? 88 : 64, rong: 9, buoc: 8, ren: '2', mau: '#c4573a' }, 'l1d', c, 'l4t'); tay = x.gan('tay-gap', { buoc: 16, mo: 30 }, 'l2d', t, so === 3 ? 'l10t' : 'l7t');
+  }
+  x.gan('servo-sg90', {}, 'tai-t', tay, 'hoc-s');
+  x.batHetOc(); x.vitGiua();
+  const mon = x.xong().map((m) => (m.id === de ? { ...m, ten: 'Đế' } : m)), khop = dsKhop(mon), xoay = khop.filter((k) => k.kieu === 'xoay'), kep = khop.find((k) => k.kieu === 'gap')!;
+  // Ba tư thế mẫu đã được thử: đứng yên không vướng, đi từ tư thế này sang tư thế kia cũng không vướng
+  const G: Record<string, Record<number, number[]>> = { 'Nghỉ': {}, 'Với tới': { 2: [90, 170], 3: [90, 170, 90], 4: [90, 170, 90, 90], 5: [90, 170, 90, 90, 90], 6: [90, 170, 90, 90, 90, 90] }, 'Thu tay': { 2: [90, 60], 3: [90, 35, 180], 4: [90, 75, 0, 0], 5: [90, 0, 180, 90, 0], 6: [90, 90, 30, 0, 90, 180] } };
+  const MO: Record<string, number> = { 'Nghỉ': 20, 'Với tới': 36, 'Thu tay': 8 };
+  const tuThe = Object.keys(G).map((t, i): TuThe => ({ id: `mau-${i + 1}`, ten: t, goc: Object.fromEntries([...xoay.map((k, j) => [k.id, G[t][so]?.[j] ?? 90]), [kep.id, MO[t]]]) }));
+  return { mon: apDung(mon, tuThe[0].goc), dk: { tenKhop: Object.fromEntries([...xoay.map((k, j) => [k.id, ten[j]]), [kep.id, 'Tay gắp']]), tuThe, chuoi: ['mau-2', 'mau-3', 'mau-1'].map((t) => ({ tuThe: t, giay: 1.5 })), lap: false } };
 }
 export function xeHaiBanh(): Mon[] {
   // Bánh 32 mm nên trục cao 16 mm, giá N20 đưa mặt dưới sàn lên 27,5 mm, vừa bằng bánh bi có lót đệm

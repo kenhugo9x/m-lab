@@ -6,7 +6,7 @@ import { ROUTER, Song, type SongHien, type TraLoi } from './song';
 import { sangByte, tuByte } from '../khoi-lenh/cpp/gia-tri';
 import { COI, hzPwm } from './coi';
 import { LCD_DU, Lcd, type LcdHien } from './lcd';
-import { SERVO_DU, buocServo, gocTuXung, xungServo, type TrangThaiServo } from './servo';
+import { SERVO_DU, buocServo, layLoaiServo, gocTuXung, xungServo, type TrangThaiServo } from './servo';
 import { kiemTra, type ThongDiep } from './kiem-tra';
 import { GIU, RELAY, TIEU_THU, VI_DIEU_KHIEN, buocTu, chuanBi, giaiTucThoi, tocDoTu, type DienTu, giayDut, type BoNho, type BoTinh, type CheChan, type KetQua } from './mach';
 
@@ -51,7 +51,7 @@ export class MayChay {
   private nho: BoNho = {};
   private nhan: Record<string, boolean> = {};
   private gpio: Record<string, Record<string, CheChan>> = {};
-  private ban: BanThietKe;
+  ban: BanThietKe;
   private mach: ReturnType<typeof chuanBi>;
   private bo: Bo[];
   private ban_doi = true;
@@ -78,6 +78,12 @@ export class MayChay {
   /** Góc và việc đang làm của từng servo, để vẽ trục quay */
   servo: Record<string, TrangThaiServo> = {};
   private baoServo: Record<string, ThongDiep | null> = {};
+  /** Chân đang phát lệnh servo mà không có servo nào nghe được: thường là nối sai chân */
+  chanServoLe(): { bo: string; chan: string } | null {
+    const sv = this.ban.linhKien.filter((l) => l.loai === 'servo');
+    for (const b of this.bo) for (const [c, g] of Object.entries(this.gpio[b.id] ?? {})) if (g.ra && g.hz && xungServo(g.muc, g.hz) && !sv.some((l) => this.mach.mang.cungDiem([b.id, c], [l.id, 'lenh']))) return { bo: b.id, chan: c };
+    return null;
+  }
   /** Servo đọc xung ngay trên dây lệnh của nó, nên thiếu điện hoặc không chung GND thì không quay */
   private quayServo(l: BanThietKe['linhKien'][number], giay: number) {
     const ap = (c: string, k: 'ap' | 'apMax' | 'apMin' = 'ap') => this.kq[k][`${l.id}/${c}`], v = ap('vcc') - ap('gnd'), cu = this.servo[l.id] ?? { goc: 0, viec: 'cho' as const };
@@ -93,7 +99,7 @@ export class MayChay {
       else if (!this.mach.coDay(l.id, 'lenh')) nhac('chưa nối dây lệnh', 'Dây cam của servo chưa nối vào chân nào của bo mạch, nên servo không biết phải quay tới đâu.');
       else if (c && !xungDo) nhac('không nhận được lệnh', `Chân ${c.c} của ${this.ten(c.b.id)} đang gửi lệnh nhưng servo không đọc được. Khi servo dùng nguồn riêng, phải nối thêm một dây từ GND của bo mạch tới cực âm của nguồn đó.`);
       else if (c && !xung) nhac('nhận lệnh không đúng kiểu', `Chân ${c.c} đang bật tắt kiểu analogWrite hoặc khối “đặt chân … mạnh”. Servo cần khối “quay servo”, hoặc thư viện Servo trong mã C++.`);
-      else if (xung) { goc = buocServo(cu.goc, gocTuXung(xung), v, giay); viec = goc === cu.goc ? 'giu' : 'quay'; }
+      else if (xung) { goc = buocServo(cu.goc, gocTuXung(xung), v, giay, l.thongSo.loaiServo, Number(l.thongSo.tocDo)); viec = goc === cu.goc ? 'giu' : 'quay'; }
       if (viec === 'quay') this.vuaDo[l.id] = this.thoiGian;
     }
     if ((this.baoServo[l.id]?.tieuDe ?? '') !== ((bao as ThongDiep | null)?.tieuDe ?? '')) { this.baoServo[l.id] = bao; this.soat(); this.lan++; }
@@ -222,7 +228,7 @@ export class MayChay {
       else if (l.loai === 'cam-bien-khoang-cach') moi[l.id] = dang(l.id) ? TIEU_THU.sr04Do : TIEU_THU.sr04;
       else if (l.loai === 'man-hinh-lcd') moi[l.id] = this.lcd[l.id]?.den ?? true ? TIEU_THU.lcdDen : TIEU_THU.lcd;
       else if (l.loai === 'coi') moi[l.id] = Math.min(this.coi[l.id] || 0, 400); // trên 400 Hz dòng vẫn rất nhỏ, khỏi tính lại mỗi nốt
-      else if (l.loai === 'servo') moi[l.id] = dang(l.id) ? TIEU_THU.servoQuay : TIEU_THU.servo;
+      else if (l.loai === 'servo') moi[l.id] = dang(l.id) ? layLoaiServo(l.thongSo.loaiServo).quay : TIEU_THU.servo;
     }
     for (const b of this.bo) { const c = this.gpio[b.id]?.D13; moi[b.id] = b.loai === 'esp32' ? b.song.dongDung(t) : TIEU_THU.uno + (c?.ra ? c.muc * TIEU_THU.denL : 0); }
     if (Object.keys(moi).some((k) => moi[k] !== this.tieuThu[k])) { this.tieuThu = moi; this.ban_doi = true; }

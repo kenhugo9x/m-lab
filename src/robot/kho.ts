@@ -7,7 +7,9 @@ import type { Dau } from './lap-rap';
 import { chinhGan, chuanHoa, cum, daDung, doiMon, dungRieng, gan, gocCum, hopCum, maTranRieng, taoKhop, thao, theGioi, timDiem, xoa } from './lap-rap';
 import { timChamDan, type Cham } from './va-cham';
 import { docBai, dsBai, luuBai, xoaBai } from './luu';
-import type { Gan, KieuKhop, KT, Mon, V3 } from './kieu';
+import type { DieuKhien, Gan, KieuKhop, KT, Mon, V3 } from './kieu';
+import { apDung, chuanHoaDk, DK_TRONG } from './dieu-khien';
+import { dungThu, THU_TRONG } from './thu';
 
 const KHOA_MO = 'm-lab.robot-dang-mo';
 const ma = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -16,15 +18,22 @@ export const bao = (chu: string) => dungKho.getState().bao(chu);
 /** Đang lắp: `tu` là điểm đã chọn trên món thứ nhất, chờ điểm thứ hai. */
 export interface DangLap { mon: string; tu?: string }
 
+/** Một nấc Hoàn tác: cả robot lẫn phần điều khiển (tên khớp, tư thế, chuỗi, bảng ghép). */
+interface Nac { mon: Mon[]; dk: DieuKhien }
+
 interface KhoRobot {
-  sanSang: boolean; id: string; ten: string; mon: Mon[]; chon: string[]; luu: 'da-luu' | 'dang-luu' | 'loi'; lanSua: number;
-  truoc: Mon[][]; sau: Mon[][]; chonNhieu: boolean; lap: DangLap | null;
+  sanSang: boolean; id: string; ten: string; mon: Mon[]; dk: DieuKhien; chon: string[]; luu: 'da-luu' | 'dang-luu' | 'loi'; lanSua: number;
+  truoc: Nac[]; sau: Nac[]; chonNhieu: boolean; lap: DangLap | null;
   /** Các cặp món đang xuyên vào nhau */
   cham: Cham[];
   khoiDong(): Promise<void>;
   ghiNho(): void; hoanTac(): void; lamLai(): void;
   /** Đổi ngay mà không ghi vào Hoàn tác, dùng khi đang kéo. Gọi ghiNho() trước. */
   datMon(mon: Mon[]): void;
+  /** Đổi phần điều khiển. `nhanh` là không ghi thêm nấc Hoàn tác. */
+  datDk(d: Partial<DieuKhien>, nhanh?: boolean): void;
+  /** Ghi giá trị khớp và chỗ của hộp vào bài */
+  ghiGoc(mon: Mon[]): void;
   them(loai: string, x?: number, y?: number): void;
   chonMot(id: string | null, them?: boolean): void;
   datChonNhieu(b: boolean): void;
@@ -37,11 +46,10 @@ interface KhoRobot {
   gan(a: Dau, b: Dau): boolean;
   suaGan(id: string, d: Partial<Pick<Gan, 'goc' | 'sau'>>): void;
   suaKhop(id: string, d: { kieu?: KieuKhop; min?: number; max?: number }): void;
-  datGiaTri(id: string, gt: number): void;
   suaKt(id: string, kt: KT, nhanh?: boolean): void;
   thayBang(id: string, loai: string): void;
   datTenMon(id: string, ten: string): void;
-  doiTen(ten: string): void; luuNgay(): Promise<void>; moBai(id: string): Promise<void>; taoBai(ten: string, mon?: Mon[]): Promise<void>; boBai(id: string): Promise<void>;
+  doiTen(ten: string): void; luuNgay(): Promise<void>; moBai(id: string): Promise<void>; taoBai(ten: string, mon?: Mon[], dk?: DieuKhien): Promise<void>; boBai(id: string): Promise<void>;
 }
 
 export const tenMoi = (loai: string, ds: Mon[]) => { const kh = timLoai(loai)!.kyHieu; let i = 1; while (ds.some((m) => m.ten === kh + i)) i++; return kh + i; };
@@ -49,11 +57,11 @@ let hen: ReturnType<typeof setTimeout> | undefined;
 
 export const dungRobot = create<KhoRobot>((set, get) => {
   const sua = (mon: Mon[], khac: Partial<KhoRobot> = {}) => { get().ghiNho(); set((s) => ({ mon, lanSua: s.lanSua + 1, ...khac })); };
-  const nap = (id: string, ten: string, mon: Mon[]) => { try { mon = chuanHoa(mon); } catch { /* bài lạ thì mở nguyên trạng */ } localStorage.setItem(KHOA_MO, id); set({ id, ten, mon, chon: [], truoc: [], sau: [], lap: null, chonNhieu: false, luu: 'da-luu', sanSang: true }); };
-  const chep = (a: Mon[][], b: Mon[][], nguoc: boolean) => {
+  const nap = (id: string, ten: string, mon: Mon[], dk?: unknown) => { try { mon = chuanHoa(mon); } catch { /* bài lạ thì mở nguyên trạng */ } localStorage.setItem(KHOA_MO, id); set({ id, ten, mon, dk: chuanHoaDk(dk), chon: [], truoc: [], sau: [], lap: null, chonNhieu: false, luu: 'da-luu', sanSang: true }); };
+  const chep = (a: Nac[], b: Nac[], nguoc: boolean) => {
     if (!a.length) return;
-    const mon = a[a.length - 1], co = new Set(mon.map((m) => m.id));
-    set((s) => ({ mon, lanSua: s.lanSua + 1, lap: null, chon: s.chon.filter((c) => co.has(c)), ...(nguoc ? { truoc: a.slice(0, -1), sau: [...b, s.mon] } : { sau: a.slice(0, -1), truoc: [...b, s.mon] }) }));
+    const { mon, dk } = a[a.length - 1], co = new Set(mon.map((m) => m.id));
+    set((s) => ({ mon, dk, lanSua: s.lanSua + 1, lap: null, chon: s.chon.filter((c) => co.has(c)), ...(nguoc ? { truoc: a.slice(0, -1), sau: [...b, { mon: s.mon, dk: s.dk }] } : { sau: a.slice(0, -1), truoc: [...b, { mon: s.mon, dk: s.dk }] }) }));
   };
   /** Các món gốc của những cụm đang chọn. */
   const goc = () => new Set(get().chon.map((id) => gocCum(get().mon, id)));
@@ -61,18 +69,20 @@ export const dungRobot = create<KhoRobot>((set, get) => {
   const kheNoi = (ds: Mon[], ids: Set<string>) => { for (const g of ids) { const z = hopCum(ds, cum(ds, g)).min.z; if (z < -0.05) ds = ds.map((m) => (m.id === g ? { ...m, p: [m.p[0], m.p[1], Math.round((m.p[2] - z) * 100) / 100] } : m)); } return ds; };
 
   return {
-    sanSang: false, id: '', ten: '', mon: [], chon: [], luu: 'da-luu', lanSua: 0, truoc: [], sau: [], chonNhieu: false, lap: null, cham: [],
+    sanSang: false, id: '', ten: '', mon: [], dk: DK_TRONG, chon: [], luu: 'da-luu', lanSua: 0, truoc: [], sau: [], chonNhieu: false, lap: null, cham: [],
     async khoiDong() {
       if (get().sanSang) return;
       try {
         const cu = localStorage.getItem(KHOA_MO), b = (cu && (await docBai(cu))) || (await dsBai())[0];
-        if (b) nap(b.id, b.ten, b.ban.mon); else await get().taoBai('Robot đầu tiên');
+        if (b) nap(b.id, b.ten, b.ban.mon, b.ban.dk); else await get().taoBai('Robot đầu tiên');
       } catch { nap(ma(), 'Robot chưa lưu được', []); set({ luu: 'loi' }); }
     },
-    ghiNho: () => set((s) => ({ truoc: [...s.truoc.slice(-49), s.mon], sau: [] })),
+    ghiNho: () => set((s) => ({ truoc: [...s.truoc.slice(-49), { mon: s.mon, dk: s.dk }], sau: [] })),
     hoanTac: () => chep(get().truoc, get().sau, true),
     lamLai: () => chep(get().sau, get().truoc, false),
     datMon: (mon) => set((s) => ({ mon, lanSua: s.lanSua + 1 })),
+    datDk(d, nhanh) { if (!nhanh) get().ghiNho(); set((s) => ({ dk: { ...s.dk, ...d }, lanSua: s.lanSua + 1 })); },
+    ghiGoc: (mon) => sua(mon),
     them(loai, x = 0, y = 0) {
       const l = timLoai(loai); if (!l) return;
       const kt = ktMacDinh(l), h = hopBao(loai, kt), { mon } = get(), w = theGioi(mon), rong = h.max.x - h.min.x;
@@ -124,7 +134,6 @@ export const dungRobot = create<KhoRobot>((set, get) => {
         return { ...m, gan: d.kieu && d.kieu !== g.khop.kieu ? { ...g, khop: taoKhop(d.kieu, dc, dn, g.sau) } : chinhGan({ ...g, khop: { ...g.khop, ...d } }, dc, dn) };
       }));
     },
-    datGiaTri(id, gt) { get().datMon(get().mon.map((m) => (m.id === id && m.gan ? { ...m, gan: { ...m.gan, khop: { ...m.gan.khop, gt: Math.min(Math.max(gt, m.gan.khop.min), m.gan.khop.max) } } } : m))); },
     suaKt(id, kt, nhanh) {
       const { mon } = get(), cu = mon.find((m) => m.id === id); if (!cu) return;
       if (nhanh) return get().datMon(mon.map((m) => (m.id === id ? { ...m, kt: { ...m.kt, ...kt } } : m)));
@@ -141,12 +150,12 @@ export const dungRobot = create<KhoRobot>((set, get) => {
     datTenMon: (id, ten) => sua(get().mon.map((m) => (m.id === id ? { ...m, ten: ten.slice(0, 40) } : m))),
     doiTen: (ten) => set((s) => ({ ten, lanSua: s.lanSua + 1 })),
     async luuNgay() {
-      const { id, ten, mon, lanSua, sanSang } = get(); if (!sanSang || !id) return;
-      try { await luuBai({ id, ten: ten.trim() || 'Robot chưa đặt tên', suaLuc: Date.now(), ban: { phienBan: 1, mon } }); if (get().id === id && get().lanSua === lanSua) set({ luu: 'da-luu' }); } catch { set({ luu: 'loi' }); }
+      const { id, ten, mon, dk, lanSua, sanSang } = get(); if (!sanSang || !id) return;
+      try { await luuBai({ id, ten: ten.trim() || 'Robot chưa đặt tên', suaLuc: Date.now(), ban: { phienBan: 2, mon, dk } }); if (get().id === id && get().lanSua === lanSua) set({ luu: 'da-luu' }); } catch { set({ luu: 'loi' }); }
     },
-    async moBai(id) { if (get().luu === 'dang-luu') await get().luuNgay(); const b = await docBai(id); if (b) nap(b.id, b.ten, b.ban.mon); },
-    async taoBai(ten, mon = []) { if (get().luu === 'dang-luu') await get().luuNgay(); const b = { id: ma(), ten, suaLuc: Date.now(), ban: { phienBan: 1 as const, mon } }; await luuBai(b); nap(b.id, b.ten, mon); },
-    async boBai(id) { await xoaBai(id); if (id !== get().id) return; set({ luu: 'da-luu' }); const con = (await dsBai())[0]; if (con) nap(con.id, con.ten, con.ban.mon); else await get().taoBai('Robot mới'); },
+    async moBai(id) { if (get().luu === 'dang-luu') await get().luuNgay(); const b = await docBai(id); if (b) nap(b.id, b.ten, b.ban.mon, b.ban.dk); },
+    async taoBai(ten, mon = [], dk = DK_TRONG) { if (get().luu === 'dang-luu') await get().luuNgay(); const b = { id: ma(), ten, suaLuc: Date.now(), ban: { phienBan: 2 as const, mon, dk } }; await luuBai(b); nap(b.id, b.ten, mon, dk); },
+    async boBai(id) { await xoaBai(id); if (id !== get().id) return; set({ luu: 'da-luu' }); const con = (await dsBai())[0]; if (con) nap(con.id, con.ten, con.ban.mon, con.ban.dk); else await get().taoBai('Robot mới'); },
   };
 });
 /** Hai điểm nối của một món đang gắn: điểm bên cha, điểm bên con. */
@@ -164,9 +173,19 @@ addEventListener('pagehide', xa);
 
 /* Xét xuyên nhau sau khi bàn yên 0,2 giây. Làm từng đoạn 8 ms để kéo món, kéo khớp vẫn mượt. */
 let henCham: ReturnType<typeof setTimeout> | undefined;
+/** Robot như đang thấy: góc đã lưu, cộng góc đang thử hoặc đang chạy. */
+export const monHien = () => { const { goc, vat } = dungThu.getState(); return apDung(dungRobot.getState().mon, goc, vat.cho); };
+function henXet() {
+  clearTimeout(henCham);
+  const xet = timChamDan(monHien()), chay = () => { const het = performance.now() + 8; for (;;) { const r = xet.next(); if (r.done) { if (r.value.length || dungRobot.getState().cham.length) dungRobot.setState({ cham: r.value }); return; } if (performance.now() > het) { henCham = setTimeout(chay, 4); return; } } };
+  henCham = setTimeout(chay, 200);
+}
+// Lắp, tháo, đổi cỡ hoặc mở bài khác thì bỏ góc đang thử, về góc đã lưu. Chỉ dời cả cụm thì giữ nguyên góc.
 dungRobot.subscribe((s, cu) => {
   if (s.mon === cu.mon) return;
-  clearTimeout(henCham);
-  const xet = timChamDan(s.mon), chay = () => { const het = performance.now() + 8; for (;;) { const r = xet.next(); if (r.done) { if (r.value.length || dungRobot.getState().cham.length) dungRobot.setState({ cham: r.value }); return; } if (performance.now() > het) { henCham = setTimeout(chay, 4); return; } } };
-  henCham = setTimeout(chay, 200);
+  const cung = s.id === cu.id && s.mon.length === cu.mon.length && s.mon.every((m, i) => { const c = cu.mon[i]; return m === c || (m.id === c.id && m.kt === c.kt && m.gan === c.gan && m.loai === c.loai && m.loai !== 'hop-gap'); });
+  if (!cung) { dungThu.getState().ngat?.(); dungThu.setState(THU_TRONG); } else if (dungThu.getState().viec !== 'nghi') dungThu.getState().ngat?.();
+  henXet();
 });
+// Đang chạy thì phần chạy tự xét từng bước, kéo tay xong mới xét ở đây
+dungThu.subscribe((s, cu) => { if ((s.goc !== cu.goc || s.vat !== cu.vat || s.viec !== cu.viec) && s.viec === 'nghi' && !s.chamDong.length) henXet(); else if (s.viec !== 'nghi') clearTimeout(henCham); });

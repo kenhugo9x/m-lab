@@ -2,7 +2,7 @@ import { Background, BackgroundVariant, ConnectionMode, ReactFlow, useReactFlow,
 import { useEffect, useRef, useState, type MouseEvent as ME } from 'react';
 import { timLinhKien } from '../linh-kien/danh-muc';
 import { ThanhCamBien } from '../giao-dien/ThanhCamBien';
-import { bamChan, chay, dung, dungMay } from '../mo-phong';
+import { bamChan, chay, dung, dungMay, tamDung, tiepTuc } from '../mo-phong';
 import { dungKho } from '../trang-thai';
 import { BieuTuong } from '../giao-dien/BieuTuong';
 import { ChonChan, chanGan, type ChanGan } from './ChonChan';
@@ -130,6 +130,7 @@ export function BanThietKe({ moKetQua, bangMo }: { moKetQua(): void; bangMo: boo
         <button onClick={s.xoaChon} disabled={(!coChon && !coChonDay) || dangChay} aria-label="Xóa" title="Xóa (Delete)"><BieuTuong ten="xoa" /></button>
       </div>
       <button className={`nut-chay${dangChay ? ' dung' : ''}`} disabled={!s.nut.length} onClick={() => (dangChay ? dung() : void chay())}><BieuTuong ten={dangChay ? 'dung' : 'chay'} />{trangThai === 'nap' ? 'Đang mở…' : dangChay ? 'Dừng' : 'Chạy'}</button>
+      {(trangThai === 'chay' || trangThai === 'tam-dung') && <button className="nut-tam" aria-label={trangThai === 'chay' ? 'Tạm dừng' : 'Tiếp tục'} title={trangThai === 'chay' ? 'Tạm dừng' : 'Tiếp tục'} onClick={trangThai === 'chay' ? tamDung : tiepTuc}><BieuTuong ten={trangThai === 'chay' ? 'tam-dung' : 'chay'} /></button>}
       {tom && <button className={`tom-tat ${loi || nLoi ? 'loi' : nCanh ? 'canh-bao' : bao.length ? 'goi-y' : 'tot'}`} onClick={moKetQua} aria-live="polite">{tom}</button>}
       <ThanhCamBien />
       {!dangChay && !s.dangNoi && <ThanhDay />}

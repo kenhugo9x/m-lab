@@ -230,7 +230,8 @@ export const DANH_MUC: LinhKien[] = [
     moTa: 'Quay khi có điện. Đổi hai dây cho nhau thì động cơ quay ngược lại.',
     chan: [c('1', 'Dây 1', 3, 22), c('2', 'Dây 2', 3, 48)],
     thongSo: [{ id: 'dienAp', ten: 'Điện áp định mức', kieu: 'so', macDinh: 6, donVi: 'V', min: 1, max: 48, giaiThich: 'Mức điện áp nhà sản xuất khuyên dùng.' },
-      { id: 'dong', ten: 'Dòng khi đang quay', kieu: 'so', macDinh: 200, donVi: 'mA', min: 1, max: 20_000, giaiThich: 'Xem trên trang bán hàng. Lúc vừa khởi động, dòng thật có thể lớn gấp nhiều lần.' }],
+      { id: 'dong', ten: 'Dòng khi đang quay', kieu: 'so', macDinh: 200, donVi: 'mA', min: 1, max: 20_000, giaiThich: 'Xem trên trang bán hàng. Lúc vừa khởi động, dòng thật có thể lớn gấp nhiều lần.' },
+      { id: 'rpm', ten: 'Tốc độ khi không tải', kieu: 'so', macDinh: 290, donVi: 'vòng/phút', min: 1, max: 30_000, giaiThich: 'Số vòng mỗi phút ở điện áp định mức. 290 là của động cơ N20 6 V, hộp số 75,81:1. Khi kéo nặng động cơ quay chậm hơn số này.' }],
   },
   {
     loai: 'coi', ten: 'Còi (buzzer)', kyHieu: 'BZ', nhom: 'Linh kiện cơ bản', mucDo: 'dieu-khien', rong: 105, cao: 118,
@@ -240,11 +241,13 @@ export const DANH_MUC: LinhKien[] = [
     thongSo: [{ id: 'kieu', ten: 'Loại', kieu: 'chon', macDinh: 'thu-dong', luaChon: [['thu-dong', 'Thụ động: phát nốt nhạc'], ['chu-dong', 'Chủ động: có điện là kêu']] }],
   },
   {
-    loai: 'servo', ten: 'Động cơ servo SG90', kyHieu: 'SV', nhom: 'Động cơ', mucDo: 'dieu-khien', rong: 204, cao: 143.4,
+    loai: 'servo', ten: 'Động cơ servo', kyHieu: 'SV', nhom: 'Động cơ', mucDo: 'dieu-khien', rong: 204, cao: 143.4,
     moTa: 'Động cơ quay tới đúng góc được yêu cầu rồi giữ yên ở đó, từ 0 đến 180 độ. Hay dùng làm tay robot, cửa tự động, thanh chắn.',
-    luuY: 'Dây nâu là GND, dây đỏ là nguồn 5 V, dây cam nhận lệnh. Một servo nhỏ lấy điện từ chân 5V của Arduino để thử thì được; nhiều servo hoặc kéo nặng thì cần nguồn 5 V riêng, và nối chung GND với bo mạch. Servo thật có thể lệch vài độ.',
+    luuY: 'Dây nâu là GND, dây đỏ là nguồn 5 V, dây cam nhận lệnh. Một servo nhỏ lấy điện từ chân 5V của Arduino để thử thì được; MG996R, nhiều servo hoặc kéo nặng thì cần nguồn 5 V riêng, và nối chung GND với bo mạch. Servo thật có thể lệch vài độ. M-Lab không có cảm biến đo dòng thật, nên số dòng của servo chỉ là số tham khảo.',
     chan: phong(1.2, [c('gnd', 'GND (dây nâu)', 0, 50, 'am'), c('vcc', 'Nguồn 5 V (dây đỏ)', 0, 59.5, 'duong'), c('lenh', 'Nhận lệnh (dây cam)', 0, 69, 'tin-hieu')]),
-    thongSo: [],
+    thongSo: [
+      { id: 'loaiServo', ten: 'Loại servo', kieu: 'chon', macDinh: 'sg90', luaChon: [['sg90', 'SG90 (nhỏ, bánh răng nhựa)'], ['mg90s', 'MG90S (nhỏ, bánh răng kim loại)'], ['mg996r', 'MG996R (to, khỏe)']] },
+      { id: 'tocDo', ten: 'Thời gian quay 60 độ', kieu: 'so', macDinh: 0.1, donVi: 'giây', min: 0.03, max: 2, giaiThich: 'Tính ở 4,8 V, khi không nâng gì. Đổi loại servo thì ô này về số tham khảo của loại đó. Bạn sửa được theo servo thật của mình.' }],
   },
   {
     loai: 'man-hinh-lcd', ten: 'Màn hình LCD 16×2 (I2C)', kyHieu: 'LCD', nhom: 'Màn hình', mucDo: 'dieu-khien', rong: 302.4, cao: 136,

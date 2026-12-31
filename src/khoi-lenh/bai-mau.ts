@@ -23,12 +23,12 @@ const camSan = (b: BanThietKe, bang: string, ds: [string, string][]): BanThietKe
   }
   return { ...b, linhKien: nut.map((n) => ({ id: n.id, ...n.data, x: n.position.x, y: n.position.y })) };
 };
-const ban = (lk: LK[], ...day: [string, string, string, string, string][]): BanThietKe => ({
+export const ban = (lk: LK[], ...day: [string, string, string, string, string][]): BanThietKe => ({
   phienBan: 3,
   linhKien: lk.map(([ten, loai, x, y, t, ct]) => ({ id: ten.toLowerCase(), loai, ten, x, y, xoay: 0, thongSo: { ...thongSoMacDinh(timLinhKien(loai)!), ...t }, ...(ct && { chuongTrinh: ct }) })),
   day: day.map(([a, b, c, d, mau], i) => ({ id: `day${i + 1}`, tu: [a, b], den: [c, d], mau })),
 });
-const [DO, DEN, XANH, CAM] = ['#c8372d', '#1f2a28', '#2f7d4f', '#d98a00'];
+export const [DO, DEN, XANH, CAM] = ['#c8372d', '#1f2a28', '#2f7d4f', '#d98a00'];
 
 /** Bài làm sẵn để xem thử. Mở ra thành bài mới, không đụng tới bài đang làm. */
 export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [

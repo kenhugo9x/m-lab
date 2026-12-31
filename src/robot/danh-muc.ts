@@ -285,7 +285,7 @@ export const DANH_MUC: LoaiMon[] = [
   {
     loai: 'dong-co-n20', ten: 'Động cơ DC N20', kyHieu: 'DC', nhom: 'Động cơ', chucNang: 'Động cơ nhỏ có hộp số, quay liên tục. Hay dùng làm bánh xe robot.',
     luuY: 'Tốc độ và lực kéo tùy tỉ số hộp số. Khi mua phải xem đúng số vòng/phút ghi trên sản phẩm.',
-    kichThuoc: [so('rong', 'Hộp số rộng', 12, 8, 30, 'hang', L.n20), so('cao', 'Hộp số cao', 10, 6, 30, 'hang', L.n20), so('hopSo', 'Hộp số dài', 9, 5, 40, 'hang', L.n20ve), so('than', 'Thân động cơ dài', 15.2, 8, 50, 'tham-khao', L.n20than), so('truc', 'Đường kính trục', 3, 2, 8, 'hang', L.n20), so('daiTruc', 'Trục dài', 9, 4, 60, 'hang', L.n20), so('a', 'Khoảng cách hai lỗ vít M1,6', 9, 5, 20, 'tham-khao', L.n20lo)],
+    kichThuoc: [so('rong', 'Hộp số rộng', 12, 8, 30, 'hang', L.n20), so('cao', 'Hộp số cao', 10, 6, 30, 'hang', L.n20), so('hopSo', 'Hộp số dài', 9, 5, 40, 'hang', L.n20ve), so('than', 'Thân động cơ dài', 15.2, 8, 50, 'tham-khao', L.n20than), so('truc', 'Đường kính trục', 3, 2, 8, 'hang', L.n20), so('daiTruc', 'Trục dài', 9, 4, 60, 'hang', L.n20), so('a', 'Khoảng cách hai lỗ vít M1,6', 9, 5, 20, 'tham-khao', L.n20lo), { ...so('rpm', 'Tốc độ khi không tải', 290, 1, 30_000, 'hang', L.n20, 'Bản 6 V, hộp số 75,81:1. Khi kéo xe, tốc độ thật thấp hơn số này.'), donVi: 'vòng/phút' } as KichThuoc],
     thongSo: [{ ten: 'Ví dụ bản 6 V', giaTri: '290 vòng/phút, lực xoay tối đa 0,78 kg·cm', nguon: 'hang', link: L.n20 }, { ten: 'Dạng trục', giaTri: 'chữ D', nguon: 'hang', link: L.n20 }],
     hinh(k) {
       const [r, c, h, t] = [n(k, 'rong'), n(k, 'cao'), n(k, 'hopSo'), n(k, 'than')];
@@ -386,6 +386,14 @@ export const DANH_MUC: LoaiMon[] = [
     thongSo: [{ ten: 'Lỗ vít', giaTri: '3,2 mm, dùng vít M3', nguon: 'tham-khao', link: L.unoLo }, { ten: 'Vị trí bốn lỗ', giaTri: 'hai nguồn độc lập ghi giống nhau', nguon: 'tham-khao', link: L.nop }],
     hinh(k) { const d = n(k, 'dai'), r = n(k, 'rong'); return [{ k: 'tam', s: [d, r, 1.6], bo: 1.5, lo: loUno(k).map(([x, y]) => [x, y, 3.2]), m: '#1d6f8a' }, { k: 'hop', s: [16, 12, 10.9], p: [-d / 2 + 2, r / 2 - 15, 1.6], m: '#c0c5c8' }, { k: 'hop', s: [14, 9, 10.9], p: [-d / 2 + 5, -r / 2 + 8, 1.6], m: '#111516' }, { k: 'hop', s: [35, 8, 4], p: [d / 2 - 21, -r / 2 + 14, 1.6], m: '#23272a' }, { k: 'hop', s: [46, 2.5, 8.5], p: [d / 2 - 28, r / 2 - 2.8, 1.6], m: '#111516' }, { k: 'hop', s: [37, 2.5, 8.5], p: [d / 2 - 23, -r / 2 + 2.8, 1.6], m: '#111516' }]; },
     diem: (k) => boLo(1.6, loUno(k)),
+  },
+  {
+    loai: 'hop-gap', ten: 'Hộp nhỏ để gắp', kyHieu: 'HG', nhom: 'Vật để gắp', chucNang: 'Khối hộp để tập gắp. Đặt vào giữa hai ngón rồi khép tay gắp: hai ngón chạm hai bên thì hộp đi theo tay.',
+    luuY: 'Đây là mô phỏng quy tắc gắp đơn giản, chưa tính trọng lực, ma sát, lực va đập và lực giữ thực tế.',
+    kichThuoc: [so('dai', 'Chiều dài', 20, 5, 100), so('rong', 'Bề ngang', 20, 5, 100), so('cao', 'Chiều cao', 20, 5, 100), mauTam('#c9a26b')],
+    thongSo: [{ ten: 'Kẹp được khi', giaTri: 'cạnh nằm giữa hai ngón không quá 40 mm', nguon: 'tu-chon' }],
+    hinh: (k) => [{ k: 'hop', s: [n(k, 'dai'), n(k, 'rong'), n(k, 'cao')], m: String(k.mau) }],
+    diem: () => [],
   },
 ];
 

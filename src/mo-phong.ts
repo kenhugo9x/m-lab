@@ -9,9 +9,10 @@ import { VI_DIEU_KHIEN, type BoTinh, type KetQua } from './tinh-toan/mach';
 import { vietDo } from './tinh-toan/so-do';
 import { timLinhKien } from './linh-kien/danh-muc';
 import { dungKho, thanhBan, type DauDay } from './trang-thai';
+import type { BanThietKe } from './kieu';
 
 interface May {
-  trangThai: 'dung' | 'nap' | 'chay';
+  trangThai: 'dung' | 'nap' | 'chay' | 'tam-dung';
   kq: KetQua | null;
   bao: ThongDiep[];
   manHinh: MayChay['manHinh'];
@@ -49,11 +50,22 @@ function layBoTinh(): Promise<BoTinh> {
 
 let may: MayChay | null = null;
 let luot = 0;
+/** Chạy một bài mạch riêng, không phải bài đang mở ở phòng Điện tử. Phòng Robot dùng cách này nên bài mạch không bị khóa, không bị đổi. */
+export interface ChayRieng {
+  ban: BanThietKe;
+  /** Góc ban đầu của từng servo, để chạy là đi tiếp từ góc đang đứng */
+  goc: Record<string, number>;
+  /** Gọi sau mỗi nhịp. `giay` là thời gian vừa trôi trong mô phỏng. */
+  nhip(m: MayChay, giay: number): void;
+  /** Tốc độ so với thời gian thật: 1 là đúng giờ, nhỏ hơn là quay chậm */
+  heSo(): number;
+}
+let rieng: ChayRieng | null = null, tam = false, chayTiep: (() => void) | null = null;
 const banHienTai = () => { const { nut, day } = dungKho.getState(); return thanhBan(nut, day); };
 
 export function dung(loi = '') {
-  luot++; may?.tat(); may = null; datAm({});
-  dungKho.setState({ khoa: false });
+  luot++; may?.tat(); may = null; rieng = null; tam = false; chayTiep = null; datAm({});
+  if (dungKho.getState().khoa) dungKho.setState({ khoa: false });
   dungMay.setState({ trangThai: 'dung', kq: null, bao: [], song: [], loi, ...(loi ? {} : { manHinh: [] }) });
 }
 
@@ -61,29 +73,36 @@ export function dung(loi = '') {
 const phatLoa = () => { const { coi, im, trangThai } = dungMay.getState(); datAm(trangThai === 'chay' ? Object.fromEntries(Object.entries(coi).filter(([id]) => !im[id])) : {}); };
 export const tatTieng = (id: string) => { dungMay.setState((s) => ({ im: { ...s.im, [id]: !s.im[id] } })); phatLoa(); };
 
-export async function chay() {
-  if (dungKho.getState().nut.some((n) => n.data.loai === 'coi')) moAm();
-  const cua = ++luot;
-  dungKho.getState().huyNoi();
-  dungKho.setState({ khoa: true });
+/** Tạm dừng: mọi thứ đứng yên ở mức đang có, bấm Tiếp tục thì đi tiếp từ đúng chỗ đó. */
+export function tamDung() { if (dungMay.getState().trangThai !== 'chay') return; tam = true; datAm({}); dungMay.setState({ trangThai: 'tam-dung' }); }
+export function tiepTuc() { if (!tam) return; tam = false; dungMay.setState({ trangThai: 'chay' }); phatLoa(); const f = chayTiep; chayTiep = null; f?.(); }
+
+export async function chay(r?: ChayRieng) {
+  if (dungMay.getState().trangThai !== 'dung') dung();
+  if ((r ? r.ban.linhKien : dungKho.getState().nut.map((n) => n.data)).some((l) => l.loai === 'coi')) moAm();
+  const cua = ++luot; rieng = r ?? null;
+  if (!r) { dungKho.getState().huyNoi(); dungKho.setState({ khoa: true }); }
   dungMay.setState({ trangThai: 'nap', kq: null, bao: [], manHinh: [], loi: '' });
   let tinh: BoTinh;
   try { tinh = await layBoTinh(); } catch { if (cua === luot) dung('Chưa mở được bộ tính mạch. Lần đầu cần có mạng để tải khoảng 2,5 MB. Hãy kiểm tra mạng rồi bấm Chạy lại.'); return; }
   if (cua !== luot) return;
-  const m = (may = new MayChay(banHienTai(), tinh));
+  const m = (may = new MayChay(r ? r.ban : banHienTai(), tinh));
+  if (r) for (const id in r.goc) m.servo[id] = { goc: r.goc[id], viec: 'cho' };
   let truoc = performance.now(), lan = -1, dong = m.manHinh;
   const nhip = async () => {
     if (cua !== luot) return;
-    const nay = performance.now(), dt = Math.min(100, nay - truoc);
+    const nay = performance.now(), dt = Math.min(100, nay - truoc) * (r ? r.heSo() : 1);
     truoc = nay;
     try { await m.buoc(dt); } catch { if (cua === luot) dung('Bộ tính không giải được mạch này. Hãy kiểm tra xem có hai nguồn hoặc hai chân xuất nối thẳng vào nhau không.'); return; }
     if (cua !== luot) return;
-    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh, pir: m.pir, servo: m.servo, lcd: m.lcd, coi: m.coi, doThi: m.doThi, song: m.song });
+    if (r) { r.nhip(m, dt / 1000); if (cua !== luot) return; }
+    if (m.lan !== lan || m.manHinh !== dong) { lan = m.lan; dong = m.manHinh; dungMay.setState({ trangThai: tam ? 'tam-dung' : 'chay', kq: m.kq, bao: m.bao, manHinh: m.manHinh, pir: m.pir, servo: m.servo, lcd: m.lcd, coi: m.coi, doThi: m.doThi, song: m.song });
       phatLoa();
       // Cầu chì đứt thì ghi vào bài, để dừng rồi chạy lại vẫn đứt cho tới khi thay mới
       const { nut, chinhNhanh } = dungKho.getState();
-      for (const n of nut) if (n.data.loai === 'cau-chi' && n.data.thongSo.trangThai !== 'dut' && m.kq.bat[n.id]) chinhNhanh(n.id, { trangThai: 'dut' });
+      if (!r) for (const n of nut) if (n.data.loai === 'cau-chi' && n.data.thongSo.trangThai !== 'dut' && m.kq.bat[n.id]) chinhNhanh(n.id, { trangThai: 'dut' });
     }
+    if (tam) { chayTiep = () => { truoc = performance.now(); requestAnimationFrame(() => void nhip()); }; return; }
     requestAnimationFrame(() => void nhip());
   };
   await nhip();
@@ -91,7 +110,7 @@ export async function chay() {
 
 // Gạt công tắc hoặc đổi thông số khi đang chạy thì tính lại ngay; mở bài khác thì dừng
 dungKho.subscribe((s, cu) => {
-  if (dungMay.getState().trangThai === 'dung') return;
+  if (rieng || dungMay.getState().trangThai === 'dung') return;
   if (s.id !== cu.id) dung();
   else if (s.nut !== cu.nut && s.nut.some((n, i) => n.data !== cu.nut[i]?.data)) may?.doiBan(banHienTai());
 });
@@ -126,7 +145,7 @@ export function hienThi(id: string, loai: string, ts: Record<string, string | nu
     case 'tu-dien': { const v = s.i / (Number(ts.giaTri) * 1e-6); h.chu = vietDo(s.u, 'V') + (Math.abs(v) < 0.01 ? '' : v * s.u > 0 ? ', đang nạp' : ', đang xả'); break; }
     case 'von-ke': h.so = vietDo(s.u, 'V'); h.chu = ''; break;
     case 'ampe-ke': h.so = vietDo(Math.abs(s.i) < 1e-6 ? 0 : s.i, 'A'); h.chu = ''; break;
-    case 'dong-co-dc': { const v = Math.round((s.u / Number(ts.dienAp)) * 100); h.quay = Math.abs(v) < 5 ? 0 : v; h.chu = h.quay ? `${Math.abs(v)}% tốc độ${v < 0 ? ', quay ngược' : ''}` : 'đứng yên'; break; }
+    case 'dong-co-dc': { const v = Math.round((s.u / Number(ts.dienAp)) * 100); h.quay = Math.abs(v) < 5 ? 0 : v; h.chu = h.quay ? `${Math.abs(v)}% tốc độ, khoảng ${Math.round((Math.abs(s.u) / Number(ts.dienAp)) * Number(ts.rpm ?? 290))} vòng/phút${v < 0 ? ', quay ngược' : ''}` : 'đứng yên'; break; }
     case 'relay': h.hut = kq.bat[id]; h.chu = h.hut ? 'đang hút' : 'đang nhả'; break;
     case 'arduino-uno': h.thuocTinh = { ledPower: kq.bat[id], led13: ap('D13') - ap('GND1') > 1.5 }; h.chu = kq.bat[id] ? `có điện, ${vietDo(s.i, 'A')}` : 'chưa có điện'; break;
     case 'esp32': h.thuocTinh = { ledPower: kq.bat[id], led1: ap('D2') - ap('GND1') > 1.2 }; h.chu = kq.bat[id] ? `có điện, ${vietDo(s.i, 'A')}` : 'chưa có điện'; break;

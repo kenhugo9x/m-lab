@@ -9,7 +9,7 @@ export const TEN_NGUON: Record<Nguon, [string, string]> = {
 };
 
 export type KichThuoc =
-  | { id: string; ten: string; kieu: 'so'; macDinh: number; min: number; max: number; nguon: Nguon; link?: string; /** Giá trị của khớp bên trong món (tay gắp), không phải cỡ */ khop?: boolean; giaiThich?: string; /** Số dùng cho bài lưu trước khi có kích thước này */ cu?: number }
+  | { id: string; ten: string; kieu: 'so'; macDinh: number; min: number; max: number; nguon: Nguon; link?: string; /** Giá trị của khớp bên trong món (tay gắp), không phải cỡ */ khop?: boolean; /** Bỏ trống là mm */ donVi?: string; giaiThich?: string; /** Số dùng cho bài lưu trước khi có kích thước này */ cu?: number }
   | { id: string; ten: string; kieu: 'chon'; macDinh: string; luaChon: [string, string][]; nguon: Nguon; link?: string; giaiThich?: string; cu?: string };
 export type KT = Record<string, number | string>;
 
@@ -83,4 +83,13 @@ export interface Mon {
   q: [number, number, number, number];
   gan?: Gan;
 }
-export interface BanRobot { phienBan: 1; mon: Mon[] }
+/** Giá trị các khớp theo mã khớp: độ với khớp xoay, mm với khớp trượt và tay gắp. */
+export type Goc = Record<string, number>;
+export interface TuThe { id: string; ten: string; goc: Goc }
+export interface Buoc { tuThe: string; /** Số giây để đi từ tư thế trước tới tư thế này */ giay: number }
+/** Một động cơ trên robot ghép với một động cơ trong bài mạch điện. */
+export interface Cap { lk: string; ten: string; loai: string }
+export interface Ghep { bai: string; tenBai: string; noi: Record<string, Cap> }
+/** Phần điều khiển của robot. Bài lưu từ bản 0.4.3 trở về trước không có phần này. */
+export interface DieuKhien { tenKhop: Record<string, string>; tuThe: TuThe[]; chuoi: Buoc[]; lap: boolean; ghep?: Ghep }
+export interface BanRobot { /** 1: tới bản 0.4.3. 2: thêm phần điều khiển */ phienBan: 1 | 2; mon: Mon[]; dk?: DieuKhien }

@@ -3,6 +3,7 @@ import type { MucDo, NutLK, ThongSo as TS } from '../kieu';
 import { KyHieu } from '../linh-kien/ky-hieu';
 import { timLinhKien } from '../linh-kien/danh-muc';
 import { bamChan, dung, dungMay, laViDieuKhien } from '../mo-phong';
+import { layLoaiServo } from '../tinh-toan/servo';
 import { vietDo } from '../tinh-toan/so-do';
 import { MAU_DAY, dungKho } from '../trang-thai';
 import { docSo, vietSo } from './chu';
@@ -59,7 +60,8 @@ function MotLinhKien({ n, lapTrinh, vietMa }: { n: NutLK; lapTrinh(id: string): 
       {laViDieuKhien(n.data.loai) && <button onClick={() => { dung(); vietMa(n.id); }}>Viết mã C++</button>}
       {n.data.chuongTrinh?.ma !== undefined && <div className="chay-bang" role="group" aria-label="Bo mạch chạy bằng"><span>Bo mạch chạy bằng</span>{(['khoi', 'ma'] as const).map((d) => <button key={d} aria-pressed={(n.data.chuongTrinh!.dung ?? 'khoi') === d} onClick={() => { dung(); s.suaNut(n.id, { chuongTrinh: { ...n.data.chuongTrinh, dung: d } }); }}>{d === 'khoi' ? 'Khối lệnh' : 'Mã C++'}</button>)}</div>}
       <label className="o"><span>Tên trên bàn</span><input value={ten} maxLength={40} onChange={(e) => datTen(e.target.value)} onBlur={xongTen} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
-      {l.thongSo.map((t) => <OThongSo key={t.id} t={t} v={n.data.thongSo[t.id]} doi={(v) => s.suaNut(n.id, { thongSo: { [t.id]: v } })} />)}
+      {l.thongSo.map((t) => <OThongSo key={t.id} t={t} v={n.data.thongSo[t.id]} doi={(v) => s.suaNut(n.id, { thongSo: { [t.id]: v, ...(t.id === 'loaiServo' && { tocDo: layLoaiServo(v).giay }) } })} />)}
+      {n.data.loai === 'servo' && (() => { const x = layLoaiServo(n.data.thongSo.loaiServo); return <p className="mo">Nguồn cho {x.ten}: 4,8 đến 6 V. Dòng: {x.dong}. {x.nguon}. Đây là số tham khảo, M-Lab không đo được dòng của servo thật.</p>; })()}
       <h3>Các chân</h3>
       {l.chan.length > 40 && <p className="mo">{ds.length ? 'Chỉ hiện các lỗ đã cắm dây.' : 'Chưa có dây nào cắm vào bảng. Bấm thẳng vào lỗ trên bàn để nối.'}</p>}
       {l.chan.length <= 40 && <p className="mo">Chân quá nhỏ để bấm trên bàn? Bấm “Nối” ở đây, rồi chọn chân thứ hai.</p>}

@@ -17,10 +17,10 @@ const moi = (ds: Mon[]) => ds.map((m) => R.theGioi(ds).get(m.id)!.elements.map((
 
 describe('Thư viện robot', () => {
   it('món nào cũng có tên, chức năng, cỡ, thông số, hình và điểm nối; số liệu đều ghi nguồn', () => {
-    expect(DANH_MUC.length).toBe(32); expect(new Set(DANH_MUC.map((l) => l.loai)).size).toBe(32);
+    expect(DANH_MUC.length).toBe(33); expect(new Set(DANH_MUC.map((l) => l.loai)).size).toBe(33);
     for (const l of DANH_MUC) {
       const kt = ktMacDinh(l), h = layHinh(l.loai, kt).hinh, d = l.diem(kt);
-      expect(l.chucNang.length, l.loai).toBeGreaterThan(20); expect(l.kichThuoc.length, l.loai).toBeGreaterThan(0); expect(l.thongSo.length, l.loai).toBeGreaterThan(0); expect(d.length, l.loai).toBeGreaterThan(0);
+      expect(l.chucNang.length, l.loai).toBeGreaterThan(20); expect(l.kichThuoc.length, l.loai).toBeGreaterThan(0); expect(l.thongSo.length, l.loai).toBeGreaterThan(0); if (l.loai === 'hop-gap') expect(d).toEqual([]); /* hộp để gắp không có chỗ bắt vít */ else expect(d.length, l.loai).toBeGreaterThan(0);
       expect(h.attributes.position.count, l.loai).toBeGreaterThan(30); expect(Array.from(h.attributes.position.array).every(Number.isFinite), l.loai).toBe(true);
       expect(new Set(d.map((x) => x.id)).size).toBe(d.length);
       for (const k of l.kichThuoc) { if (k.kieu === 'so') { expect(k.macDinh >= k.min && k.macDinh <= k.max, `${l.loai}.${k.id}`).toBe(true); } else expect(k.luaChon.some(([g]) => g === k.macDinh)).toBe(true); if (k.nguon === 'hang') expect(k.link, `${l.loai}.${k.id}`).toMatch(/^https:/); }
@@ -102,7 +102,7 @@ describe('Robot mẫu và tệp', () => {
   });
   it('sao lưu rồi mở lại y nguyên; tệp hỏng, tệp mạch điện bị từ chối; chỗ nối sai được tách ra', () => {
     for (const m of MAU) { const ds = m.tao(), r = docTep(xuatTep(m.ten, ds)); expect(moi(r.mon)).toEqual(moi(ds)); expect(r.mon.map((x) => x.gan?.cha)).toEqual(ds.map((x) => x.gan?.cha)); }
-    expect(() => docTep('x')).toThrow('không đọc được'); expect(() => docTep('{"ungDung":"M-Lab","linhKien":[],"day":[]}')).toThrow('phòng Điện tử'); expect(() => docTep('{"ungDung":"M-Lab Robot","phienBan":2}')).toThrow('mới hơn'); expect(() => docTep('{"ungDung":"M-Lab Robot","phienBan":1,"mon":[{"id":"a","loai":"la"}]}')).toThrow('hỏng'); expect(() => docTepDien(xuatTep('a', []))).toThrow('không phải tệp sao lưu của M-Lab');
+    expect(() => docTep('x')).toThrow('không đọc được'); expect(() => docTep('{"ungDung":"M-Lab","linhKien":[],"day":[]}')).toThrow('phòng Điện tử'); expect(() => docTep('{"ungDung":"M-Lab Robot","phienBan":3}')).toThrow('mới hơn'); expect(() => docTep('{"ungDung":"M-Lab Robot","phienBan":1,"mon":[{"id":"a","loai":"la"}]}')).toThrow('hỏng'); expect(() => docTepDien(xuatTep('a', []))).toThrow('không phải tệp sao lưu của M-Lab');
     const ds = canhTay(), v = ds.map((m, i) => (i === 0 ? { ...m, gan: { ...ds[1].gan!, cha: ds[1].id, diemCha: 'de2d', diemCon: 'l1-1t' } } : m)); expect(R.chuanHoa(v).filter((m) => !m.gan).length).toBeGreaterThan(0);
     expect(R.chuanHoa([{ ...mon('S', 'servo-sg90', { dai: 9999 }) }])[0].kt.dai).toBe(23.1);
   });

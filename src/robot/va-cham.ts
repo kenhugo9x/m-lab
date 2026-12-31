@@ -7,7 +7,7 @@ import { diemCua, theGioi } from './lap-rap';
 /* Tìm chỗ hai món xuyên vào nhau. Mỗi món là vài khối đơn giản, nên tính được chính xác một điểm nằm sâu bao nhiêu trong khối,
    kể cả lỗ khoét. Đây là phép xét hình đứng yên, không phải mô phỏng va đập. */
 const DO = Math.PI / 180, NAM = 0.3, MOT = new Vector3(1, 1, 1);
-interface Vat { k: Khoi; m: Matrix4; nguoc: Matrix4; hop: Box3 }
+export interface Vat { k: Khoi; m: Matrix4; nguoc: Matrix4; hop: Box3 }
 export interface Cham { a: string; b: string; sau: number }
 
 /** Khoảng cách từ điểm tới mặt khối: âm là ở trong. */
@@ -30,7 +30,7 @@ const hopKhoi = (k: Khoi): Box3 => {
 const khoVat = new Map<string, { vat: Vat[]; hop: Box3 }>();
 const khoaVat = (m: Pick<Mon, 'loai' | 'kt'>) => `${khoaHinh(m.loai, m.kt)}|${timLoai(m.loai)!.dong ? m.kt.mo : ''}`;
 /** Các khối đặc của một món, kể cả phần cử động. */
-function vatCua(m: { loai: string; kt: KT }) {
+export function vatCua(m: { loai: string; kt: KT }) {
   const khoa = khoaVat(m); let v = khoVat.get(khoa); if (v) return v;
   const l = timLoai(m.loai)!, vat: Vat[] = [], hop = new Box3();
   const them = (k: Khoi, ngoai?: Matrix4) => {
@@ -42,10 +42,13 @@ function vatCua(m: { loai: string; kt: KT }) {
   v = { vat, hop }; if (khoVat.size > 400) khoVat.delete(khoVat.keys().next().value!); khoVat.set(khoa, v); return v;
 }
 
+const khoDiem = new WeakMap<KT, ReturnType<typeof diemCua>>();
+/** Điểm nối của một món, tính một lần cho mỗi bộ kích thước. */
+const diemNho = (m: Mon) => { let d = khoDiem.get(m.kt); if (!d) khoDiem.set(m.kt, (d = diemCua(m))); return d; };
 interface Ong { p: Vector3; n: Vector3; r: number }
 /** Chỗ vốn phải lồng vào nhau: vít nằm trong lỗ, đai ốc quanh ren, trục trong lỗ trục. */
 function choLong(a: Mon, b: Mon, wa: Matrix4, wb: Matrix4): Ong[] {
-  const kq: Ong[] = [], da = diemCua(a), db = diemCua(b), wAo = wa.clone().invert().multiply(wb);
+  const kq: Ong[] = [], da = diemNho(a), db = diemNho(b), wAo = wa.clone().invert().multiply(wb);
   const vit = (l: string) => l === 'than-vit' || l === 'ren-ngoai', lo = (l: string) => l === 'lo' || l === 'ren-trong' || l === 'truc';
   for (const x of da) {
     const kieu = vit(x.loai) ? 1 : x.loai === 'truc' ? 2 : x.loai === 'lo-truc' ? 3 : lo(x.loai) ? 4 : 0; if (!kieu) continue;
@@ -82,9 +85,17 @@ function sauKhoi(a: Vat, b: Vat, mb: Matrix4, long: Ong[]): number {
 const nho = new Map<string, number>();
 function sauMon(a: Mon, b: Mon, wa: Matrix4, wb: Matrix4): number {
   const m = wa.clone().invert().multiply(wb), khoa = `${khoaVat(a)}~${khoaVat(b)}~${m.elements.map((x) => Math.round(x * 500)).join()}`; let kq = nho.get(khoa); if (kq !== undefined) return kq;
-  const [va, vb] = [vatCua(a), vatCua(b)], long = choLong(a, b, wa, wb), ha = va.hop; kq = 0;
-  for (const y of vb.vat) { const t = m.clone().multiply(y.m); if (!y.hop.clone().applyMatrix4(t).intersectsBox(ha)) continue; for (const x of va.vat) kq = Math.max(kq, sauKhoi(x, y, m, long)); }
+  kq = sauDoi(a, b, wa, wb);
   if (nho.size > 6000) nho.clear(); nho.set(khoa, kq); return kq;
+}
+/** Hai món xuyên vào nhau sâu bao nhiêu mm, 0 là không. Tính thẳng, không ghi nhớ, dùng khi khớp đang quay. */
+export function sauDoi(a: Mon, b: Mon, wa: Matrix4, wb: Matrix4): number {
+  const m = wa.clone().invert().multiply(wb), [va, vb] = [vatCua(a), vatCua(b)], ha = va.hop; let kq = 0, long: Ong[] | null = null;
+  for (const y of vb.vat) {
+    const t = m.clone().multiply(y.m), hy = y.hop.clone().applyMatrix4(t); if (!hy.intersectsBox(ha)) continue;
+    for (const x of va.vat) kq = Math.max(kq, sauKhoi(x, y, m, (long ??= choLong(a, b, wa, wb))));
+  }
+  return kq;
 }
 /** Xét mọi cặp món. Trả lượt lại giữa chừng để màn hình không bị khựng khi bàn có nhiều món. */
 export function* timChamDan(ds: Mon[]): Generator<void, Cham[]> {

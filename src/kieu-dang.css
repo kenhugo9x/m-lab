@@ -90,6 +90,7 @@ input, select { width: 100%; border: 1px solid #a9b7b0; border-radius: 8px; back
 .ban-moi { background: var(--nhan); padding: 6px 12px; display: flex; gap: 12px; align-items: center; justify-content: center; font-size: 14px; } .loi-luu { background: #f6cfc9; }
 
 /* Mô phỏng */
+.nut-tam { position: absolute; top: 10px; right: 114px; z-index: 5; width: 46px; min-height: 46px; padding: 0; display: grid; place-items: center; border-radius: 10px; background: var(--giay); }
 .nut-chay { position: absolute; top: 10px; right: 10px; z-index: 5; min-height: 46px; padding: 0 16px 0 10px; display: flex; align-items: center; gap: 4px; background: var(--xanh); border-color: var(--xanh); color: #fff; font-weight: 600; border-radius: 10px; } .nut-chay.dung { background: var(--do); border-color: var(--do); }
 .tom-tat { position: absolute; z-index: 5; top: 64px; right: 10px; max-width: calc(100% - 20px); min-height: 38px; padding: 4px 12px; font-size: 14px; font-weight: 600; text-align: left; }
 .tom-tat.loi, .tin.loi { background: #fbe3e0; border-color: #dc9b95; } .tom-tat.canh-bao, .tin.canh-bao { background: #fdf0d3; border-color: #e3c27c; } .tom-tat.tot, .tin.tot { background: #d9ebe4; border-color: #9cc8b8; } .tin.goi-y { background: #eef2ee; }

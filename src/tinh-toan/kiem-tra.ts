@@ -3,7 +3,7 @@ import type { KetQua } from './mach';
 import { giayDut, LED, NGUON, ON_AP, VI_DIEU_KHIEN } from './mach';
 import { COI } from './coi';
 import { LCD_DU } from './lcd';
-import { SERVO_DU } from './servo';
+import { LOAI_SERVO, SERVO_DU } from './servo';
 import { moiNoi, taoMangNoi } from './mang-noi';
 import { vietDo, vietOm } from './so-do';
 import { thieuDienTro, troChuan, xetNoi } from './xet-noi';
@@ -99,6 +99,7 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
         if (v < -0.3) them('loi', `${ten} bị nối ngược nguồn`, 'Dây nâu (GND) đang cao hơn dây đỏ (5 V). Servo thật sẽ hỏng. Hãy đổi lại hai dây này.', l.id);
         else if (v > 6.3) them('loi', `${ten} nhận điện áp quá cao`, `Dây đỏ đang có ${V(v)}, servo này chỉ dùng từ 4,8 đến 6 V.`, l.id);
         else if (v < SERVO_DU) them('canh-bao', `${ten} chưa đủ điện để quay`, `Giữa dây đỏ và dây nâu có ${V(v)}, servo này cần 4,8 đến 6 V.`, l.id);
+        else if (t.loaiServo === 'mg996r' && ban.linhKien.some((b) => (b.loai === 'arduino-uno' && m.cungDiem([b.id, '5V'], [l.id, 'vcc'])) || (b.loai === 'esp32' && b.thongSo.cap !== 'vin' && m.cungDiem([b.id, 'VIN'], [l.id, 'vcc'])))) them('canh-bao', `${ten} (MG996R) không nên lấy điện từ bo mạch`, `MG996R cần ${LOAI_SERVO.mg996r.dong}. Chân 5V của bo mạch không đủ, bo có thể tự khởi động lại. Hãy dùng nguồn 5 đến 6 V riêng và nối chung GND.`, l.id);
         break;
       }
       case 'man-hinh-lcd': {
