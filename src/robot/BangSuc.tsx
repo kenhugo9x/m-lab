@@ -9,14 +9,13 @@ import { DOI_CHIEU, soLieu, TEN_XM } from './so-lieu';
 import { bao, dungRobot } from './kho';
 import type { Mon, VatLieu } from './kieu';
 import { cum, gocCum } from './lap-rap';
-import { DIEN_AP, goiY, momenServo, raNm, SucNang, taDo, TEN_MUC, timNangNhat, type Dinh, type Tai } from './suc-nang';
+import { DIEN_AP, goiY, momenServo, raNm, SucNang, boSuc, taDo, TEN_MUC, timNangNhat, type Dinh, type Tai } from './suc-nang';
 import { dungThu, dungXem } from './thu';
 
 const mot = (x: number, le = 1) => vietSo(Math.round(x * 10 ** le) / 10 ** le);
 const pct = (t: Tai) => (t.pct === null ? 'thiếu số liệu' : `${Math.round(t.pct)}%`);
 /** Bộ tính của robot đang mở, chỉ dựng lại khi robot hoặc phần cài đặt đổi. */
-let nho: { mon: Mon[]; dk: object; s: SucNang } | null = null;
-export function layBo(): SucNang { const { mon, dk } = dungRobot.getState(); if (nho?.mon !== mon || nho.dk !== dk) nho = { mon, dk, s: new SucNang(mon, dk) }; return nho.s; }
+export const layBo = (): SucNang => { const { mon, dk } = dungRobot.getState(); return boSuc(mon, dk); };
 export function useSuc() {
   const mon = dungRobot((s) => s.mon), dk = dungRobot((s) => s.dk), goc = dungThu((s) => s.goc), vat = dungThu((s) => s.vat), ap = dungThu((s) => s.ap);
   return useMemo(() => { const s = layBo(), w = s.xet.theGioi(goc, vat.cho); return { s, tai: s.tai(goc, vat, ap, w), do: s.do(goc, vat, w), hop: mon.find((m) => vat.kep[m.id]) }; }, [mon, dk, goc, vat, ap]);

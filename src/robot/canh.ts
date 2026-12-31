@@ -4,7 +4,7 @@ import { timLoai } from './danh-muc';
 import { hopBao, layHinh, maTranDong } from './hinh';
 import { bao, dungRobot, monHien, type DangLap } from './kho';
 import { dungThu, dungXem } from './thu';
-import { SucNang, type Muc } from './suc-nang';
+import { boSuc, type SucNang, type Muc } from './suc-nang';
 import { MEP } from './xe';
 import { vatCua } from './va-cham';
 import { XetDong } from './xet-dong';
@@ -37,7 +37,7 @@ export class Canh {
   private chamCu: { x: number; y: number; id: number; trung: string | null; keo: null | { z: Plane; dau: Vector3; goc: Map<string, V3>; dong: ChamManHinh[]; cum: Set<string>; da: boolean }; loai: string } | null = null;
   private ngon = new Set<number>(); private goiY: { a: Dau; b: Dau; hop: string | null } | null = null;
   /** Trọng tâm, vùng chân đế, màu tải của từng khớp, vệt đường xe đi. Bộ tính chỉ dựng lại khi robot đổi. */
-  private suc: SucNang | null = null; private sucDk: object | null = null; private net = duong([], '#fff'); private cham3 = new Points(); private vetXe = duong([], '#7a45b0'); private sanXe: LineSegments; private xeCu: Vector3 | null = null;
+  private suc: SucNang | null = null; private net = duong([], '#fff'); private cham3 = new Points(); private vetXe = duong([], '#7a45b0'); private sanXe: LineSegments; private xeCu: Vector3 | null = null;
   /** Số lần đã vẽ, dùng khi kiểm thử để chắc bàn đứng yên thì không vẽ */
   lanVe = 0;
 
@@ -95,7 +95,7 @@ export class Canh {
 
   /** Trọng tâm, vùng chân đế và màu tải. Gọi sau khi `w` đã đúng với góc hiện tại. */
   private veSuc() {
-    const { mon, dk } = dungRobot.getState(), { goc, vat, ap, xe } = dungThu.getState(); if (this.suc?.mon !== mon || this.sucDk !== dk) { this.suc = new SucNang(mon, dk); this.sucDk = dk; }
+    const { mon, dk } = dungRobot.getState(), { goc, vat, ap, xe } = dungThu.getState(); this.suc = boSuc(mon, dk);
     const d: number[] = [], m: number[] = [], p: number[] = [], pm: number[] = [], c = new Color(), net = (a: V3, b: V3, mau: string) => { d.push(...a, ...b); c.set(mau).toArray(m, m.length); c.toArray(m, m.length); }, cham = (a: V3, mau: string) => { p.push(...a); c.set(mau).toArray(pm, pm.length); }, coXe = mon.some((x) => x.loai.startsWith('banh-xe'));
     if (dungXem.getState().dauHieu && (coXe || mon.some((x) => x.gan && x.gan.khop.kieu !== 'co-dinh'))) {
       const v = this.suc.do(goc, vat, this.w), Z = 0.4;
@@ -111,7 +111,7 @@ export class Canh {
     const dat = (o: LineSegments | Points, vi: number[], ma?: number[]) => { o.geometry.dispose(); o.geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(vi), 3)); if (ma) o.geometry.setAttribute('color', new BufferAttribute(new Float32Array(ma), 3)); o.visible = vi.length > 0; };
     dat(this.net, d, m); dat(this.cham3, p, pm); dat(this.vetXe, xe.vet.slice(1).flatMap((b, i) => [xe.vet[i][0], xe.vet[i][1], 0.3, b[0], b[1], 0.3])); this.sanXe.visible = coXe;
     // Góc nhìn đi theo xe
-    const nay = v3Xe(this.suc, this.w), { theoXe } = dungXem.getState(); if (nay && this.xeCu && theoXe && xe.vet.length) { const doi = nay.clone().sub(this.xeCu).setZ(0); if (doi.lengthSq() > 1e-6) { /* kéo dần xe vào giữa màn hình */ doi.add(this.xeCu.clone().sub(this.dk.target).setZ(0).multiplyScalar(0.06)); this.dk.target.add(doi); this.may.position.add(doi); this.dk.update(); } } this.xeCu = nay;
+    const nay = v3Xe(this.suc, this.w), { theoXe } = dungXem.getState(); if (nay && this.xeCu && theoXe && xe.vet.length) { const doi = nay.clone().sub(this.xeCu).setZ(0); if (doi.lengthSq() > 1e-6) { this.tuVua = false; /* kéo dần xe vào giữa màn hình */ doi.add(this.xeCu.clone().sub(this.dk.target).setZ(0).multiplyScalar(0.06)); this.dk.target.add(doi); this.may.position.add(doi); this.dk.update(); } } this.xeCu = nay;
   }
 
   /* ---------- Vẽ món ---------- */

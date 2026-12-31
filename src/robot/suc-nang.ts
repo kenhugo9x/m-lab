@@ -106,8 +106,10 @@ export class SucNang {
   }
   /** Servo quá tải nặng nhất, không có thì null. */
   quaTai(goc: Goc, vat: TrangThaiVat, ap?: Record<string, number>) { return this.tai(goc, vat, ap).filter((t) => t.pct !== null && t.pct > 100).sort((a, b) => b.pct! - a.pct!)[0] ?? null; }
-  /** Trọng tâm và vùng chân đế. */
-  do(goc: Goc, vat: TrangThaiVat, w = this.xet.theGioi(goc, vat.cho)): Vung | null {
+  private nhoDo: { goc: Goc; vat: TrangThaiVat; kq: Vung | null } | null = null;
+  /** Trọng tâm và vùng chân đế. Bàn 3D và bảng cùng hỏi một tư thế thì chỉ tính một lần. */
+  do(goc: Goc, vat: TrangThaiVat, w?: Map<string, Matrix4>): Vung | null { if (this.nhoDo?.goc !== goc || this.nhoDo.vat !== vat) this.nhoDo = { goc, vat, kq: this.tinhDo(w ?? this.xet.theGioi(goc, vat.cho), vat) }; return this.nhoDo.kq; }
+  private tinhDo(w: Map<string, Matrix4>, vat: TrangThaiVat): Vung | null {
     if (!this.cay.length) return null; const c = this.nay(w, vat), t = new Vector3(); let g = 0; for (const i of this.cay) { g += c[i].g; t.addScaledVector(c[i].tam, c[i].g); } if (!g) return null; t.divideScalar(g);
     const thap = this.cay.map((i) => [i, this.day(i, w)] as const), z0 = Math.min(...thap.flatMap(([, d]) => d.map((p) => p.z))), tam: Vung['tam'] = [t.x, t.y, t.z], xy = (ds: Vector3[]) => ds.map((p): V2 => [p.x, p.y]);
     if (z0 > 1) return { vung: [], tam, g, cach: 0, viec: 'lung', phia: '', huong: [0, 0], kenh: false };
@@ -118,6 +120,10 @@ export class SucNang {
 }
 /** Đế có đầu ốc nhô ra dưới thì robot hơi kênh, nghiêng một chút là mép đế chạm bàn. Chấp nhận khe hở bằng một đầu bu lông M3. */
 const KENH = 3.3;
+
+let nho: SucNang | null = null;
+/** Bộ tính của bài đang mở, dùng chung cho bàn 3D và các bảng. */
+export const boSuc = (mon: Mon[], dk: DieuKhien) => (nho?.mon === mon && nho.dk === dk ? nho : (nho = new SucNang(mon, dk)));
 
 /* ---------- Mọi tư thế ---------- */
 export interface Dinh { ten: string; tai: Tai; goc: Goc; vat: TrangThaiVat }
