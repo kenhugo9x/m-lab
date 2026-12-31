@@ -86,12 +86,13 @@ export const xoaTuThe = (id: string) => robot().datDk({ tuThe: robot().dk.tuThe.
 export const datTenKhop = (id: string, ten: string) => { const { [id]: _, ...con } = robot().dk.tenKhop, t = ten.trim().slice(0, 40); robot().datDk({ tenKhop: t ? { ...con, [id]: t } : con }); };
 
 /* ---------- Chạy thử động tác ---------- */
-function chayDongTac(che: 'tu-the' | 'chuoi', buocs: { tuThe: string; giay: number }[], tuThe: TuThe[], quayLai: boolean) {
+type CheThu = 'tu-the' | 'chuoi' | 'diem';
+function chayDongTac(che: CheThu, buocs: { tuThe: string; giay: number }[], tuThe: TuThe[], quayLai: boolean) {
   ngung(); const { mon } = robot(), t = thu(), xet = new XetDong(mon, t.goc, t.vat), x = (dt = new DongTac(xet, t.goc, t.vat, buocs, tuThe, quayLai, tuyChay()));
   dat({ viec: 'chay', che, tai: null, ap: {}, buoc: 0, tenBuoc: x.ten, loi: '', tin: '', chamDong: [], chamLai: false, rpm: {}, muc: {}, soat: [], daQua: [] });
   chayTiep(x, che);
 }
-function chayTiep(x: DongTac, che: 'tu-the' | 'chuoi') {
+function chayTiep(x: DongTac, che: CheThu) {
   lap((g) => {
     x.buoc(g); const xong = x.viec !== 'chay';
     if (nhipVe(g, xong)) dat({ goc: x.goc, vat: x.vat, buoc: x.i, tenBuoc: x.ten, chamLai: x.chamLai });
@@ -99,10 +100,12 @@ function chayTiep(x: DongTac, che: 'tu-the' | 'chuoi') {
     dt = null;
     if (x.viec === 'va-cham') dat({ viec: 'nghi', chamDong: x.cham, chamLai: false, loi: `${che === 'chuoi' ? `Bước ${x.i + 1} (${x.ten})` : `Đi tới “${x.ten}”`}: ${x.cham.slice(0, 2).map(taCham).join(', ')}. Robot đã dừng lại.` });
     else if (x.viec === 'qua-tai') dat(quaTai(x.tai!, che === 'chuoi' ? `Bước ${x.i + 1} (${x.ten}): ` : ''));
-    else dat({ viec: 'nghi', chamLai: false, tin: x.viec === 'xong' ? (che === 'chuoi' ? 'Đã chạy hết chuỗi động tác.' : `Đã tới tư thế “${x.ten}”.`) : 'Đã dừng.' });
+    else dat({ viec: 'nghi', chamLai: false, tin: x.viec === 'xong' ? (che === 'chuoi' ? 'Đã chạy hết chuỗi động tác.' : che === 'diem' ? 'Tay gắp đã tới điểm.' : `Đã tới tư thế “${x.ten}”.`) : 'Đã dừng.' });
     roiTuDo(); return false;
   });
 }
+/** Đi qua các tư thế vừa tính ở mục Đi tới điểm. Không lưu gì vào bài. */
+export function chayDiem(chang: { goc: Goc }[]) { const ds = chang.map((c, i): TuThe => ({ id: `diem-${i}`, ten: i === chang.length - 1 ? 'điểm đích' : 'chỗ nhấc tay', goc: c.goc })); chayDongTac('diem', ds.map((t) => ({ tuThe: t.id, giay: 0 })), ds, false); }
 export function toiTuThe(id: string) { const t = robot().dk.tuThe.find((x) => x.id === id); if (t) chayDongTac('tu-the', [{ tuThe: id, giay: 0 }], [t], false); }
 export function chayChuoi() {
   const { mon, dk } = robot(); if (!dk.chuoi.length) return bao('Chuỗi động tác đang trống. Hãy thêm một tư thế.');
@@ -168,7 +171,7 @@ export function tamDung() {
 }
 export function tiepTuc() {
   const t = thu(); if (t.viec !== 'tam-dung') return; dat({ viec: 'chay' });
-  if (t.che === 'chuong-trinh') tiepTucMach(); else if (t.che === 'dong-co') lapQuay(dsKhop(robot().mon).filter((k) => k.kieu === 'quay')); else if (dt) { dt.tiepTuc(); chayTiep(dt, t.che as 'chuoi'); }
+  if (t.che === 'chuong-trinh') tiepTucMach(); else if (t.che === 'dong-co') lapQuay(dsKhop(robot().mon).filter((k) => k.kieu === 'quay')); else if (dt) { dt.tiepTuc(); chayTiep(dt, t.che as CheThu); }
 }
 /** Dừng khẩn cấp: mọi khớp và động cơ đứng ngay tại chỗ. */
 export function dungKhan() { if (!dangChay()) return; ngung(); dat({ viec: 'nghi', rpm: {}, muc: {}, chamLai: false, tin: 'Đã dừng khẩn cấp. Mọi khớp đứng ở góc hiện tại.' }); roiTuDo(); }

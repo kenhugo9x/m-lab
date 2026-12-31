@@ -10,12 +10,13 @@ import { khopCanGhep, lkGhepDuoc, loaiCan, tenLk, xetGhep } from './ghep';
 import { OSo } from './BangRobot';
 import { bao, dungRobot } from './kho';
 import type { Buoc, Ghep } from './kieu';
+import { dungDiem } from './diem';
 import { khoiLuong } from './khoi-luong';
 import { dungThu, dungXem } from './thu';
 import { goiY } from './suc-nang';
 import { benBanh, doiTiSo, huongXe, MEP, tinhXe } from './xe';
 
-const CHE = { '': '', 'tu-the': 'Chạy thử động tác', chuoi: 'Chạy thử động tác', 'dong-co': 'Chạy thử động cơ', 'chuong-trinh': 'Chạy chương trình' } as const;
+const CHE = { '': '', 'tu-the': 'Chạy thử động tác', chuoi: 'Chạy thử động tác', diem: 'Đi tới điểm', 'dong-co': 'Chạy thử động cơ', 'chuong-trinh': 'Chạy chương trình' } as const;
 /** Bốn nút dùng chung: Tạm dừng, Tiếp tục, Dừng khẩn cấp. */
 function NutDangChay() {
   const viec = dungThu((s) => s.viec); if (viec === 'nghi') return null;
@@ -25,9 +26,10 @@ const Rpm = () => { const rpm = dungThu((s) => s.rpm), { mon, dk } = dungRobot()
 /** Dòng trạng thái trên bàn, để dừng được cả khi bảng đang đóng. */
 export function ThanhChay({ moChay }: { moChay(): void }) {
   const { viec, che, tenBuoc, buoc, chamLai, loi, tin, chamDong, tai, vat } = dungThu(), tong = dungRobot((s) => s.dk.chuoi.length), xoa = () => dungThu.setState({ loi: '', tin: '', chamDong: [], tai: null });
+  const chiDiem = dungDiem((s) => s.mo);
   return (
     <>
-      <GiuGoc />
+      {!chiDiem && <GiuGoc />}
       {(viec !== 'nghi' || loi || tin) && (
         <div className={`thanh-chay${loi ? ' loi' : ''}`} role="status">
           {viec !== 'nghi' && <span><b>{CHE[che]}{viec === 'tam-dung' ? ', đang tạm dừng' : viec === 'nap' ? ', đang kiểm tra…' : ''}</b>{che === 'chuoi' && ` Bước ${buoc + 1} trên ${tong}: ${tenBuoc}`}{che === 'tu-the' && ` Tới “${tenBuoc}”`}{chamLai && ' Sắp vướng, đang chạy chậm lại.'}</span>}

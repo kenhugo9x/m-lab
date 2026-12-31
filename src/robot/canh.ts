@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { timLoai } from './danh-muc';
 import { hopBao, layHinh, maTranDong } from './hinh';
 import { bao, dungRobot, monHien, type DangLap } from './kho';
+import { LopDiem, type TruKeo } from './canh-diem';
+import { boDiem, chamDiem, datDiem, dungDiem, thaDiem } from './diem';
 import { dungThu, dungXem } from './thu';
 import { boSuc, type SucNang, type Muc } from './suc-nang';
 import { MEP } from './xe';
@@ -37,6 +39,7 @@ export class Canh {
   private chamCu: { x: number; y: number; id: number; trung: string | null; keo: null | { z: Plane; dau: Vector3; goc: Map<string, V3>; dong: ChamManHinh[]; cum: Set<string>; da: boolean }; loai: string } | null = null;
   private ngon = new Set<number>(); private goiY: { a: Dau; b: Dau; hop: string | null } | null = null;
   /** Trọng tâm, vùng chân đế, màu tải của từng khớp, vệt đường xe đi. Bộ tính chỉ dựng lại khi robot đổi. */
+  private diem: LopDiem; private keoDiem: { id: number; truc: TruKeo; lech: Vector3; goc: Vector3 } | null = null;
   private suc: SucNang | null = null; private net = duong([], '#fff'); private cham3 = new Points(); private vetXe = duong([], '#7a45b0'); private sanXe: LineSegments; private xeCu: Vector3 | null = null;
   /** Số lần đã vẽ, dùng khi kiểm thử để chắc bàn đứng yên thì không vẽ */
   lanVe = 0;
@@ -51,6 +54,7 @@ export class Canh {
     this.s.add(duong(nho, '#d3ddd5'), duong(to, '#a9bab0'));
     for (const [ten, mau, h] of TRUC) { const d = duong([[0, 0, 0.1], [h[0] * 100, h[1] * 100, h[2] * 100 + 0.1]], mau), t = chuNoi(ten, mau, 0.045); (d.material as LineBasicMaterial).linewidth = 2; t.position.set(h[0] * 108, h[1] * 108, h[2] * 108); this.s.add(d, t); }
     for (const x of [50, 100, 150, 200, 250, 300]) for (const [px, py] of [[x, -8], [-8, x]]) { const t = chuNoi(String(x), '#6b7a73', 0.026); t.position.set(px, py, 0); this.s.add(t); }
+    this.diem = new LopDiem(this.s, this.may);
     this.vien.visible = false; (this.vien.material as LineBasicMaterial).depthTest = false; this.vien.renderOrder = 5; this.vien.frustumCulled = false; this.s.add(this.vien);
     const tron = document.createElement('canvas'); tron.width = tron.height = 32; const v = tron.getContext('2d')!; v.fillStyle = '#fff'; v.beginPath(); v.arc(16, 16, 15, 0, 7); v.fill(); v.fillStyle = '#000'; v.globalCompositeOperation = 'source-atop'; v.lineWidth = 4; v.strokeStyle = '#ffffff'; v.stroke();
     this.cham = new Points(new BufferGeometry(), new PointsMaterial({ size: 15 * Math.min(devicePixelRatio, 2), sizeAttenuation: false, vertexColors: true, map: new CanvasTexture(tron), transparent: true, alphaTest: 0.4, depthTest: false }));
@@ -72,11 +76,14 @@ export class Canh {
     this.go.push(dungRobot.subscribe((s, cu) => { if (s.mon !== cu.mon || s.chon !== cu.chon || s.lap !== cu.lap || s.cham !== cu.cham) this.capNhat(); if (s.id !== cu.id) { this.datLaiGoc(); this.vua(); } else if (s.dk !== cu.dk) { this.veSuc(); this.ve(); } }));
     this.go.push(dungXem.subscribe((s, cu) => { if (s.dauHieu !== cu.dauHieu) { this.veSuc(); this.ve(); } }));
     this.go.push(dungThu.subscribe((s, cu) => { if (s.xe !== cu.xe && !s.xe.vet.length) { this.capNhat(); if (dungXem.getState().theoXe) this.vua(); } else if (s.chamDong !== cu.chamDong) this.capNhat(); else if (s.goc !== cu.goc || s.vat !== cu.vat) this.capNhatGoc(); }));
+    this.go.push(dungDiem.subscribe((s, cu) => { if (s.mo !== cu.mo) this.chuaCho(); if (s.p !== cu.p || s.mo !== cu.mo || s.mo3 !== cu.mo3 || s.kq !== cu.kq) { this.veDiem(); this.ve(); } }));
     this.capNhat(); if (dungRobot.getState().mon.length) this.vua();
   }
-  huy() { cancelAnimationFrame(this.hen); this.go.forEach((f) => f()); this.dk.dispose(); this.luoi.forEach((m) => m.dispose()); this.vl.dispose(); this.r.dispose(); this.r.forceContextLoss(); this.r.domElement.remove(); }
-  private doiCo() { const { clientWidth: w, clientHeight: h } = this.khung; if (!w || !h) return; this.r.setSize(w, h); this.may.aspect = w / h; this.may.updateProjectionMatrix(); if (this.tuVua) this.vua(); this.r.render(this.s, this.may); }
-  ve() { if (!this.hen) this.hen = requestAnimationFrame(() => { this.hen = 0; this.lanVe++; this.r.render(this.s, this.may); }); }
+  huy() { cancelAnimationFrame(this.hen); this.go.forEach((f) => f()); this.diem.huy(); this.dk.dispose(); this.luoi.forEach((m) => m.dispose()); this.vl.dispose(); this.r.dispose(); this.r.forceContextLoss(); this.r.domElement.remove(); }
+  /** Trên điện thoại, dải Đi tới điểm che phần dưới bàn, nên đẩy hình lên để điểm và mũi tên không nằm khuất. */
+  private chuaCho() { const { clientWidth: w, clientHeight: h } = this.khung; if (dungDiem.getState().mo && w < 900) this.may.setViewOffset(w, h, 0, Math.min(100, h * 0.16), w, h); else this.may.clearViewOffset(); }
+  private doiCo() { const { clientWidth: w, clientHeight: h } = this.khung; if (!w || !h) return; this.r.setSize(w, h); this.may.aspect = w / h; this.chuaCho(); this.may.updateProjectionMatrix(); if (this.tuVua) this.vua(); this.diem.canhCo(); this.r.render(this.s, this.may); }
+  ve() { if (!this.hen) this.hen = requestAnimationFrame(() => { this.hen = 0; this.lanVe++; this.diem.canhCo(); this.r.render(this.s, this.may); }); }
   thongKe() { return { lanVe: this.lanVe, lanGoi: this.r.info.render.calls, tamGiac: this.r.info.render.triangles }; }
 
   /* ---------- Góc nhìn ---------- */
@@ -114,6 +121,16 @@ export class Canh {
     const nay = v3Xe(this.suc, this.w), { theoXe } = dungXem.getState(); if (nay && this.xeCu && theoXe && xe.vet.length) { const doi = nay.clone().sub(this.xeCu).setZ(0); if (doi.lengthSq() > 1e-6) { this.tuVua = false; /* kéo dần xe vào giữa màn hình */ doi.add(this.xeCu.clone().sub(this.dk.target).setZ(0).multiplyScalar(0.06)); this.dk.target.add(doi); this.may.position.add(doi); this.dk.update(); } } this.xeCu = nay;
   }
 
+  /** Chấm đích, mũi tên, robot mờ của mục Đi tới điểm. */
+  private veDiem() {
+    const { mo, p, mo3, kq } = dungDiem.getState(), chay = dungThu.getState().viec !== 'nghi'; this.diem.datDiem(mo ? p : null, !chay);
+    if (!mo || !mo3) { this.diem.datMo([]); return; }
+    const vat = kq?.cach?.vat ?? dungThu.getState().vat, w = boDiem().c.xet.theGioi(mo3, vat.cho), tay = new Map(monHien().filter((m) => m.loai === 'tay-gap').map((m) => [m.id, timLoai(m.loai)!.dong!(m.kt)])), do_ = new Set([...(kq?.loi?.cham ?? []).flatMap((c) => [c.a, c.b]), ...(kq?.loi?.loai === 'qua-tai' ? kq.cach!.tai.filter((t) => t.pct !== null && t.pct > 100).map((t) => t.servo.id) : [])]);
+    this.diem.datMo([...this.aiO].map(([l, ids]) => { const i = this.phan.get(l) ?? -1, ds = ids.filter((id) => w.has(id) && this.w.has(id) && (do_.has(id) || w.get(id)!.elements.some((x, j) => Math.abs(x - this.w.get(id)!.elements[j]) > 0.05))); return { hinh: l.geometry, w: ds.map((id) => (i >= 0 ? w.get(id)!.clone().multiply(maTranDong(tay.get(id)![i])) : w.get(id)!)), do_: ds.map((id) => do_.has(id)) }; }));
+  }
+  /** Chỗ của điểm đích hoặc đầu mũi tên trên màn hình, và những gì đang vẽ. Dùng khi kiểm thử. */
+  xemDiem() { this.may.updateMatrixWorld(); const co = this.diem.p; return { ...this.diem.thongKe(), man: co ? this.raMan(co) : null, ten: co ? ([0, 1, 2] as const).map((i) => this.raMan(this.diem.dau(i))) : [] }; }
+
   /* ---------- Vẽ món ---------- */
   /** Khớp đang quay: hình không đổi, chỉ đặt lại chỗ của từng món. */
   private capNhatGoc() {
@@ -124,7 +141,7 @@ export class Canh {
       ids.forEach((id, k) => { let w = this.w.get(id)!; if (i >= 0) w = w.clone().multiply(maTranDong(tay.get(id)![i])); l.getMatrixAt(k, t); if (w.elements.some((x, j) => Math.abs(x - t.elements[j]) > 1e-4)) { l.setMatrixAt(k, w); doi = true; } });
       if (doi) { l.instanceMatrix.needsUpdate = true; l.computeBoundingSphere(); }
     }
-    if (chon.length) { const ch = new Set(chon); this.veVien(mon.filter((m) => ch.has(m.id))); } if (this.dsCham.length) this.veCham(mon, dungRobot.getState().lap); this.veSuc(); this.ve();
+    if (chon.length) { const ch = new Set(chon); this.veVien(mon.filter((m) => ch.has(m.id))); } if (this.dsCham.length) this.veCham(mon, dungRobot.getState().lap); this.veSuc(); this.diem.datDiem(dungDiem.getState().mo ? dungDiem.getState().p : null, dungThu.getState().viec === 'nghi'); this.ve();
   }
   capNhat() {
     const { chon, lap } = dungRobot.getState(), mon = monHien(), dong = dungThu.getState().chamDong, cham = dong.length ? dong : dungRobot.getState().cham;
@@ -143,7 +160,7 @@ export class Canh {
       l.count = g.ds.length; g.ds.forEach(([id, w], i) => { l!.setMatrixAt(i, w); l!.setColorAt(i, dinh.has(id) ? do_ : ch.has(id) ? sang : lap && lap.mon !== id ? mo : thuong); });
       l.instanceMatrix.needsUpdate = true; l.instanceColor!.needsUpdate = true; l.computeBoundingSphere(); this.aiO.set(l, g.ds.map(([id]) => id)); this.phan.set(l, g.phan);
     }
-    this.veVien(mon.filter((m) => ch.has(m.id))); this.veCham(mon, lap); this.veSuc(); this.ve();
+    this.veVien(mon.filter((m) => ch.has(m.id))); this.veCham(mon, lap); this.veSuc(); if (dungDiem.getState().mo) this.veDiem(); this.ve();
   }
   private veVien(ds: Mon[]) {
     const d: number[] = [], v = new Vector3();
@@ -178,8 +195,13 @@ export class Canh {
   private xuong(e: PointerEvent) {
     this.r.domElement.focus({ preventScroll: true });
     this.ngon.add(e.pointerId);
-    if (this.ngon.size > 1) { this.boKeo(); this.chamCu = null; this.dk.enabled = true; return; }
+    if (this.ngon.size > 1) { if (this.keoDiem) { this.keoDiem = null; thaDiem(); } this.boKeo(); this.chamCu = null; this.dk.enabled = true; return; }
     if (e.button > 0) return;
+    if (dungDiem.getState().mo) {
+      this.may.updateMatrixWorld(); const cu = e.pointerType === 'touch', truc = this.diem.trung(e.clientX, e.clientY, cu ? 26 : 13, (v) => this.raMan(v)), goc = this.diem.p?.clone();
+      if (truc !== null && goc) { this.tia.setFromCamera(this.ndc(e.clientX, e.clientY), this.may); const v = LopDiem.theo(this.tia.ray, truc, goc); if (v) { this.dk.enabled = false; this.keoDiem = { id: e.pointerId, truc, goc, lech: goc.clone().sub(v) }; return; } }
+      this.chamCu = { x: e.clientX, y: e.clientY, id: e.pointerId, trung: null, keo: null, loai: e.pointerType }; return;
+    }
     const { chon, mon, lap, chonNhieu } = dungRobot.getState(), t = lap ? null : this.trungGan(e.clientX, e.clientY, e.pointerType === 'touch');
     this.chamCu = { x: e.clientX, y: e.clientY, id: e.pointerId, trung: t?.id ?? null, keo: null, loai: e.pointerType };
     // Chỉ kéo được món đang chọn, để kéo ở chỗ khác luôn là xoay góc nhìn
@@ -194,6 +216,7 @@ export class Canh {
     return ds.flatMap((m) => { const w = this.w.get(m.id)!; return diemCua(m).filter((d) => !dung.has(`${m.id}/${d.id}`)).map((d) => { const v = new Vector3(...d.p).applyMatrix4(w); return { ...this.raMan(v), w: v, n: new Vector3(...d.n).transformDirection(w), d, mon: m.id }; }); });
   }
   private di(e: PointerEvent) {
+    const d = this.keoDiem; if (d && d.id === e.pointerId) { this.tia.setFromCamera(this.ndc(e.clientX, e.clientY), this.may); const v = LopDiem.theo(this.tia.ray, d.truc, d.goc)?.add(d.lech); if (v) datDiem(v.toArray(), true); return; }
     const c = this.chamCu, k = c?.keo; if (!c || c.id !== e.pointerId || !k) return;
     if (!k.da) { if (Math.hypot(e.clientX - c.x, e.clientY - c.y) < (c.loai === 'touch' ? 9 : 4)) return; k.da = true; dungRobot.getState().ghiNho(); }
     this.tia.setFromCamera(this.ndc(e.clientX, e.clientY), this.may);
@@ -220,12 +243,14 @@ export class Canh {
   private boKeo() { const k = this.chamCu?.keo; if (k?.da) dungRobot.getState().hoanTac(); this.goiY = null; this.noi(''); }
   private len(e: PointerEvent, huy = false) {
     this.ngon.delete(e.pointerId);
+    if (this.keoDiem?.id === e.pointerId) { this.keoDiem = null; this.dk.enabled = true; return thaDiem(); }
     const c = this.chamCu; if (!c || c.id !== e.pointerId) { if (!this.ngon.size) this.dk.enabled = true; return; }
     this.chamCu = null; this.dk.enabled = true;
     if (huy) { if (c.keo?.da) dungRobot.getState().hoanTac(); this.goiY = null; this.noi(''); return; }
     const kho = dungRobot.getState();
     if (c.keo?.da) { const g = this.goiY; this.goiY = null; this.noi(''); if (g) { if (g.hop) bao(g.hop); else if (kho.gan(g.a, g.b)) dungRobot.setState((s) => ({ truoc: s.truoc.slice(0, -1) })); } return; }
     if (Math.hypot(e.clientX - c.x, e.clientY - c.y) > (c.loai === 'touch' ? 9 : 4)) return;
+    if (dungDiem.getState().mo) { const t = this.trungGan(e.clientX, e.clientY, c.loai === 'touch'), m = t && kho.mon.find((x) => x.id === t.id), tam = m ? hopBao(m.loai, m.kt).getCenter(new Vector3()).applyMatrix4(this.w.get(m.id)!).toArray() : ([0, 0, 0] as V3); if (t) return chamDiem(...t.p.toArray(), m ?? null, tam); const v = this.tia.ray.intersectPlane(new Plane(new Vector3(0, 0, 1), 0), new Vector3()); if (v && Math.max(Math.abs(v.x), Math.abs(v.y)) <= 600) chamDiem(v.x, v.y, 0, null, tam); return; }
     if (kho.lap) return this.chamDiem(e.clientX, e.clientY, c.loai === 'touch' ? 26 : 14);
     kho.chonMot(c.trung, kho.chonNhieu || e.shiftKey);
   }

@@ -7,6 +7,8 @@ import { bao, dungRobot } from './kho';
 import { cum, daDung, diemCua, timDiem, xetHop } from './lap-rap';
 import { BangChay, ThanhChay } from './BangChay';
 import { BaoSuc } from './BangSuc';
+import { ThanhDiem } from './BangDiem';
+import { dongDiem, dungDiem } from './diem';
 import { roiPhong } from './dieu-hanh';
 import { dungThu } from './thu';
 import { ThuVienRobot } from './ThuVienRobot';
@@ -21,7 +23,7 @@ export default function PhongRobot({ dauTrang }: { dauTrang: HTMLElement | null 
   const canh = useRef<Canh | null>(null);
   const { ten, luu, sanSang } = dungRobot();
   const dong = () => datMo(null);
-  useEffect(() => { void dungRobot.getState().khoiDong(); return () => { roiPhong(); void dungRobot.getState().luuNgay(); dungRobot.setState({ lap: null }); }; }, []);
+  useEffect(() => { void dungRobot.getState().khoiDong(); return () => { dongDiem(); roiPhong(); void dungRobot.getState().luuNgay(); dungRobot.setState({ lap: null }); }; }, []);
   const khung = (id: Bang, tenBang: string, con: ReactNode, an = false) => (
     <section className={`bang bang-${id}${mo === id ? ' mo' : ''}${an ? ' an-may-tinh' : ''}`} aria-label={tenBang}>
       <div className="dau-bang"><h2>{tenBang}</h2><button onClick={dong} aria-label="Đóng bảng"><BieuTuong ten="dong" /></button></div>
@@ -37,7 +39,7 @@ export default function PhongRobot({ dauTrang }: { dauTrang: HTMLElement | null 
         <div className="cot-phai">
           <div className="tab-phai" role="tablist">{(['thong-so', 'khop', 'chay', 'tro-ly'] as const).map((t) => <button key={t} role="tab" aria-selected={phai === t} onClick={() => datPhai(t)}>{TAB.find((x) => x[0] === t)![1]}</button>)}</div>
           {khung('thong-so', 'Thông số', <ThongSoRobot dong={dong} />, phai !== 'thong-so')}
-          {khung('khop', 'Khớp', <BangKhop />, phai !== 'khop')}
+          {khung('khop', 'Khớp', <BangKhop dong={dong} />, phai !== 'khop')}
           {khung('chay', 'Chạy', <BangChay dong={dong} />, phai !== 'chay')}
           {khung('tro-ly', 'Hướng dẫn', <HuongDan dong={dong} />, phai !== 'tro-ly')}
         </div>
@@ -50,7 +52,7 @@ export default function PhongRobot({ dauTrang }: { dauTrang: HTMLElement | null 
 }
 
 function Ban({ canh, bangMo, moThongSo, moChay, moKhop }: { canh: { current: Canh | null }; bangMo: Bang | null; moThongSo(): void; moChay(): void; moKhop(): void }) {
-  const s = dungRobot(), chay = dungThu((t) => t.viec !== 'nghi'), khung = useRef<HTMLDivElement>(null), [noi, datNoi] = useState(''), [loi, datLoi] = useState(''), [gan, datGan] = useState<NhanDiem[]>([]), [xemCham, datXemCham] = useState(false);
+  const s = dungRobot(), chay = dungThu((t) => t.viec !== 'nghi'), chiDiem = dungDiem((t) => t.mo), khung = useRef<HTMLDivElement>(null), [noi, datNoi] = useState(''), [loi, datLoi] = useState(''), [gan, datGan] = useState<NhanDiem[]>([]), [xemCham, datXemCham] = useState(false);
   const chamDiem = (d: NhanDiem) => {
     const kho = dungRobot.getState(); datGan([]); if (!kho.lap) return;
     if (!kho.lap.tu) kho.batDauLap(d.mon, d.diem.id); else if (d.hop) bao(d.hop); else kho.gan({ mon: kho.lap.mon, diem: kho.lap.tu }, { mon: d.mon, diem: d.diem.id });
@@ -69,7 +71,7 @@ function Ban({ canh, bangMo, moThongSo, moChay, moKhop }: { canh: { current: Can
       else if (lenh && k === 'a') { e.preventDefault(); dungRobot.setState({ chon: kho.mon.map((m) => m.id), lap: null }); }
       else if (lenh) return;
       else if (k === 'delete' || k === 'backspace') kho.xoaChon();
-      else if (k === 'escape') kho.lap ? kho.huyLap() : kho.chonMot(null, false);
+      else if (k === 'escape') dungDiem.getState().mo ? dongDiem() : kho.lap ? kho.huyLap() : kho.chonMot(null, false);
       else if (k === 'r') kho.xoay(2, 90);
       else if (doi && kho.chon.length && !(e.target as HTMLElement).closest('[role=tab],.cuon')) { e.preventDefault(); kho.doi(doi); }
     };
@@ -96,7 +98,7 @@ function Ban({ canh, bangMo, moThongSo, moChay, moKhop }: { canh: { current: Can
         </div>
       )}
       {noi && <div className={`goi-y-noi${noi.startsWith('Thả') ? '' : ' chua'}`} role="status">{noi}</div>}
-      {s.lap ? <DangLapBang ds={gan} chon={chamDiem} boDs={() => datGan([])} /> : <div className="chan-ban"><BaoSuc mo={moKhop} /><ThanhChay moChay={moChay} />{co && !bangMo && !chay && (
+      {s.lap ? <DangLapBang ds={gan} chon={chamDiem} boDs={() => datGan([])} /> : <div className={`chan-ban${chiDiem ? ' co-diem' : ''}`}>{chiDiem ? <ThanhDiem moKhop={moKhop} /> : <BaoSuc mo={moKhop} />}<ThanhChay moChay={moChay} />{co && !bangMo && !chay && !chiDiem && (
         <div className="thanh-mon"><b>{mot ? mot.ten : `${s.chon.length} món`}</b>
           {mot && diemCua(mot).length > 0 && <button className="chinh" onClick={() => s.batDauLap(mot.id)}><BieuTuong ten="lap" />Lắp</button>}
           <button disabled={!coGan} title={coGan ? 'Tháo khỏi món đang gắn' : 'Món này không gắn vào món nào'} onClick={s.thaoChon}><BieuTuong ten="thao" />Tháo</button>

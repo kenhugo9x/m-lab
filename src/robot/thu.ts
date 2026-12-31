@@ -10,8 +10,8 @@ import { VAT_TRONG, type TrangThaiVat } from './xet-dong';
 export interface Thu {
   goc: Goc; vat: TrangThaiVat;
   viec: 'nghi' | 'nap' | 'chay' | 'tam-dung';
-  /** tu-the, chuoi, dong-co: chạy thử động tác. chuong-trinh: chương trình trong bo mạch điều khiển. */
-  che: '' | 'tu-the' | 'chuoi' | 'dong-co' | 'chuong-trinh';
+  /** tu-the, chuoi, diem, dong-co: chạy thử động tác. chuong-trinh: chương trình trong bo mạch điều khiển. */
+  che: '' | 'tu-the' | 'chuoi' | 'diem' | 'dong-co' | 'chuong-trinh';
   buoc: number; tenBuoc: string; chamLai: boolean;
   /** Chỗ va chạm vừa làm robot dừng lại */
   chamDong: Cham[];

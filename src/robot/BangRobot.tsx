@@ -6,6 +6,7 @@ import { DsTuThe, GiuGoc } from './BangTuThe';
 import { dsKhop, type KhopDong } from './dieu-khien';
 import { datTenKhop, keoKhop, moMauDu } from './dieu-hanh';
 import { bao, coTrong, dungRobot, hai } from './kho';
+import { BangDiem } from './BangDiem';
 import { dungThu } from './thu';
 import type { KichThuoc, KieuKhop, LoaiDiem, Mon, Nguon } from './kieu';
 import { TEN_NGUON } from './kieu';
@@ -141,7 +142,7 @@ function MotKhop({ k }: { k: KhopDong }) {
     </div>
   );
 }
-export function BangKhop() {
+export function BangKhop({ dong }: { dong(): void }) {
   const { mon, dk } = dungRobot(), ds = dsKhop(mon, dk.tenKhop);
   return (
     <div className="noi-dung">
@@ -149,6 +150,7 @@ export function BangKhop() {
       {!ds.length
         ? <p>Chưa có khớp nào. Hãy lắp cánh servo vào trục servo, hoặc lắp bánh xe vào trục động cơ, rồi quay lại đây để kéo thử.</p>
         : <p className="mo">Kéo thanh để quay hoặc trượt khớp. Kéo chỉ là thử, bài và tư thế đã lưu không đổi cho tới khi bạn bấm ghi.</p>}
+      <BangDiem dong={dong} />
       {ds.map((k) => <MotKhop key={k.id} k={k} />)}
       {ds.length > 0 && <GiuGoc />}
       {ds.some((k) => k.kieu !== 'quay') && <DsTuThe />}
