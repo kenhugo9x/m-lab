@@ -1,5 +1,6 @@
 import type { BanThietKe } from '../kieu';
 import { timLinhKien } from '../linh-kien/danh-muc';
+import { COI } from './coi';
 import { moiNoi, taoMangNoi } from './mang-noi';
 
 /** Bộ tính nhận một bản mô tả mạch kiểu SPICE, trả về điện áp từng điểm v(...) và dòng qua nguồn i(...). */
@@ -13,7 +14,7 @@ export interface DauVao {
   gpio: Record<string, Record<string, CheChan>>;
   /** Cảm biến khoảng cách đang phát xung ở chân ECHO */
   echo?: Record<string, boolean>;
-  /** Dòng tự tiêu thụ lúc này (A) của bo mạch, cảm biến, theo việc đang làm. Bỏ trống thì lấy mức nghỉ. */
+  /** Dòng tự tiêu thụ lúc này (A) của bo mạch, cảm biến, theo việc đang làm; với còi thụ động là tần số (Hz). Bỏ trống thì lấy mức nghỉ. */
   tieuThu?: Record<string, number>;
   /** Tụ điện trong một bước thời gian: nguồn `vb` nối tiếp điện trở `r`. Bỏ trống thì tính như tụ đã nạp đầy. */
   tu?: Record<string, { vb: number; r: number }>;
@@ -176,6 +177,7 @@ function vietMach(m: Mach, vao: DauVao, nho: BoNho, nguong: number, roLen = fals
       case 'cam-bien-khoang-cach': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 5 / (vao.tieuThu?.[l.id] ?? TIEU_THU.sr04)); R('t', n('trig'), n('gnd'), 1e8); if (vao.echo?.[l.id]) R('e', n('echo'), `i${k}`, 100); else R('e', n('echo'), n('gnd'), 1000);
         break;
       case 'man-hinh-lcd': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 5 / (vao.tieuThu?.[l.id] ?? TIEU_THU.lcdDen)); for (const c of ['sda', 'scl']) R(c, n(c), n('gnd'), 1e8); break;
+      case 'coi': V('m', n('duong'), `i${k}`, 0); R('m', `i${k}`, n('am'), t.kieu === 'chu-dong' ? 5 / COI.dong : 1 / (COI.dienDung * Math.max(vao.tieuThu?.[l.id] ?? 0, 50))); break;
       case 'servo': V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 5 / (vao.tieuThu?.[l.id] ?? TIEU_THU.servo)); R('t', n('lenh'), n('gnd'), 100_000); break;
       case 'cam-bien-sang':
         V('m', n('vcc'), `i${k}`, 0); R('m', `i${k}`, n('gnd'), 6250);
@@ -273,7 +275,7 @@ export async function giaiMach(m: Mach, vao: DauVao, tinh: BoTinh, nhoCu: BoNho 
       const g = /^i\(v([a-z0-9]+)_(\d+)\)$/.exec(ten);
       if (g && Number(g[2]) === k) kq.dong[`${l.id}/${g[1]}`] = chuoi;
     }
-    const cap: Record<string, [string, string]> = { ...Object.fromEntries(Object.keys(NGUON).map((x) => [x, ['duong', 'am'] as [string, string]])), 'on-ap': ['ra', 'gnd'], 'cau-chi': ['1', '2'], 'cam-bien-chuyen-dong': ['vcc', 'gnd'], 'dien-tro': ['1', '2'], 'von-ke': ['duong', 'am'], 'ampe-ke': ['duong', 'am'], 'tu-dien': ['duong', 'am'], diode: ['duong', 'am'], led: ['duong', 'am'], 'cong-tac': ['1', '2'], 'nut-nhan': ['1t', '2t'], 'dong-co-dc': ['1', '2'], relay: ['cuon1', 'cuon2'], 'cam-bien-nhiet': ['vcc', 'gnd'], 'cam-bien-sang': ['vcc', 'gnd'], 'cam-bien-khoang-cach': ['vcc', 'gnd'], l298n: ['12v', 'gnd'], servo: ['vcc', 'gnd'], 'man-hinh-lcd': ['vcc', 'gnd'] };
+    const cap: Record<string, [string, string]> = { ...Object.fromEntries(Object.keys(NGUON).map((x) => [x, ['duong', 'am'] as [string, string]])), 'on-ap': ['ra', 'gnd'], 'cau-chi': ['1', '2'], 'cam-bien-chuyen-dong': ['vcc', 'gnd'], 'dien-tro': ['1', '2'], 'von-ke': ['duong', 'am'], 'ampe-ke': ['duong', 'am'], 'tu-dien': ['duong', 'am'], diode: ['duong', 'am'], led: ['duong', 'am'], 'cong-tac': ['1', '2'], 'nut-nhan': ['1t', '2t'], 'dong-co-dc': ['1', '2'], relay: ['cuon1', 'cuon2'], 'cam-bien-nhiet': ['vcc', 'gnd'], 'cam-bien-sang': ['vcc', 'gnd'], 'cam-bien-khoang-cach': ['vcc', 'gnd'], l298n: ['12v', 'gnd'], servo: ['vcc', 'gnd'], coi: ['duong', 'am'], 'man-hinh-lcd': ['vcc', 'gnd'] };
     const c = cap[l.loai];
     if (c) {
       const nguon = NGUON[l.loai] ? -1 : 1;

@@ -12,6 +12,8 @@ export type GoiLcd = ['mo' | 'den' | 'lenh' | 'chu', number];
 /** Cổng gửi nhận chữ: màn hình máy tính, Bluetooth */
 export type Cong = 'serial' | 'bt';
 export type Lenh = Hoi | { cho: number } | { nhip: true } | { ghi: string; muc: number; hz?: number } | { in: string; cong?: Cong; noi?: true }
+  /** Phát tiếng ở một chân: 0 Hz là tắt, `ms` là 0 thì kêu mãi. `noi`: chờ tiếng trước xong mới phát (ESP32) */
+  | { tone: string; hz: number; ms: number; noi?: boolean }
   | { cheDo: string; kieu: 'ra' | 'vao' | 'keo' | 'keo-xuong'; muc: number };
 export type Chay = Generator<Lenh, void, any>;
 

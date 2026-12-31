@@ -8,7 +8,7 @@ type Mang = ReturnType<typeof taoMangNoi>;
 /** Hai chân chính của các linh kiện hai cực. */
 const HAI_CHAN: Record<string, [string, string]> = {
   'dien-tro': ['1', '2'], led: ['duong', 'am'], diode: ['duong', 'am'], 'tu-dien': ['duong', 'am'], 'cong-tac': ['1', '2'], 'nut-nhan': ['1t', '2t'],
-  'cau-chi': ['1', '2'], 'dong-co-dc': ['1', '2'], 'von-ke': ['duong', 'am'], 'ampe-ke': ['duong', 'am'], ...Object.fromEntries(Object.keys(NGUON).map((n) => [n, ['duong', 'am']])),
+  'cau-chi': ['1', '2'], 'dong-co-dc': ['1', '2'], coi: ['duong', 'am'], 'von-ke': ['duong', 'am'], 'ampe-ke': ['duong', 'am'], ...Object.fromEntries(Object.keys(NGUON).map((n) => [n, ['duong', 'am']])),
 };
 const E12 = [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82, 100];
 /** Giá trị điện trở bán sẵn, không nhỏ hơn r. */

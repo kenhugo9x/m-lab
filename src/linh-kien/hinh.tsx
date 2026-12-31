@@ -1,4 +1,5 @@
 import '@wokwi/elements/dist/esm/arduino-uno-element.js';
+import '@wokwi/elements/dist/esm/buzzer-element.js';
 import '@wokwi/elements/dist/esm/dht22-element.js';
 import '@wokwi/elements/dist/esm/esp32-devkit-v1-element.js';
 import '@wokwi/elements/dist/esm/hc-sr04-element.js';
@@ -27,6 +28,7 @@ const WOKWI: Record<string, [string, number, ((t: Record<string, GiaTri>) => obj
   'cam-bien-khoang-cach': ['wokwi-hc-sr04', 1],
   'cam-bien-chuyen-dong': ['wokwi-pir-motion-sensor', 1.4],
   servo: ['wokwi-servo', 1.2],
+  coi: ['wokwi-buzzer', 1.4],
   'man-hinh-lcd': ['wokwi-lcd1602', 1, (t) => ({ pins: 'i2c', background: t.nen, color: t.nen === 'blue' ? '#fff' : 'black' })],
 };
 
@@ -154,7 +156,7 @@ const VE: Record<string, (t: Record<string, GiaTri>, h?: HienThi | null) => Reac
 };
 
 /** Trạng thái đèn khi không chạy. Phải đặt rõ để đèn tắt lại sau khi bấm Dừng. */
-const TAT: Record<string, object> = { led: { value: false, brightness: 1 }, 'arduino-uno': { ledPower: false, led13: false }, esp32: { ledPower: false, led1: false }, 'cam-bien-sang': { ledPower: false, ledDO: false }, servo: { angle: 0 }, 'man-hinh-lcd': { characters: [], backlight: false, font: fontA00, cursor: false, blink: false } };
+const TAT: Record<string, object> = { led: { value: false, brightness: 1 }, 'arduino-uno': { ledPower: false, led13: false }, esp32: { ledPower: false, led1: false }, 'cam-bien-sang': { ledPower: false, ledDO: false }, servo: { angle: 0 }, coi: { hasSignal: false }, 'man-hinh-lcd': { characters: [], backlight: false, font: fontA00, cursor: false, blink: false } };
 
 /** Chữ tự vẽ của LCD nằm ở 8 ô đầu bảng chữ (lặp lại ở 8 ô kế). Dữ liệu của chip viết bit trái trước, hình vẽ cần bit phải trước. */
 function choLcd({ cg, ...t }: Record<string, unknown>) {

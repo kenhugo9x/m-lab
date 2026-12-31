@@ -94,7 +94,7 @@ describe('Báo lỗi dễ hiểu, đúng dòng', () => {
     ['#include <Stepper.h>' + V, /^1: M-Lab chưa mô phỏng thư viện Stepper.h/], ['#include <ESP32Servo.h>' + V, /chỉ dùng được với ESP32/], ['Servo s;' + V, /#include <Servo.h>/],
     ['const int A = 1;\nvoid setup() {\n  A = 2;\n}\nvoid loop() {}', /^3: “A” là hằng số/],
     ['void setup() { delay(); }\nvoid loop() {}', /^1: delay\(\) cần 1 giá trị trong ngoặc, bạn đang đưa 0/],
-    ['void setup() { tone(8, 440); }\nvoid loop() {}', /^1: M-Lab chưa mô phỏng tone/],
+    ['void setup() { tone(8, NOTE_A4); }\nvoid loop() {}', /^1: .*pitches.h/],
     ['void setup() { Serial.printl("a"); }\nvoid loop() {}', /^1: M-Lab chưa có lệnh Serial.printl\(\)\. Có phải bạn muốn viết “print/],
     ['void setup() { int x = "a"; }\nvoid loop() {}', /Không gán được chuỗi chữ cho kiểu số/],
     ['void setup() { String s = 5; }\nvoid loop() {}', /String\(…\)/],

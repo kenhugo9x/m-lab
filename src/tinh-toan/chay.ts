@@ -4,6 +4,7 @@ import { LoiMa, bienDich, chayMa } from '../khoi-lenh/cpp/chay-ma';
 import { canMa, maArduino } from '../khoi-lenh/ma-arduino';
 import { ROUTER, Song, type SongHien, type TraLoi } from './song';
 import { sangByte, tuByte } from '../khoi-lenh/cpp/gia-tri';
+import { COI, hzPwm } from './coi';
 import { LCD_DU, Lcd, type LcdHien } from './lcd';
 import { SERVO_DU, buocServo, gocTuXung, xungServo, type TrangThaiServo } from './servo';
 import { kiemTra, type ThongDiep } from './kiem-tra';
@@ -26,7 +27,9 @@ interface Bo { id: string; loai: string; cd: CheDo; ct: BanThietKe['linhKien'][n
   /** Dòng đang in dở trên màn hình */
   dongDo: { bo: string; chu: string } | null; byte: string;
   /** Xung cao vừa phát trên từng chân: lúc lên, lúc xuống */
-  xung: Record<string, { len: number; xuong: number }> }
+  xung: Record<string, { len: number; xuong: number; ky?: number }>;
+  /** Các tiếng tone() đã gọi: từ lúc nào tới lúc nào */
+  tieng: { chan: string; hz: number; tu: number; den: number }[] }
 
 /** Cảm biến PIR HC-SR501: mất chừng này giây để ổn định sau khi có điện, và nghỉ sau mỗi lần báo. */
 const PIR_ON_DINH: Record<string, number> = { that: 60, ngan: 5 };
@@ -56,7 +59,7 @@ export class MayChay {
   constructor(ban: BanThietKe, private tinh: BoTinh) {
     this.ban = ban;
     this.mach = chuanBi(ban);
-    this.bo = ban.linhKien.filter((l) => VI_DIEU_KHIEN[l.loai]).map((l, i) => ({ id: l.id, loai: l.loai, ct: l.chuongTrinh, song: new Song(i), ma: l.chuongTrinh?.dung === 'ma' ? l.chuongTrinh.ma ?? '' : l.chuongTrinh && canMa(l.chuongTrinh) ? maArduino(l.chuongTrinh, l.loai) : null, cd: cheDoChan(l.chuongTrinh), may: null, tra: 0, luc: 0, hong: '', batDau: 0, den: { serial: '', bt: '' }, dongDo: null, byte: '', xung: {} }));
+    this.bo = ban.linhKien.filter((l) => VI_DIEU_KHIEN[l.loai]).map((l, i) => ({ id: l.id, loai: l.loai, ct: l.chuongTrinh, song: new Song(i), ma: l.chuongTrinh?.dung === 'ma' ? l.chuongTrinh.ma ?? '' : l.chuongTrinh && canMa(l.chuongTrinh) ? maArduino(l.chuongTrinh, l.loai) : null, cd: cheDoChan(l.chuongTrinh), may: null, tra: 0, luc: 0, hong: '', batDau: 0, den: { serial: '', bt: '' }, dongDo: null, byte: '', xung: {}, tieng: [] }));
   }
   /** Cầu chì vừa được thay: quên việc nó đã đứt, kể cả khi đang tính dở */
   private thay = new Set<string>();
@@ -216,6 +219,7 @@ export class MayChay {
       if (l.loai === 'cam-bien-nhiet') moi[l.id] = dang(l.id) ? TIEU_THU.dhtDo : TIEU_THU.dht;
       else if (l.loai === 'cam-bien-khoang-cach') moi[l.id] = dang(l.id) ? TIEU_THU.sr04Do : TIEU_THU.sr04;
       else if (l.loai === 'man-hinh-lcd') moi[l.id] = this.lcd[l.id]?.den ?? true ? TIEU_THU.lcdDen : TIEU_THU.lcd;
+      else if (l.loai === 'coi') moi[l.id] = Math.min(this.coi[l.id] || 0, 400); // trên 400 Hz dòng vẫn rất nhỏ, khỏi tính lại mỗi nốt
       else if (l.loai === 'servo') moi[l.id] = dang(l.id) ? TIEU_THU.servoQuay : TIEU_THU.servo;
     }
     for (const b of this.bo) { const c = this.gpio[b.id]?.D13; moi[b.id] = b.loai === 'esp32' ? b.song.dongDung(t) : TIEU_THU.uno + (c?.ra ? c.muc * TIEU_THU.denL : 0); }
@@ -236,7 +240,7 @@ export class MayChay {
       for (const b of this.bo) {
         const chay = kq.bat[b.id] && !b.hong && !!b.ct;
         if (chay && !b.may) {
-          b.tra = 0; b.luc = b.batDau = this.thoiGian; b.den = { serial: '', bt: '' }; b.dongDo = null; b.byte = ''; b.xung = {}; doi = true;
+          b.tra = 0; b.luc = b.batDau = this.thoiGian; b.den = { serial: '', bt: '' }; b.dongDo = null; b.byte = ''; b.xung = {}; b.tieng = []; doi = true;
           b.song.tat(); b.song = new Song(this.bo.indexOf(b));
           if (b.ma !== null) {
             const { ct, loi } = bienDich(b.ma, b.loai);
@@ -372,6 +376,49 @@ export class MayChay {
     return thay(l ? Number(l.thongSo[h.hoi === 'am' ? 'doAm' : 'nhietDo']) : null, `${this.ten(b.id)} không đọc được DHT22`, `Chương trình đọc DHT22 ở chân ${h.chan}, nhưng không có cảm biến nào nối chân SDA vào đó và có đủ điện.`);
   }
 
+  private async datMuc(b: Bo, chan: string, muc: number, hz?: number) {
+    const cu = this.gpio[b.id][chan];
+    if (cu?.ra && cu.muc === muc && cu.hz === hz) return;
+    await this.tienTu(b.luc, true);
+    // Đang phát tiếng mà chỉ đổi nốt thì mạch không đổi, không cần tính lại
+    if (!(cu?.ra && cu.muc === muc && cu.hz && hz && hz > 400 && cu.hz > 400)) this.ban_doi = true;
+    this.gpio = { ...this.gpio, [b.id]: { ...this.gpio[b.id], [chan]: { ra: true, muc, ...(hz && { hz }) } } };
+  }
+  /** Đặt chân theo tiếng tone() đang phát ở thời điểm này */
+  private async xemTieng(b: Bo, t: number) {
+    if (!b.tieng.length || !b.may) return;
+    const x = b.tieng.find((y) => t >= y.tu && t < y.den), chan = b.tieng[b.tieng.length - 1].chan;
+    if (!x && b.tieng.some((y) => y.tu > t)) return;
+    await this.datMuc(b, chan, x?.hz ? 0.5 : 0, x?.hz || undefined);
+    if (!x || !x.hz) b.tieng = b.tieng.filter((y) => y.den > t && y.hz);
+  }
+  /** Tần số từng còi đang kêu, 0 là im */
+  coi: Record<string, number> = {};
+  /** Chân đã đo thấy có xung tới còi, để nốt sau kêu ngay không chờ tính lại mạch */
+  private coiNoi: Record<string, string> = {};
+  private coiCho: Record<string, number> = {};
+  private xemCoi() {
+    for (const l of this.ban.linhKien) {
+      if (l.loai !== 'coi') continue;
+      const m = this.mach.mang, s = this.kq.lk[l.id], chuDong = l.thongSo.kieu === 'chu-dong';
+      const doi = (c: string) => this.kq.apMax[`${l.id}/${c}`] - this.kq.apMin[`${l.id}/${c}`], bien = Math.abs(doi('duong') - doi('am'));
+      const noi = (b: Bo, c: string) => m.cungDiem([b.id, c], [l.id, 'duong']) || m.cungDiem([b.id, c], [l.id, 'am']);
+      const nhanh = this.bo.flatMap((b) => Object.entries(this.gpio[b.id] ?? {}).flatMap(([c, g]) => (g.ra && g.muc > 0 && g.muc < 1 ? [{ khoa: `${b.id}/${c}`, hz: g.hz ?? hzPwm(b.loai, c), noi: noi(b, c) }] : [])));
+      const x = nhanh.find((y) => y.noi) ?? (nhanh.length === 1 ? nhanh[0] : undefined);
+      if (!this.ban_doi && x) { if (bien > 1.5) this.coiNoi[l.id] = x.khoa; else delete this.coiNoi[l.id]; }
+      let hz = x && this.coiNoi[l.id] === x.khoa ? x.hz : 0;
+      // Chương trình tự bật tắt chân bằng digitalWrite thật nhanh
+      if (!x && !chuDong) for (const b of this.bo) for (const [c, y] of Object.entries(b.xung)) if (y.ky && y.ky < 50 && this.thoiGian - y.len < 60 && noi(b, c)) hz = Math.round(1000 / y.ky);
+      if (!hz && !x && chuDong && s.u >= COI.uKeu) hz = COI.hz;
+      if (hz < 20 || hz > 20_000) hz = 0;
+      this.coiCho[l.id] = !chuDong && !hz && !x && Math.abs(s.u) > 2 ? (this.coiCho[l.id] ?? this.thoiGian) : NaN;
+      if (Number.isNaN(this.coiCho[l.id])) delete this.coiCho[l.id];
+      const bao: ThongDiep | null = this.thoiGian - (this.coiCho[l.id] ?? Infinity) > 300 ? { muc: 'canh-bao', lk: l.id, tieuDe: `${l.ten} có điện mà không kêu`, chiTiet: 'Còi thụ động chỉ kêu khi chân bật tắt thật nhanh. Hãy dùng khối “còi phát nốt” hoặc lệnh tone(). Nếu muốn cứ có điện là kêu, hãy chọn loại chủ động ở phần Thông số.' } : null;
+      if (!!bao !== !!this.baoServo[l.id]) { this.baoServo[l.id] = bao; this.soat(); this.lan++; }
+      if (this.coi[l.id] !== hz) { this.coi = { ...this.coi, [l.id]: hz }; this.lan++; }
+    }
+  }
+
   private async chayBo(b: Bo) {
     const toiDa = b.ma !== null ? TOI_DA_CAU : TOI_DA_LENH;
     for (let dem = 0; b.may && b.luc <= this.thoiGian; ) {
@@ -384,9 +431,14 @@ export class MayChay {
       else if ('in' in l) this.manHinh = [...this.manHinh.slice(-99), { bo: this.ten(b.id), chu: l.in }];
       else if ('ghi' in l) {
         const cu = this.gpio[b.id][l.ghi];
-        if (l.muc === 1 && !(cu?.ra && cu.muc === 1)) b.xung[l.ghi] = { len: b.luc, xuong: 1e18 };
+        if (l.muc === 1 && !(cu?.ra && cu.muc === 1)) b.xung[l.ghi] = { len: b.luc, xuong: 1e18, ...(b.xung[l.ghi] && { ky: b.luc - b.xung[l.ghi].len }) };
         else if (l.muc === 0 && b.xung[l.ghi]?.xuong === 1e18) b.xung[l.ghi].xuong = b.luc;
-        if (!cu?.ra || cu.muc !== l.muc || cu.hz !== l.hz) { await this.tienTu(b.luc, true); this.gpio = { ...this.gpio, [b.id]: { ...this.gpio[b.id], [l.ghi]: { ra: true, muc: l.muc, ...(l.hz && { hz: l.hz }) } } }; this.ban_doi = true; }
+        b.tieng = b.tieng.filter((x) => x.chan !== l.ghi);
+        await this.datMuc(b, l.ghi, l.muc, l.hz);
+      } else if ('tone' in l) {
+        const cuoi = b.tieng[b.tieng.length - 1], tu = l.noi && l.hz && cuoi && cuoi.den < 1e17 ? Math.max(b.luc, cuoi.den) : b.luc;
+        b.tieng = [...(l.noi && l.hz ? b.tieng.filter((x) => x.den > b.luc).map((x) => ({ ...x, den: Math.min(x.den, tu) })) : []), { chan: l.tone, hz: l.hz, tu, den: l.ms ? tu + l.ms : 1e18 }];
+        await this.xemTieng(b, b.luc);
       } else if ('cheDo' in l) {
         await this.tienTu(b.luc, true);
         this.gpio = { ...this.gpio, [b.id]: { ...this.gpio[b.id], [l.cheDo]: l.kieu === 'ra' ? { ra: true, muc: l.muc } : { ra: false, keoLen: l.kieu === 'keo', keoXuong: l.kieu === 'keo-xuong' } } }; this.ban_doi = true;
@@ -400,8 +452,8 @@ export class MayChay {
     this.troi(ms / 1000);
     const cu = this.baoCamBien.size, giu = this.giuLoi.size;
     for (const [k, x] of this.giuLoi) if (this.thoiGian - x.luc > 1500 && this.lanTinh > x.luc) this.giuLoi.delete(k);
-    for (const b of this.bo) await this.chayBo(b);
-    this.xemSong(); this.xemLcd(); this.xemTieuThu();
+    for (const b of this.bo) { await this.chayBo(b); await this.xemTieng(b, this.thoiGian); }
+    this.xemSong(); this.xemLcd(); this.xemCoi(); this.xemTieuThu();
     await this.tienTu(this.thoiGian);
     if (this.ban_doi && this.thoiGian - this.lanTinh >= NGHI_TINH) await this.giai();
     else if (cu !== this.baoCamBien.size || giu !== this.giuLoi.size) { this.soat(); this.lan++; }

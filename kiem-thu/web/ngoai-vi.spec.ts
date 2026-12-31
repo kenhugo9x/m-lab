@@ -38,3 +38,18 @@ test('LCD: chữ tự vẽ đúng chiều, tắt rồi chạy lại không lẫn
   // Hàng đầu của hình chỉ có chấm bên trái, hàng cuối chỉ có chấm bên phải
   const d = await page.locator('[data-id="l1"] wokwi-lcd1602').evaluate((e: any) => e.shadowRoot.querySelectorAll('path')[1].getAttribute('d') as string); expect(d.startsWith('M 0.00 0.00h')).toBe(true); expect(d).toContain('M 2.40 4.90h');
 });
+test('mẫu còi: phát đúng nốt ra loa, bấm còi để tắt tiếng, dừng thì im', async ({ page }) => {
+  // Ghi lại mọi tần số được gửi ra bộ âm thanh của trình duyệt
+  await page.addInitScript(() => {
+    const w = window as any; w.loa = []; w.dangKeu = 0;
+    const tao = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () { const o = tao.call(this); const bat = o.start.bind(o), tat = o.stop.bind(o); o.start = () => { w.loa.push(Math.round(o.frequency.value)); w.dangKeu++; bat(); }; o.stop = (t?: number) => { w.dangKeu--; tat(t); }; const doi = o.frequency.setValueAtTime.bind(o.frequency); o.frequency.setValueAtTime = (v: number, t: number) => { w.loa.push(Math.round(v)); return doi(v, t); }; return o; };
+  });
+  await moMau(page, 'Còi phát bản nhạc'); await chay(page);
+  await expect(nhan(page, 'bz1')).toHaveText('kêu 262 Hz (Đô)'); await anh(page, 'coi'); expect(await thuoc(page, 'bz1', 'wokwi-buzzer', 'hasSignal')).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).loa.filter((x: number, i: number, d: number[]) => x !== d[i - 1]).slice(0, 7)), { timeout: 15_000 }).toEqual([262, 294, 330, 262, 294, 330, 262]);
+  await page.getByRole('button', { name: 'Tắt hoặc bật tiếng BZ1 ở loa' }).click(); await expect(nhan(page, 'bz1')).toContainText('đã tắt loa'); const n = await page.evaluate(() => (window as any).loa.length);
+  await page.waitForTimeout(900); expect(await page.evaluate(() => [(window as any).loa.length, (window as any).dangKeu])).toEqual([n, 0]);
+  await page.getByRole('button', { name: 'Tắt hoặc bật tiếng BZ1 ở loa' }).click(); await expect.poll(() => page.evaluate(() => (window as any).loa.length), { timeout: 8000 }).toBeGreaterThan(n);
+  await page.locator('.nut-chay').click(); expect(await page.evaluate(() => (window as any).dangKeu)).toBe(0);
+});

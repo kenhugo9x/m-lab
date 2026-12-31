@@ -7,6 +7,7 @@ const so = (NUM: number) => ({ shadow: { type: 'math_number', fields: { NUM } } 
 const noi = (...ds: Khoi[]): { block: Khoi } => ({ block: ds.reduceRight((sau, k) => (sau ? { ...k, next: { block: sau } } : k), undefined as unknown as Khoi) });
 const ghi = (CHAN: string, MUC: 'BAT' | 'TAT'): Khoi => ({ type: 'ml_ghi', fields: { CHAN, MUC } });
 const cho = (s: number): Khoi => ({ type: 'ml_cho', inputs: { S: so(s) } });
+const not = (CHAN: string, hz: number, s: number): Khoi => ({ type: 'ml_coi_not', fields: { CHAN, NOT: String(hz) }, inputs: { S: so(s) } });
 const servo = (CHAN: string, v: number): Khoi => ({ type: 'ml_servo', fields: { CHAN }, inputs: { V: so(v) } });
 const chuongTrinh = (...lap: Khoi[]): ChuongTrinh => ({ blocks: { languageVersion: 0, blocks: [{ type: 'ml_chinh', x: 20, y: 20, inputs: { LAP: noi(...lap) } }] } });
 const chuongTrinhDau = (dau: Khoi[], ...lap: Khoi[]): ChuongTrinh => { const c = chuongTrinh(...lap); c.blocks!.blocks![0].inputs!.DAU = noi(...dau); return c; };
@@ -110,6 +111,13 @@ export const BAI_MAU: { ten: string; moTa: string; tao(): BanThietKe }[] = [
       ['LCD1', 'man-hinh-lcd', 60, 290], ['DHT1', 'cam-bien-nhiet', 320, 90],
     ], ['lcd1', 'gnd', 'u1', 'GND2', DEN], ['lcd1', 'vcc', 'u1', '5V', DO], ['lcd1', 'sda', 'u1', 'A4', XANH], ['lcd1', 'scl', 'u1', 'A5', CAM],
     ['dht1', 'vcc', 'u1', '3V3', DO], ['dht1', 'gnd', 'u1', 'GND3', DEN], ['dht1', 'sda', 'u1', 'D4', XANH]),
+  },
+  {
+    ten: 'Mẫu: Còi phát bản nhạc', moTa: 'Arduino phát bài “Kìa con bướm vàng” ra loa của máy. Bấm vào còi để tắt tiếng.',
+    tao: () => ban([
+      ['U1', 'arduino-uno', 0, 180, {}, chuongTrinh(...[[262, 294, 330, 262], [262, 294, 330, 262], [330, 349, 392], [330, 349, 392]].flatMap((cau) => cau.map((n, i) => not('D8', n, cau.length === 3 && i === 2 ? 0.8 : 0.4))), cho(1))],
+      ['BZ1', 'coi', 130, 10],
+    ], ['bz1', 'duong', 'u1', 'D8', CAM], ['bz1', 'am', 'u1', 'GND1', DEN]),
   },
   {
     ten: 'Mẫu: Bật đèn bằng điện thoại qua WiFi', moTa: 'ESP32 nối WiFi ảo và mở một trang web có hai nút. Bấm Chạy rồi mở bảng Kết quả để dùng điện thoại ảo.',

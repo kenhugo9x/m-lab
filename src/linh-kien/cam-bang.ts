@@ -2,7 +2,7 @@ import type { NutLK } from '../kieu';
 import { SO_COT, kichThuoc, timLinhKien, toaDoLo, viTriChan } from './danh-muc';
 
 /** Những món có chân kim loại cắm được vào lỗ breadboard. */
-export const CAM_DUOC = new Set(['on-ap', 'dien-tro', 'tu-dien', 'diode', 'led', 'cong-tac', 'nut-nhan', 'cau-chi', 'cam-bien-nhiet', 'cam-bien-sang', 'cam-bien-khoang-cach', 'cam-bien-chuyen-dong']);
+export const CAM_DUOC = new Set(['on-ap', 'dien-tro', 'tu-dien', 'diode', 'led', 'cong-tac', 'nut-nhan', 'cau-chi', 'cam-bien-nhiet', 'cam-bien-sang', 'cam-bien-khoang-cach', 'cam-bien-chuyen-dong', 'coi']);
 const HANG = 'abcdefghij', B = 14;
 type Diem = { x: number; y: number };
 

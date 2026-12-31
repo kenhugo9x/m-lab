@@ -4,7 +4,7 @@ import type { NutLK } from '../kieu';
 import { viTriLo } from '../linh-kien/cam-bang';
 import { kichThuoc, timLinhKien, viTriChan } from '../linh-kien/danh-muc';
 import { HinhLinhKien } from '../linh-kien/hinh';
-import { bamChan, dungMay, giuNut, hienThi, type HienThi } from '../mo-phong';
+import { bamChan, dungMay, giuNut, hienThi, tatTieng, type HienThi } from '../mo-phong';
 import { dungKho } from '../trang-thai';
 
 const huong = (x: number, y: number, r: number, c: number) => {
@@ -33,6 +33,8 @@ export const NutLinhKien = memo(({ id, data, selected, dragging, positionAbsolut
   } : data.loai === 'cam-bien-chuyen-dong' ? {
     role: 'switch', 'aria-checked': data.thongSo.chuyenDong === 'co', 'aria-label': `Giả làm người đi qua ${data.ten}`,
     onClick: () => dungKho.getState().chinhNhanh(id, { chuyenDong: data.thongSo.chuyenDong === 'co' ? 'khong' : 'co' }),
+  } : data.loai === 'coi' ? {
+    role: 'button', 'aria-label': `Tắt hoặc bật tiếng ${data.ten} ở loa`, onClick: () => tatTieng(id),
   } : data.loai === 'cau-chi' && data.thongSo.trangThai === 'dut' ? {
     role: 'button', 'aria-label': `Thay ${data.ten} mới`, onClick: () => dungKho.getState().suaNut(id, { thongSo: { trangThai: 'tot' } }),
   } : {};

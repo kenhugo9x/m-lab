@@ -233,6 +233,13 @@ export const DANH_MUC: LinhKien[] = [
       { id: 'dong', ten: 'Dòng khi đang quay', kieu: 'so', macDinh: 200, donVi: 'mA', min: 1, max: 20_000, giaiThich: 'Xem trên trang bán hàng. Lúc vừa khởi động, dòng thật có thể lớn gấp nhiều lần.' }],
   },
   {
+    loai: 'coi', ten: 'Còi (buzzer)', kyHieu: 'BZ', nhom: 'Linh kiện cơ bản', mucDo: 'dieu-khien', rong: 105, cao: 118,
+    moTa: 'Phát ra tiếng. Loại thụ động phát được nhiều nốt nhạc theo chương trình. Loại chủ động cứ có điện là kêu một tiếng.',
+    luuY: 'Khi đang chạy, tiếng phát ra loa của máy. Bấm vào còi để tắt hoặc bật tiếng. Hai loại còi nhìn rất giống nhau, khi mua hãy hỏi rõ.',
+    chan: phong(1.4, [c('am', 'Chân âm (−)', 27, 84, 'am'), c('duong', 'Chân dương (+)', 37, 84, 'duong')]),
+    thongSo: [{ id: 'kieu', ten: 'Loại', kieu: 'chon', macDinh: 'thu-dong', luaChon: [['thu-dong', 'Thụ động: phát nốt nhạc'], ['chu-dong', 'Chủ động: có điện là kêu']] }],
+  },
+  {
     loai: 'servo', ten: 'Động cơ servo SG90', kyHieu: 'SV', nhom: 'Động cơ', mucDo: 'dieu-khien', rong: 204, cao: 143.4,
     moTa: 'Động cơ quay tới đúng góc được yêu cầu rồi giữ yên ở đó, từ 0 đến 180 độ. Hay dùng làm tay robot, cửa tự động, thanh chắn.',
     luuY: 'Dây nâu là GND, dây đỏ là nguồn 5 V, dây cam nhận lệnh. Một servo nhỏ lấy điện từ chân 5V của Arduino để thử thì được; nhiều servo hoặc kéo nặng thì cần nguồn 5 V riêng, và nối chung GND với bo mạch. Servo thật có thể lệch vài độ.',

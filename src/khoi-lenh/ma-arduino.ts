@@ -5,8 +5,8 @@ import { cheDoChan, chuoi, moiKhoi, oCon as con, thanChuongTrinh } from './thong
 
 const CAM = new Set('int float if else for while do return void setup loop delay random pow max min dht cach true false new delete class this switch case break default char long short bool double const static map abs round sq sin cos tan log exp'.split(' '));
 
-/** Chương trình khối có dùng WiFi, Bluetooth, servo, LCD thì được chạy qua mã C++ tạo ra từ nó, để giống hệt trên bo thật. */
-export const canMa = (ct?: ChuongTrinh) => [...moiKhoi(thanChuongTrinh(ct))].some((k) => /^ml_(wifi|web|bt|servo|lcd)/.test(k.type));
+/** Chương trình khối có dùng WiFi, Bluetooth, servo, LCD, còi thì được chạy qua mã C++ tạo ra từ nó, để giống hệt trên bo thật. */
+export const canMa = (ct?: ChuongTrinh) => [...moiKhoi(thanChuongTrinh(ct))].some((k) => /^ml_(wifi|web|bt|servo|lcd|coi)/.test(k.type));
 const html = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** Đổi khối lệnh sang mã C++ cho Arduino IDE, cùng ý nghĩa với phần mô phỏng. */
@@ -65,6 +65,7 @@ export function maArduino(ct: ChuongTrinh | undefined, bo: string): string {
       case 'ml_lcd_chu': return `${l}ghiLcd(${f.DONG}, ${chuLcd(f.CHU)});\n`;
       case 'ml_lcd_so': return `${l}ghiLcd(${f.DONG}, String(${chuLcd(`${f.CHU} `)}) + soGon(${a('V')}));\n`;
       case 'ml_lcd_xoa': return `${l}lcd.clear();\n`;
+      case 'ml_coi_not': case 'ml_coi_hz': { const h = hang('S'); return `${l}phatTieng(${soChan(f.CHAN)}, ${k.type === 'ml_coi_not' ? f.NOT : `(int)${a('HZ')}`}, ${h !== null ? Math.round(Math.max(0, h) * 1000) : `(unsigned long)fmax(0.0, ${a('S')} * 1000.0)`});\n`; }
       case 'ml_in': return `${l}Serial.println(${chu(f.CHU)});\n`;
       case 'ml_in_so': return `${l}Serial.print(${chu(`${f.CHU} `)});\n${l}Serial.println(${a('V')});\n`;
       case 'ml_wifi_noi': return `${l}noiWiFi(${chu(f.TEN)}, ${chu(f.MK)});\n`;
@@ -112,6 +113,7 @@ ${tatCa.some((k) => k.type === 'ml_lcd_so') ? '\n// Số tròn thì không ghi p
 void guiTrang() {\n  mayChu.send(200, "text/html; charset=utf-8", TRANG);\n}\n${nutWeb.length ? `\nvoid nhanBam() {\n  int n = mayChu.arg("n").toInt();\n  if (n >= 0 && n < ${nutWeb.length}) nutWeb[n] = true;\n  mayChu.send(200, "text/plain", "ok");\n}\n\n// Đúng một lần cho mỗi lần bấm\nbool vuaBam(int n) {\n  bool b = nutWeb[n];\n  nutWeb[n] = false;\n  return b;\n}\n` : ''}${soWeb.length ? `\nvoid guiSo() {\n  String s = "";\n  for (int n = 0; n < ${soWeb.length}; n++) s += String(soWeb[n]) + "\\n";\n  mayChu.send(200, "text/plain", s);\n}\n` : ''}
 // Chờ mà vẫn trả lời điện thoại\nvoid choWeb(unsigned long ms) {\n  unsigned long t = millis();\n  do {\n    mayChu.handleClient();\n    delay(2);\n  } while (millis() - t < ms);\n}\n`);
   }
+  if (tatCa.some((k) => k.type.startsWith('ml_coi'))) { const nghi = coWeb ? 'choWeb' : 'delay'; phan.push(`// Phát tiếng rồi nghỉ một chút để hai nốt giống nhau không dính liền\nvoid phatTieng(int chan, int hz, unsigned long ms) {\n  if (hz > 0) tone(chan, hz);\n  ${nghi}(ms * 9 / 10);\n  noTone(chan);\n  ${nghi}(ms / 10);\n}\n`); }
   const co = (t: string) => tatCa.some((k) => k.type === t), moMay = coWeb ? '  mayChu.begin();\n' : '';
   if (co('ml_wifi_noi')) phan.push(`void noiWiFi(const char* ten, const char* matKhau) {\n  if (WiFi.status() == WL_CONNECTED) return;\n  WiFi.begin(ten, matKhau);\n  unsigned long t = millis();\n  while (WiFi.status() != WL_CONNECTED && millis() - t < 15000) delay(200);\n  if (WiFi.status() == WL_CONNECTED) {\n    Serial.print("Đã nối WiFi, địa chỉ http://");\n    Serial.println(WiFi.localIP());\n  } else {\n    Serial.println("Không nối được WiFi, hãy xem lại tên và mật khẩu");\n  }\n${moMay}}\n`);
   if (co('ml_wifi_phat')) phan.push(`void phatWiFi(const char* ten, const char* matKhau) {\n  static bool daPhat = false;\n  if (daPhat) return;\n  daPhat = true;\n  WiFi.softAP(ten, matKhau);\n  Serial.print("Đang phát WiFi, địa chỉ http://");\n  Serial.println(WiFi.softAPIP());\n${moMay}}\n`);

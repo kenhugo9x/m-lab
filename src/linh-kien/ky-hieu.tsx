@@ -26,7 +26,7 @@ const HINH: Record<string, ReactNode> = {
   'cau-chi': <><rect x="24" y="19" width="48" height="18" /><path d="M4 28h88" /></>,
   breadboard: <>{[12, 22, 34, 44].map((y) => [16, 32, 48, 64, 80].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="2" />))}<path d="M16 12v10M32 12v10M48 12v10M64 12v10M80 12v10M16 34v10M32 34v10M48 34v10M64 34v10M80 34v10" /></>,
   'dau-noi': <><path d="M4 18h28M40 18h52M4 40h28M40 40h52" /><circle cx="36" cy="18" r="4" /><circle cx="36" cy="40" r="4" /></>,
-  'arduino-uno': khoi('Uno'), esp32: khoi('ESP32'), l298n: khoi('L298N'), servo: khoi('SERVO'), 'man-hinh-lcd': khoi('LCD'),
+  'arduino-uno': khoi('Uno'), esp32: khoi('ESP32'), l298n: khoi('L298N'), servo: khoi('SERVO'), coi: <><path d="M4 20h30M4 40h30" /><path d="M34 10v40M34 10a20 20 0 0 1 0 40" /></>, 'man-hinh-lcd': khoi('LCD'),
   'cam-bien-nhiet': khoi('DHT22'), 'cam-bien-khoang-cach': khoi('HC-SR04'), 'cam-bien-chuyen-dong': khoi('PIR'),
   'cam-bien-sang': <><path d="M4 32h20M72 32h20" /><rect x="24" y="23" width="48" height="18" /><path d="M28 4l9 12M37 16l-6-2M37 16l0-6M42 4l9 12M51 16l-6-2M51 16l0-6" /></>,
   'von-ke': <><path d="M4 28h26M66 28h26" /><circle cx="48" cy="28" r="18" /><Chu x={48} y={34} co={17}>V</Chu></>,

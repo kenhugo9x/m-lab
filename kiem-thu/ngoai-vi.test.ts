@@ -125,3 +125,45 @@ describe('Màn hình LCD I2C', () => {
     const c = maArduino({ blocks: { blocks: [{ type: 'ml_chinh', inputs: { DAU: { block: { type: 'ml_lcd_chu', fields: { DONG: '1', CHU: 'Độ ẩm 28 °C' } } } } }] } }, 'arduino-uno'); expect(c).toContain('ghiLcd(1, "Do am 28 \\xDF" "C");');
   });
 });
+
+describe('Còi và tone', () => {
+  const NOI = ['U.D8 B.duong', 'B.am U.GND1'];
+  const may = (setup: string, loop = '', ts = {}, noi = NOI, bo = 'arduino-uno', them: LK[] = [], dau = '') => new MayChay(ban([['U', bo, {}, `${dau}\nvoid setup() { ${setup} }\nvoid loop() { ${loop} }`], ['B', 'coi', ts], ...them], ...noi), tinh);
+  /** Ghi lại [tần số, số ms] của từng tiếng */
+  const nghe = async (m: MayChay, ms: number, id = 'B') => { const ds: [number, number][] = []; for (let t = 0; t < ms; t += 10) { await m.buoc(10); const hz = m.coi[id]; if (ds.length && ds[ds.length - 1][0] === hz) ds[ds.length - 1][1] += 10; else ds.push([hz, 10]); } return ds; };
+  it('tone, đổi nốt, hết giờ tự tắt, noTone', async () => {
+    const m = may('tone(8, 440); delay(300); tone(8, 523); delay(200); noTone(8); delay(100); tone(8, 1000, 150);'); await troi(m, 60); const d = (await nghe(m, 1140)).filter(([, t]) => t > 20); d[0][1] += 60;
+    expect(d.map(([hz]) => hz)).toEqual([440, 523, 0, 1000, 0]); [300, 200, 100, 150].forEach((t, i) => expect(Math.abs(d[i][1] - t), `${i}`).toBeLessThanOrEqual(50)); expect(m.bao).toEqual([]);
+  });
+  it('Uno: đang kêu ở chân này thì tone chân khác không có tác dụng, xong rồi mới được', async () => {
+    const m = may('tone(8, 440, 200); tone(7, 900, 100); delay(300); tone(7, 600, 100);', '', {}, [...NOI, 'U.D7 C.duong', 'C.am U.GND1'], 'arduino-uno', [['C', 'coi']]); const c: number[] = []; for (let i = 0; i < 60; i++) { await m.buoc(10); if (m.coi.C && !c.includes(m.coi.C)) c.push(m.coi.C); } expect(c).toEqual([600]);
+  });
+  it('ESP32: các tiếng có thời gian xếp hàng, phát lần lượt; ledcWriteTone', async () => {
+    const E = ['U.D25 B.duong', 'B.am U.GND1'], m = may('tone(25, 500, 200); tone(25, 700, 200);', '', {}, E, 'esp32'); const d = (await nghe(m, 700)).filter(([, t]) => t > 60); expect(d.map(([h]) => h)).toEqual([500, 700, 0]);
+    const l = may('ledcAttach(25, 2000, 8); ledcWriteTone(25, 880);', '', {}, E, 'esp32'); await troi(l, 200); expect(l.coi.B).toBe(880);
+  });
+  it('còi thụ động: chỉ có điện thì không kêu và được nhắc; bật tắt nhanh bằng digitalWrite, analogWrite thì kêu', async () => {
+    const m = may('pinMode(8, OUTPUT); digitalWrite(8, HIGH);'); await troi(m, 200); expect(m.coi.B).toBe(0); await troi(m, 500); expect(td(m)).toEqual(['B có điện mà không kêu']);
+    const n = may('pinMode(8, OUTPUT);', 'digitalWrite(8, HIGH); delay(1); digitalWrite(8, LOW); delay(1);'); await troi(n, 400); expect(n.coi.B).toBe(500); expect(n.bao).toEqual([]);
+    const p = may('analogWrite(9, 128);', '', {}, ['U.D9 B.duong', 'B.am U.GND1']); await troi(p, 200); expect(p.coi.B).toBe(490);
+  });
+  it('còi chủ động: có điện là kêu, đấu ngược thì báo; dòng lớn hơn còi thụ động nhiều', async () => {
+    const c = (ds: string[], ap = 5) => new MayChay(ban([['P', 'nguon-dc', { dienAp: ap }], ['B', 'coi', { kieu: 'chu-dong' }]], ...ds), tinh), T = ['P.duong B.duong', 'B.am P.am'];
+    const m = c(T); await troi(m, 100); expect(m.coi.B).toBe(2300); expect(m.kq.lk.B.i).toBeCloseTo(0.03, 3); expect(m.bao).toEqual([]);
+    const n = c(['P.duong B.am', 'B.duong P.am']); await troi(n, 100); expect(n.coi.B).toBe(0); expect(td(n)).toContain('B đang được đấu ngược cực');
+    const v = c(T, 12); await troi(v, 100); expect(td(v)).toContain('B nhận điện áp quá cao'); const y = c(T, 1.5); await troi(y, 100); expect(y.coi.B).toBe(0); expect(td(y)).toContain('B không kêu vì thiếu điện');
+    const t = may('tone(8, 440);'); await troi(t, 200); expect(t.kq.lk.B.i).toBeLessThan(1e-4);
+  });
+  it('qua điện trở vẫn kêu; hở dây thì im', async () => {
+    const m = may('tone(8, 440);', '', {}, ['U.D8 R.1', 'R.2 B.duong', 'B.am U.GND1'], 'arduino-uno', [['R', 'dien-tro', { giaTri: 100 }]]); await troi(m, 200); expect(m.coi.B).toBe(440);
+    const h = may('tone(8, 440);', '', {}, ['U.D8 B.duong']); await troi(h, 300); expect(h.coi.B).toBe(0); expect(td(h).join()).toContain('hở');
+  });
+  it('tên nốt trong pitches.h đúng bảng của Arduino', async () => {
+    const m = may('Serial.begin(9600); Serial.print(NOTE_B0); Serial.print(" "); Serial.print(NOTE_C4); Serial.print(" "); Serial.print(NOTE_A4); Serial.print(" "); Serial.print(NOTE_DS8);', '', {}, NOI, 'arduino-uno', [], '#include "pitches.h"'); await troi(m, 60); expect(chu(m)).toEqual(['31 262 440 4978']);
+    expect(bienDich('void setup() { analogWrite(3, 9); tone(8, 9); }\nvoid loop() {}', 'arduino-uno').nhac[0].chu).toContain('chân 3 và 11');
+  });
+  it('bài mẫu phát đúng giai điệu', async () => {
+    const b = mau('Còi'), d = (await nghe(new MayChay(b, tinh), 6700, 'bz1')).filter(([h, t]) => h && t > 100); expect(d.map(([h]) => h)).toEqual([262, 294, 330, 262, 262, 294, 330, 262, 330, 349, 392, 330, 349, 392]); d.forEach(([, t], i) => expect(Math.abs(t - (i === 10 || i === 13 ? 720 : 360)), `${i}`).toBeLessThanOrEqual(i ? 40 : 70)); // tiếng đầu tiên chờ tính mạch xong
+    const ma = maArduino(b.linhKien[0].chuongTrinh, 'arduino-uno'); expect(ma).toContain('phatTieng(8, 262, 400);'); expect(ma).toContain('tone(chan, hz);');
+  });
+});

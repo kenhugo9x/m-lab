@@ -27,7 +27,7 @@ test.afterEach(() => expect(loi).toEqual([]));
 test('thư viện chia đúng nhóm, tìm không dấu', async ({ page }) => {
   await moBang(page, 'Linh kiện');
   await expect(page.locator('.thu-vien h3')).toHaveText(['Nguồn điện', 'Linh kiện cơ bản', 'Bảng mạch', 'Cảm biến', 'Động cơ', 'Màn hình', 'Đồng hồ đo']);
-  await expect(page.locator('[data-loai]')).toHaveCount(30);
+  await expect(page.locator('[data-loai]')).toHaveCount(31);
   await anh(page, 'thu-vien');
   await page.locator('.thu-vien input').fill('cau chi');
   await expect(page.locator('[data-loai="cau-chi"]')).toBeVisible();

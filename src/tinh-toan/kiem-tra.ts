@@ -1,6 +1,7 @@
 import type { BanThietKe } from '../kieu';
 import type { KetQua } from './mach';
 import { giayDut, LED, NGUON, ON_AP, VI_DIEU_KHIEN } from './mach';
+import { COI } from './coi';
 import { LCD_DU } from './lcd';
 import { SERVO_DU } from './servo';
 import { moiNoi, taoMangNoi } from './mang-noi';
@@ -108,6 +109,12 @@ export function kiemTra(ban: BanThietKe, kq: KetQua): ThongDiep[] {
         else for (const e of ban.linhKien) if (e.loai === 'esp32' && noiVao.some((d) => d.some(([lk, c]) => lk === e.id && /^(D|TX|RX)/.test(c) && m.cungDiem([lk, c], [l.id, 'sda'])))) them('goi-y', `${ten} dùng 5 V, ${e.ten} dùng 3,3 V`, 'Nhiều người nối thẳng SDA, SCL như vậy và vẫn chạy. Muốn bền lâu, hãy thêm mạch chuyển mức 5 V sang 3,3 V cho hai dây này.', l.id);
         break;
       }
+      case 'coi':
+        if (t.kieu !== 'chu-dong') { if (Math.max(Math.abs(s.u), Math.abs(uMax('duong', 'am'))) > 30) them('loi', `${ten} nhận điện áp quá cao`, `Còi thụ động đang có ${V(s.u)}, chỉ chịu được khoảng 30 V.`, l.id); }
+        else if (s.u < -1) them('loi', `${ten} đang được đấu ngược cực`, 'Còi chủ động có chân dương và chân âm. Đấu ngược thì không kêu và có thể hỏng. Hãy đổi hai dây.', l.id);
+        else if (s.u > COI.uMax + 0.1) them('loi', `${ten} nhận điện áp quá cao`, `Còi đang có ${V(s.u)}, loại này chỉ dùng 4 đến ${COI.uMax} V.`, l.id);
+        else if (s.u > 0.5 && uMax('duong', 'am') < COI.uTot) them('canh-bao', `${ten} ${s.u >= COI.uKeu ? 'kêu nhỏ' : 'không kêu'} vì thiếu điện`, `Còi đang có ${V(s.u)}, loại này cần 4 đến ${COI.uMax} V.`, l.id);
+        break;
       case 'relay': {
         const v = Math.abs(s.u);
         if (v > 6.5) them('loi', `${ten}: cuộn dây bị quá điện áp`, `Cuộn dây loại 5 V đang nhận ${V(v)}.`, l.id);
