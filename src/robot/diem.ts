@@ -6,6 +6,7 @@ import { timDuong, type KetQuaDi, type KieuDi } from './duong-di';
 import type { BoiCanh } from './giai-diem';
 import { chupTuThe, dichTuThe, dsKhop, tenMoi, xetChuoi } from './dieu-khien';
 import { giayThang } from './doan';
+import { xemKep } from './kep';
 import { bao, dungRobot } from './kho';
 import type { Buoc, Goc, HuongTay, Mon, TuThe, V3 } from './kieu';
 import { SucNang } from './suc-nang';
@@ -13,8 +14,8 @@ import { dungThu } from './thu';
 import { XetDong, type TrangThaiVat } from './xet-dong';
 
 /* Mục “Đi tới điểm”: giữ điểm đang chọn và kết quả tính, không ghi gì vào bài. */
-export interface Diem3 { /** Đang mở: chạm bàn là đặt điểm */ mo: boolean; p: V3 | null; huong: HuongTay; /** Mọi khớp quay đều, hoặc tâm kẹp đi theo đường thẳng */ kieu: KieuDi; /** Đang sửa điểm của tư thế nào */ sua: string; /** Đang kéo điểm: chỉ tính góc khớp, chưa xét an toàn */ keo: boolean; tinh: boolean; kq: KetQuaDi | null; /** Tư thế vẽ mờ */ mo3: Goc | null }
-const TRONG: Diem3 = { mo: false, p: null, huong: 'tu-chon', kieu: 'khop', sua: '', keo: false, tinh: false, kq: null, mo3: null };
+export interface Diem3 { /** Đang mở: chạm bàn là đặt điểm */ mo: boolean; p: V3 | null; huong: HuongTay; /** Mọi khớp quay đều, hoặc tâm kẹp đi theo đường thẳng */ kieu: KieuDi; /** Hộp muốn gắp, khi điểm được đặt bằng cách chạm vào hộp */ hop: string; /** Đang sửa điểm của tư thế nào */ sua: string; /** Đang kéo điểm: chỉ tính góc khớp, chưa xét an toàn */ keo: boolean; tinh: boolean; kq: KetQuaDi | null; /** Tư thế vẽ mờ */ mo3: Goc | null }
+const TRONG: Diem3 = { mo: false, p: null, huong: 'tu-chon', kieu: 'khop', sua: '', hop: '', keo: false, tinh: false, kq: null, mo3: null };
 export const dungDiem = create<Diem3>(() => TRONG);
 const dat = (d: Partial<Diem3>) => dungDiem.setState(d), lay = () => dungDiem.getState();
 /** Chạm mặt bàn thì điểm được đặt cao chừng này, vì tâm kẹp nằm sát bàn thì tay gắp chạm bàn. Đo trên cánh tay 4 đến 6 khớp của M-Lab. */
@@ -30,32 +31,47 @@ export const boDiem = () => bo();
 let luot = 0;
 /** Tính lại từ đầu, chia thành từng đoạn ngắn để điện thoại không khựng. */
 function tinhLai() {
-  const cua = ++luot, { mo, p, huong, kieu } = lay(); if (!mo || !p || dangChay()) return; const { c, dh } = bo();
+  const cua = ++luot, { mo, p, huong, kieu, hop } = lay(); if (!mo || !p || dangChay()) return; const { c, dh } = bo();
   if ('loi' in dh) return dat({ tinh: false, mo3: null, kq: { cach: null, loi: { loai: 'chua-ho-tro', chu: dh.loi }, tam: null, so: 0, an: 0, chang: [], duong: [], nhac: false } });
-  const g = timDuong(c, dh, p, huong, kieu); dat({ tinh: true });
+  const g = timDuong(c, dh, p, huong, kieu, c.xet.mon.find((m) => m.id === hop)); dat({ tinh: true });
   const chay = () => { if (cua !== luot) return; const t = performance.now(); for (;;) { const r = g.next(); if (r.done) return dat({ tinh: false, kq: r.value, mo3: r.value.cach?.goc ?? null }); if (performance.now() - t > 10) break; } setTimeout(chay); };
   chay();
 }
 const han = (p: V3): V3 => [0, 1, 2].map((i) => Math.round(Math.min(HAN, Math.max(i === 2 ? 0 : -HAN, p[i])) * 10) / 10) as V3;
-export function datDiem(p: V3, keo = false) {
-  const q = han(keo ? (p.map(Math.round) as V3) : p); if (dangChay()) return; dat({ p: q, keo });
+export function datDiem(p: V3, keo = false, hop = '') {
+  const q = han(keo ? (p.map(Math.round) as V3) : p); if (dangChay()) return; dat({ p: q, keo, hop });
   if (!keo) return tinhLai();
   // Lúc đang kéo chỉ dò từ tư thế vừa rồi nên theo kịp ngón tay
   luot++; const { c, dh } = bo(); if ('loi' in dh) return; const r = dh.giai(new Vector3(...q), dh.q(lay().mo3 ?? c.goc), lay().huong); dat({ tinh: false, kq: null, mo3: { ...c.goc, ...dh.goc(r.q) } });
 }
 export const thaDiem = () => { const { p } = lay(); if (p) datDiem(p); };
+/** Hộp đang nằm giữa hai ngón, hoặc đang được cầm. */
+export const kepNay = () => { const { c } = bo(); return xemKep(c.xet, c.goc, c.vat); };
+/** Khép ngón để kẹp hộp, hoặc mở ra để thả. */
+export function kepTha() { const k = kepNay(), { p, huong } = lay(); if (k && p && !dangChay()) chayDiem([{ goc: k.den, thang: false }], { p, huong }); }
+/** Xoay hộp nằm trên bàn cho hai cạnh song song với hai ngón. Đổi trong bài, Hoàn tác được. */
+export function xoayHop(id: string, goc: number) {
+  const kho = dungRobot.getState(), t = dungThu.getState(), a = (goc * Math.PI) / 360; if (dangChay()) return; kho.ghiNho();
+  const { [id]: cu, ...cho } = t.vat.cho; kho.datMon(kho.mon.map((m) => (m.id === id ? { ...m, p: cu?.p ?? m.p, q: [0, 0, Math.sin(a), Math.cos(a)] as Mon['q'] } : m)));
+  // Đổi hộp không làm cánh tay quay về góc cũ
+  dungThu.setState({ goc: t.goc, vat: { ...t.vat, cho } });
+}
 /** Chạm một món thì lấy chỗ chạm, riêng hộp thì lấy tâm hộp để hai ngón ôm vào giữa. */
-export function chamDiem(x: number, y: number, z: number, mon: Mon | null, tam: V3) { datDiem((mon?.loai === 'hop-gap' ? [tam[0], tam[1], Math.max(CAO_BAN, tam[2])] : [x, y, Math.max(CAO_BAN, z)]).map(Math.round) as V3); }
+export function chamDiem(x: number, y: number, z: number, mon: Mon | null, tam: V3) {
+  const k = kepNay(), { c, dh } = bo();
+  // Đang cầm hộp thì đặt điểm sao cho đáy hộp vừa chạm mặt được chỉ
+  if (k?.cam && k.hop.id !== mon?.id && !('loi' in dh)) { const day = c.vat.cho[k.hop.id]?.p[2] ?? k.hop.p[2]; return datDiem([Math.round(x), Math.round(y), z + dh.tam(c.goc)[2] - day + 0.2]); }
+  datDiem((mon?.loai === 'hop-gap' ? [tam[0], tam[1], Math.max(CAO_BAN, tam[2])] : [x, y, Math.max(CAO_BAN, z)]).map(Math.round) as V3, false, mon?.loai === 'hop-gap' ? mon.id : ''); }
 export function moDiem() { const { dh, c } = bo(); dungRobot.setState({ chon: [], lap: null }); dat({ mo: true, p: lay().p ?? ('loi' in dh ? [0, 0, 100] : han(dh.tam(c.goc))) }); tinhLai(); }
-export const dongDiem = () => { luot++; dat({ mo: false, sua: '', tinh: false, keo: false, kq: null, mo3: null }); };
+export const dongDiem = () => { luot++; dat({ mo: false, sua: '', hop: '', tinh: false, keo: false, kq: null, mo3: null }); };
 export const datKieu = (kieu: KieuDi) => { dat({ kieu }); tinhLai(); };
 export const datHuong = (huong: HuongTay) => { dat({ huong }); tinhLai(); };
 /** Vì sao chưa đi được, null là đi được. */
 export const chanDi = (s: Diem3) => (s.keo || s.tinh || !s.kq ? 'Đang tính…' : s.kq.loi ? s.kq.loi.chu : null);
-export function diToiDiem() { const s = lay(); if (chanDi(s) || dangChay()) return; chayDiem(s.kq!.chang, { p: s.p!, huong: s.huong }); }
+export function diToiDiem() { const s = lay(); if (chanDi(s) || dangChay()) return; if (s.hop) dat({ p: han(s.kq!.tam!) }); chayDiem(s.kq!.chang, { p: s.p!, huong: s.huong }); }
 
 /** Mở lại điểm của một tư thế đã lưu để chỉnh hoặc tính lại. */
-export function suaDiem(t: TuThe) { if (!t.diem || dangChay()) return; moDiem(); dat({ p: t.diem.p, huong: t.diem.huong, sua: t.id }); tinhLai(); }
+export function suaDiem(t: TuThe) { if (!t.diem || dangChay()) return; moDiem(); dat({ hop: '', p: t.diem.p, huong: t.diem.huong, sua: t.id }); tinhLai(); }
 /** Tư thế có điểm mà robot nay không còn đưa tâm kẹp tới đúng điểm đó: hình dạng cánh tay hoặc chỗ đặt robot đã đổi. */
 export function canTinhLai(mon: Mon[], ds: TuThe[]): Set<string> {
   const co = ds.filter((t) => t.diem); if (!co.length) return new Set(); const xet = new XetDong(mon), dh = DongHoc.tao(xet);
@@ -63,11 +79,11 @@ export function canTinhLai(mon: Mon[], ds: TuThe[]): Set<string> {
 }
 /** Lưu tư thế đích, kèm điểm. Có `chuoi` thì thêm cả các chặng nhấc tay và nối vào cuối chuỗi động tác. */
 export function luuDiem(ten: string, chuoi = false) {
-  const { p, huong, kq, sua } = lay(), { mon, dk, datDk } = dungRobot.getState(), ds = dsKhop(mon); if (!p || !kq?.cach || kq.loi || dangChay()) return;
-  const cu = !chuoi && dk.tuThe.find((t) => t.id === sua), goc = chupTuThe(ds, kq.cach.goc), diem = { p, huong };
+  const { p, huong, kq, sua, hop } = lay(), { mon, dk, datDk } = dungRobot.getState(), ds = dsKhop(mon); if (!p || !kq?.cach || kq.loi || dangChay()) return;
+  const cu = !chuoi && dk.tuThe.find((t) => t.id === sua), goc = chupTuThe(ds, kq.cach.goc), diem = { p: hop ? han(kq.tam!) : p, huong };
   if (cu) { datDk({ tuThe: dk.tuThe.map((t) => (t.id === cu.id ? { ...t, goc, diem } : t)) }); dat({ sua: '' }); return bao(`Đã ghi điểm mới vào tư thế “${cu.ten}”.`); }
   const tuThe = [...dk.tuThe], moi: string[] = [], them = (t: string, d: Omit<TuThe, 'id' | 'ten'>) => { const id = Math.random().toString(36).slice(2, 10); tuThe.push({ id, ten: tenMoi(t.slice(0, 40), tuThe), ...d }); moi.push(id); }, goi = ten.trim().slice(0, 30) || 'Điểm';
-  if (chuoi) for (const c of kq.chang.slice(0, -1)) them(`${goi} (nhấc tay)`, { goc: chupTuThe(ds, { ...kq.cach.goc, ...c.goc }) }); them(goi, { goc, diem });
+  if (chuoi) for (const [i, c] of kq.chang.slice(0, -1).entries()) them(`${goi} (chặng ${i + 1})`, { goc: chupTuThe(ds, { ...kq.cach.goc, ...c.goc }) }); them(goi, { goc, diem });
   const xong = tuThe[tuThe.length - 1].ten; if (!chuoi) { datDk({ tuThe }); return bao(`Đã lưu tư thế “${xong}”.`); }
   let c: Buoc[] = [...dk.chuoi, ...moi.map((id, i): Buoc => ({ tuThe: id, giay: 1, ...(kq.chang[i]?.thang && { thang: true }) }))]; const x = xetChuoi(ds, tuThe, c, dk.lap, giayThang(new XetDong(mon)));
   // Bước nào 1 giây không kịp thì đặt đúng số giây servo cần

@@ -6,7 +6,7 @@ const moBang = async (p: Page, ten: string) => {
   if (dt()) { const n = p.locator('.thanh-duoi').getByRole('button', { name: ten }); if ((await n.getAttribute('aria-pressed')) !== 'true') await n.click(); }
   else if (ten === 'Bài làm') await p.locator('.ten-bai').click(); else if (ten !== 'Linh kiện') await p.getByRole('tab', { name: ten }).click();
 };
-const dongBang = async (p: Page) => { const n = p.locator('.thanh-duoi [aria-pressed=true]'); if (dt() && (await n.count())) await n.click(); };
+const dongBang = async (p: Page) => { const n = p.locator('.thanh-duoi [aria-pressed=true]'); if (!dt()) return; /* Bảng có thể tự đóng đúng lúc định bấm */ if (await n.count()) await n.click({ timeout: 1500 }).catch(() => {}); await expect(n).toHaveCount(0); };
 const moPhong = async (p: Page) => { await p.getByRole('button', { name: 'Robot', exact: true }).click(); await expect(p.locator('.canh-3d')).toBeVisible(); };
 const them = async (p: Page, loai: string) => { await moBang(p, 'Linh kiện'); await p.locator(`[data-loai="${loai}"]`).click(); await p.waitForTimeout(150); };
 /** Đọc thẳng bàn 3D: chỗ của món trên màn hình, góc nhìn, số lần vẽ. */

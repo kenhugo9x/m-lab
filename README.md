@@ -49,6 +49,7 @@ Giới hạn: Bluetooth là loại cổ điển (BluetoothSerial), chưa có BLE
 - Xe đi trên mặt bàn theo số vòng × chu vi bánh, có vệt đường, dừng khi gặp hộp hoặc mép bàn.
 - Trang “Kết luận trước khi mua linh kiện” trả lời từng câu hỏi, kèm nguồn số liệu.
 - Đi tới điểm: chỉ một điểm trên bàn 3D, M-Lab tự tính góc khớp (dò dần có giảm chấn, lệch dưới 0,5 mm trong phép tính), cho cánh tay 2 đến 6 khớp servo. Xét giới hạn khớp, tầm với, va chạm, tải servo và nguy cơ đổ ở đích và trên đường đi; không tới được thì nói lý do.
+- Tự gắp: chạm vào hộp, tay mở ra rồi tiến vào hai bên hộp, bấm Kẹp, chỉ chỗ mới rồi bấm Thả. Chưa tính ma sát và lực kẹp.
 - Hai kiểu đi: quay khớp, hoặc tay gắp đi theo đường thẳng. Tư thế lưu cả điểm lẫn góc khớp, đưa vào chuỗi động tác rồi chạy lại đúng góc đó.
 - Bốn bài mẫu: Cánh tay gắp đồ, Xe hai bánh (đủ mạch và chương trình), Cánh tay quá dài (cố ý sai để tập sửa), Gắp theo điểm.
 - Đi tới điểm chưa hỗ trợ khớp trượt và robot có nhiều tay gắp. Tránh vật cản mới chỉ có cách đổi tư thế đích và nhấc tay lên cao, chưa tự tìm đường qua chỗ chật. Robot thật sẽ lệch nhiều hơn 0,5 mm vì servo rơ và khung võng.

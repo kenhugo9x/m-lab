@@ -2,7 +2,9 @@ import { Vector3 } from 'three';
 import { doanKhop, doanThang, type DoanDi } from './doan';
 import type { DongHoc } from './dong-hoc';
 import { keCham, timCach, type BoiCanh, type Cach, type KetQuaDiem, type LoiDiem } from './giai-diem';
-import type { Goc, HuongTay, V3 } from './kieu';
+import { timOm } from './gap-hop';
+import { xemKep } from './kep';
+import type { Goc, HuongTay, Mon, V3 } from './kieu';
 import type { TrangThaiVat } from './xet-dong';
 
 /* Từ chỗ đang đứng tới tư thế đích: xét cả đường đi, vướng thì đổi tư thế đích hoặc nhấc tay lên cao rồi mới sang. */
@@ -38,10 +40,28 @@ function* quaTren(c: BoiCanh, dh: DongHoc, x: Cach, huong: HuongTay): Generator<
   }
   return kq;
 }
-export function* timDuong(c: BoiCanh, dh: DongHoc, p: V3, huong: HuongTay, kieu: KieuDi): Generator<void, KetQuaDi> {
-  const { ds, ...kq } = yield* timCach(c, dh, p, huong), thang = kieu === 'thang'; if (kq.loi || !kq.cach) return { ...kq, chang: [], duong: [], nhac: false };
-  const an = ds.filter((x) => !x.loi), dich = (x: Cach): Chang => ({ goc: dh.goc(x.q), thang }); let dau: Thu | null = null;
-  for (const x of an.slice(0, 6)) { const chang = [dich(x)], r = yield* diThu(c, dh, chang, huong); if (!r.loi) return { ...kq, cach: x, chang, duong: r.duong, nhac: false }; dau ??= r; }
-  for (const x of an.slice(0, 3)) for (const g of yield* quaTren(c, dh, x, huong)) { const chang = [...g.map((goc) => ({ goc, thang })), dich(x)], r = yield* diThu(c, dh, chang, huong); if (!r.loi) return { ...kq, cach: x, chang, duong: r.duong, nhac: true }; }
-  return { ...kq, loi: dau!.loi, chang: [], duong: dau!.duong, chan: dau!.chan, nhac: false };
+/** Các chỗ lùi ra khỏi `q` để hai ngón không quệt vào hộp: lùi theo chiều ngón tay, hoặc nhấc thẳng lên. */
+function luiRa(dh: DongHoc, q: number[], nhac: boolean): Goc[] {
+  const { p, a, b } = dh.xuoi(q), kq: Goc[] = [], len = new Vector3(0, 0, 1);
+  for (const d of [45, 30, 22]) for (const h of nhac ? [len] : [a.clone().negate(), len]) { const r = dh.giai(p.clone().addScaledVector(h, d), q, { b }); if (r.dat) kq.push(dh.goc(r.q)); }
+  return kq;
 }
+/** `hop` là hộp muốn gắp: tay mở ra, tới gần rồi tiến thẳng vào cho hai ngón ở hai bên hộp. */
+export function* timDuong(c: BoiCanh, dh: DongHoc, p: V3, huong: HuongTay, kieu: KieuDi, hop?: Mon): Generator<void, KetQuaDi> {
+  const nay = xemKep(c.xet, c.goc, c.vat), thang = kieu === 'thang', tay = dh.xuoi(dh.q(c.goc)); if (nay?.hop.id === hop?.id) hop = undefined;
+  // Đang cầm hộp thì cố giữ nguyên độ nghiêng của tay để đặt hộp xuống cho phẳng
+  const { ds, ...kq } = hop ? yield* om(c, dh, p, hop, huong) : yield* timCach(c, dh, p, huong, nay?.cam && huong === 'tu-chon' ? { az: tay.a.z, bz: tay.b.z } : undefined); if (kq.loi || !kq.cach) return { ...kq, chang: [], duong: [], nhac: false };
+  const kep = dh.tay.id, them = (x: Cach): Goc => (hop ? { [kep]: x.goc[kep] } : {}), an = ds.filter((x) => !x.loi), dich = (x: Cach, t = thang): Chang => ({ goc: { ...dh.goc(x.q), ...them(x) }, thang: t }); let dau: Thu | null = null;
+  const mo = (x: Cach): Chang[] => (hop ? [{ goc: { ...dh.goc(dh.q(c.goc)), ...them(x) }, thang: false }] : []);
+  if (!hop) for (const x of an.slice(0, 6)) { const chang = [dich(x)], r = yield* diThu(c, dh, chang, huong); if (!r.loi) return { ...kq, cach: x, chang, duong: r.duong, nhac: false }; dau ??= r; }
+  if (hop || nay) {
+    const ra: (Goc | null)[] = [...(nay ? [] : [null]), ...(nay ? luiRa(dh, dh.q(c.goc), nay.cam) : [])];
+    for (const x of an.slice(0, 5)) { const vao: (Goc | null)[] = hop || nay?.cam ? luiRa(dh, x.q, !hop) : [null]; for (let t = 0; t < ra.length + vao.length - 1 && t < 6; t++) for (let i = 0; i <= t; i++) if (i < ra.length && t - i < vao.length) {
+      const r0 = ra[i], v0 = vao[t - i], chang: Chang[] = [...(r0 ? [{ goc: r0, thang: true }] : []), ...mo(x).map((m) => (r0 ? { ...m, goc: { ...r0, ...them(x) } } : m)), ...(v0 ? [{ goc: { ...v0, ...them(x) }, thang }] : []), dich(x, thang || !!v0)], r = yield* diThu(c, dh, chang, huong);
+      if (!r.loi) return { ...kq, cach: x, chang, duong: r.duong, nhac: !hop }; dau ??= r;
+    } }
+  }
+  for (const x of an.slice(0, 3)) for (const g of yield* quaTren(c, dh, x, huong)) for (const v of hop ? luiRa(dh, x.q, false).slice(0, 2) : [null]) { const chang = [...mo(x), ...g.map((goc) => ({ goc: { ...goc, ...them(x) }, thang })), ...(v ? [{ goc: { ...v, ...them(x) }, thang }] : []), dich(x, thang || !!v)], r = yield* diThu(c, dh, chang, huong); if (!r.loi) return { ...kq, cach: x, chang, duong: r.duong, nhac: !hop }; dau ??= r; }
+  return { ...kq, loi: dau?.loi ?? { loai: 'duong', chu: `Tới được ${hop ? hop.ten : 'đích'} nhưng không có chỗ để tay gắp tiến vào.`, goiY: GOI_Y }, chang: [], duong: dau?.duong ?? [], chan: dau?.chan, nhac: false };
+}
+function* om(c: BoiCanh, dh: DongHoc, p: V3, hop: Mon, huong: HuongTay): Generator<void, KetQuaDiem & { ds: Cach[] }> { const { ds, loi } = yield* timOm(c, dh, p, hop, huong), cach = ds[0] ?? null; return { ds, cach, loi, tam: cach && dh.xuoi(cach.q).p.toArray(), so: ds.length, an: ds.filter((x) => !x.loi).length }; }

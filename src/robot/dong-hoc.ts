@@ -16,8 +16,10 @@ export const tamKep = (t: Mon) => new Vector3(16 + Number(t.kt.dai) / 2, 0, 10);
 interface Truc { u: Vector3; p: Vector3; min: number; max: number; q0: number; dau: number }
 export interface Nghiem { q: number[]; /** Tâm kẹp cách điểm cần tới, mm */ lech: number; dat: boolean; p: Vector3 }
 
+/** Ràng buộc hướng dùng bên trong khi gắp hộp. `b`: phương nối hai ngón phải trùng phương này. `az`, `bz`: giữ độ nghiêng của tay, để hộp đang cầm không bị lật. */
+export type Huong = HuongTay | { huong?: HuongTay; b?: Vector3; az?: number; bz?: number };
 export class DongHoc {
-  private truc: Truc[] = []; private p0 = new Vector3(); private a0 = new Vector3(); private mau: number[][] = [];
+  private truc: Truc[] = []; private p0 = new Vector3(); private a0 = new Vector3(); private b0 = new Vector3(); private mau: number[][] = [];
   private constructor(readonly khop: KhopDong[], readonly tay: Mon) {}
   /** Dựng từ robot đang có. Cách lắp chưa hỗ trợ thì trả về lý do. */
   static tao(xet: XetDong, cho: ChoVat = {}): DongHoc | { loi: string } {
@@ -28,7 +30,7 @@ export class DongHoc {
     const ds = chuoi.map((i) => xet.khop.find((k) => k.con === khung[i].goc.id && k.kieu !== 'gap')!), la = ds.find((k) => k.kieu !== 'xoay' || !LA_SERVO(k.dongCo?.loai));
     if (la) return { loi: `Khớp ${la.ten} không phải khớp xoay bằng servo. M-Lab chưa tự tính góc được cho kiểu khớp này.` };
     const x = new DongHoc(ds, tay[0]), w = xet.theGioi({}, cho), tam = tamKep(tay[0]), dat = (m: Matrix4) => tam.clone().applyMatrix4(m);
-    x.p0 = dat(w.get(tay[0].id)!); x.a0 = new Vector3(1, 0, 0).transformDirection(w.get(tay[0].id)!);
+    x.p0 = dat(w.get(tay[0].id)!); x.a0 = new Vector3(1, 0, 0).transformDirection(w.get(tay[0].id)!); x.b0 = new Vector3(0, 1, 0).transformDirection(w.get(tay[0].id)!);
     x.truc = chuoi.map((i, j) => { const { khung: c, so, dc } = khung[i].cha!, m = w.get(khung[c].goc.id)!.clone().multiply(so), k = ds[j]; return { u: new Vector3(...dc.n).transformDirection(m), p: new Vector3(...dc.p).applyMatrix4(m), min: k.min, max: k.max, q0: k.gt, dau: 1 }; });
     // Chiều quay dương của khớp có thể ngược với trục, thử một góc rồi so với hình thật
     x.truc.forEach((t, j) => { const q = x.gocNghi(), v = t.q0 + 20 > t.max ? t.q0 - 20 : t.q0 + 20; q[j] = v; const m = xet.theGioi({ [ds[j].id]: v }, cho).get(tay[0].id)!, a = new Vector3(1, 0, 0).transformDirection(m), p = dat(m), sai = () => { const r = x.xuoi(q); return r.p.distanceTo(p) + r.a.distanceTo(a) * 100; }, s1 = sai(); t.dau = -1; if (sai() > s1) t.dau = 1; });
@@ -39,21 +41,21 @@ export class DongHoc {
   gocNghi() { return this.truc.map((t) => t.q0); }
   q(goc: Goc) { return this.khop.map((k) => Math.min(k.max, Math.max(k.min, goc[k.id] ?? k.gt))); }
   goc(q: number[]): Goc { return Object.fromEntries(this.khop.map((k, i) => [k.id, q[i]])); }
-  /** Vị trí tâm kẹp, hướng ngón tay, và chỗ hiện tại của từng trục khớp. */
+  /** Vị trí tâm kẹp, hướng ngón tay (a), phương nối hai ngón (b), và chỗ hiện tại của từng trục khớp. */
   xuoi(q: number[]) {
-    const p = this.p0.clone(), a = this.a0.clone(), tr = this.truc.map((t) => ({ u: t.u.clone(), p: t.p.clone() }));
-    for (let i = q.length - 1; i >= 0; i--) { const t = this.truc[i], g = (q[i] - t.q0) * RAD * t.dau, xoay = (v: Vector3) => v.sub(t.p).applyAxisAngle(t.u, g).add(t.p); xoay(p); a.applyAxisAngle(t.u, g); for (let j = i + 1; j < q.length; j++) { xoay(tr[j].p); tr[j].u.applyAxisAngle(t.u, g); } }
-    return { p, a, tr };
+    const p = this.p0.clone(), a = this.a0.clone(), b = this.b0.clone(), tr = this.truc.map((t) => ({ u: t.u.clone(), p: t.p.clone() }));
+    for (let i = q.length - 1; i >= 0; i--) { const t = this.truc[i], g = (q[i] - t.q0) * RAD * t.dau, xoay = (v: Vector3) => v.sub(t.p).applyAxisAngle(t.u, g).add(t.p); xoay(p); a.applyAxisAngle(t.u, g); b.applyAxisAngle(t.u, g); for (let j = i + 1; j < q.length; j++) { xoay(tr[j].p); tr[j].u.applyAxisAngle(t.u, g); } }
+    return { p, a, b, tr };
   }
   tam(goc: Goc): V3 { return this.xuoi(this.q(goc)).p.toArray(); }
   /** Dò dần có giảm chấn: mỗi vòng nhích cả bộ khớp cho lệch ít đi. Bước nào làm lệch nhiều hơn thì bỏ và nhích nhẹ lại. */
-  giai(den: Vector3, tu: number[], huong: HuongTay = 'tu-chon', boHan = false, soVong = 60): Nghiem {
-    const n = tu.length, min = this.truc.map((t) => (boHan ? (t.min + t.max) / 2 - 180 : t.min)), max = this.truc.map((t) => (boHan ? (t.min + t.max) / 2 + 180 : t.max)); let q = tu.map((v, i) => Math.min(max[i], Math.max(min[i], v))), giam = 1;
-    const do_ = (q: number[]) => { const f = this.xuoi(q), e = [den.x - f.p.x, den.y - f.p.y, den.z - f.p.z]; if (huong === 'xuong') e.push(-f.a.x * NANG_HUONG, -f.a.y * NANG_HUONG, (-1 - f.a.z) * NANG_HUONG); if (huong === 'ngang') e.push(-f.a.z * NANG_HUONG); return { f, e, s: e.reduce((a, x) => a + x * x, 0) }; };
+  giai(den: Vector3, tu: number[], rang: Huong = 'tu-chon', boHan = false, soVong = 60): Nghiem {
+    const { huong = 'tu-chon', b, az, bz } = typeof rang === 'string' ? { huong: rang } as Exclude<Huong, string> : rang, n = tu.length, min = this.truc.map((t) => (boHan ? (t.min + t.max) / 2 - 180 : t.min)), max = this.truc.map((t) => (boHan ? (t.min + t.max) / 2 + 180 : t.max)); let q = tu.map((v, i) => Math.min(max[i], Math.max(min[i], v))), giam = 1;
+    const do_ = (q: number[]) => { const f = this.xuoi(q), e = [den.x - f.p.x, den.y - f.p.y, den.z - f.p.z]; if (huong === 'xuong') e.push(-f.a.x * NANG_HUONG, -f.a.y * NANG_HUONG, (-1 - f.a.z) * NANG_HUONG); if (huong === 'ngang') e.push(-f.a.z * NANG_HUONG); if (b) e.push((b.x - f.b.x) * NANG_HUONG, (b.y - f.b.y) * NANG_HUONG, (b.z - f.b.z) * NANG_HUONG); if (az !== undefined) e.push((az - f.a.z) * NANG_HUONG); if (bz !== undefined) e.push((bz - f.b.z) * NANG_HUONG); return { f, e, s: e.reduce((a, x) => a + x * x, 0) }; };
     let c = do_(q);
     for (let vong = 0; vong < soVong && c.s > 0.0025; vong++) {
       // Khớp i nhích 1 rad thì tâm kẹp và hướng tay đổi bao nhiêu
-      const J = c.f.tr.map((t, i) => { const v = t.u.clone().cross(c.f.p.clone().sub(t.p)), h = t.u.clone().cross(c.f.a).multiplyScalar(NANG_HUONG), d = this.truc[i].dau; return [v.x * d, v.y * d, v.z * d, ...(huong === 'xuong' ? [h.x * d, h.y * d, h.z * d] : huong === 'ngang' ? [h.z * d] : [])]; });
+      const J = c.f.tr.map((t, i) => { const v = t.u.clone().cross(c.f.p.clone().sub(t.p)), h = t.u.clone().cross(c.f.a).multiplyScalar(NANG_HUONG), l = t.u.clone().cross(c.f.b).multiplyScalar(NANG_HUONG), d = this.truc[i].dau; return [v.x * d, v.y * d, v.z * d, ...(huong === 'xuong' ? [h.x * d, h.y * d, h.z * d] : huong === 'ngang' ? [h.z * d] : []), ...(b ? [l.x * d, l.y * d, l.z * d] : []), ...(az !== undefined ? [h.z * d] : []), ...(bz !== undefined ? [l.z * d] : [])]; });
       const kep = new Set<number>(); let moi = q;
       for (let lan = 0; lan < n; lan++) {
         const ds = J.map((_, i) => i).filter((i) => !kep.has(i)); if (!ds.length) break;
@@ -66,7 +68,7 @@ export class DongHoc {
     const lech = c.f.p.distanceTo(den), lechHuong = Math.sqrt(Math.max(0, c.s - lech * lech)); return { q, lech, dat: lech < SAI && lechHuong < SAI_HUONG, p: c.f.p };
   }
   /** Mọi cách khác nhau để tới điểm, cộng cách tới gần nhất. Gần góc `tu` thì được thử trước. */
-  *moiCach(den: Vector3, tu: number[], huong: HuongTay, boHan = false): Generator<void, { ds: number[][]; gan: Nghiem }> {
+  *moiCach(den: Vector3, tu: number[], huong: Huong, boHan = false): Generator<void, { ds: number[][]; gan: Nghiem }> {
     const ds: number[][] = []; let gan: Nghiem | null = null;
     for (const m of [tu, ...this.mau]) { const r = this.giai(den, m, huong, boHan); if (!gan || r.lech < gan.lech) gan = r; if (r.dat && !ds.some((q) => q.every((v, i) => Math.abs(v - r.q[i]) < 8))) ds.push(r.q); yield; }
     return { ds, gan: gan! };

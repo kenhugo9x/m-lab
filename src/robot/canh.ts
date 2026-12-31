@@ -4,7 +4,7 @@ import { timLoai } from './danh-muc';
 import { hopBao, layHinh, maTranDong } from './hinh';
 import { bao, dungRobot, monHien, type DangLap } from './kho';
 import { LopDiem, type TruKeo } from './canh-diem';
-import { boDiem, chamDiem, datDiem, dungDiem, thaDiem } from './diem';
+import { boDiem, chamDiem, datDiem, dungDiem, kepNay, thaDiem } from './diem';
 import { dungThu, dungXem } from './thu';
 import { boSuc, type SucNang, type Muc } from './suc-nang';
 import { MEP } from './xe';
@@ -251,7 +251,7 @@ export class Canh {
     const kho = dungRobot.getState();
     if (c.keo?.da) { const g = this.goiY; this.goiY = null; this.noi(''); if (g) { if (g.hop) bao(g.hop); else if (kho.gan(g.a, g.b)) dungRobot.setState((s) => ({ truoc: s.truoc.slice(0, -1) })); } return; }
     if (Math.hypot(e.clientX - c.x, e.clientY - c.y) > (c.loai === 'touch' ? 9 : 4)) return;
-    if (dungDiem.getState().mo) { const t = this.trungGan(e.clientX, e.clientY, c.loai === 'touch'), m = t && kho.mon.find((x) => x.id === t.id), tam = m ? hopBao(m.loai, m.kt).getCenter(new Vector3()).applyMatrix4(this.w.get(m.id)!).toArray() : ([0, 0, 0] as V3); if (t) return chamDiem(...t.p.toArray(), m ?? null, tam); const v = this.tia.ray.intersectPlane(new Plane(new Vector3(0, 0, 1), 0), new Vector3()); if (v && Math.max(Math.abs(v.x), Math.abs(v.y)) <= 600) chamDiem(v.x, v.y, 0, null, tam); return; }
+    if (dungDiem.getState().mo) { let t = this.trungGan(e.clientX, e.clientY, c.loai === 'touch'); /* Đang cầm hộp mà cánh tay che mất chỗ đặt thì lấy mặt bàn phía sau */ if (t && kepNay()?.cam && kho.mon.find((x) => x.id === t!.id)?.loai !== 'hop-gap') t = null; /* Dò quanh ngón tay làm lệch tia, phải ngắm lại đúng chỗ chạm */ if (!t) this.tia.setFromCamera(this.ndc(e.clientX, e.clientY), this.may); const m = t && kho.mon.find((x) => x.id === t!.id), tam = m ? hopBao(m.loai, m.kt).getCenter(new Vector3()).applyMatrix4(this.w.get(m.id)!).toArray() : ([0, 0, 0] as V3); if (t) return chamDiem(...t.p.toArray(), m ?? null, tam); const v = this.tia.ray.intersectPlane(new Plane(new Vector3(0, 0, 1), 0), new Vector3()); if (v && Math.max(Math.abs(v.x), Math.abs(v.y)) <= 600) chamDiem(v.x, v.y, 0, null, tam); return; }
     if (kho.lap) return this.chamDiem(e.clientX, e.clientY, c.loai === 'touch' ? 26 : 14);
     kho.chonMot(c.trung, kho.chonNhieu || e.shiftKey);
   }

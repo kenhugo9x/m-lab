@@ -197,6 +197,7 @@ export function HuongDan({ dong }: { dong(): void }) {
         <li><b>Dời góc nhìn:</b> kéo bằng hai ngón tay, hoặc chuột phải.</li>
         <li><b>Dời một món:</b> bấm để chọn (viền cam), rồi kéo chính món đó. Các món đã gắn với nó đi theo.</li>
         <li><b>Lắp nhanh:</b> kéo món tới gần chỗ nối hợp với nó, thấy dòng “Thả tay để gắn” thì thả.</li>
+        <li><b>Gắp hộp:</b> mở bảng Khớp, bấm “Chỉ điểm trên bàn”, chạm vào hộp, bấm “Đi tới” rồi “Kẹp”. Chạm chỗ mới, bấm “Đi tới” rồi “Thả”.</li>
         <li><b>Đi tới điểm:</b> mở bảng Khớp, bấm “Chỉ điểm trên bàn”, chạm chỗ muốn tới. Kéo mũi tên đỏ, xanh lá, xanh dương để chỉnh điểm, kéo chấm cam để dời ngang.</li>
         <li><b>Món màu đỏ:</b> hai món đang xuyên vào nhau, ngoài đời không lắp được như vậy. Bấm dòng báo đỏ trên bàn để xem là những món nào.</li>
         <li><b>Lưới trên bàn:</b> mỗi ô nhỏ 10 mm, ô đậm 50 mm. Trục X đỏ, Y xanh lá, Z xanh dương hướng lên.</li>

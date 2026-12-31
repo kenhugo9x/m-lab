@@ -95,16 +95,21 @@ function chayDongTac(che: CheThu, buocs: Buoc[], tuThe: TuThe[], quayLai: boolea
   dat({ viec: 'chay', che, tai: null, ap: {}, buoc: 0, tenBuoc: x.ten, loi: '', tin: '', chamDong: [], chamLai: false, rpm: {}, muc: {}, soat: [], daQua: [] });
   chayTiep(x, che);
 }
+/** Từ lúc chuỗi bắt đầu tới giờ, tay gắp đã cầm được hộp nào chưa. */
+let daKep = false, veCho = false;
+/** Chạy hết chuỗi mà không cầm được gì thì nói vì sao, kẻo tưởng robot hỏng. */
+const chuaGap = () => { const { mon } = robot(); return daKep || !mon.some((m) => m.loai === 'tay-gap') ? '' : !mon.some((m) => m.loai === 'hop-gap') ? ' Trên bàn chưa có hộp nào để gắp. Hãy mở Linh kiện, đặt “Hộp nhỏ để gắp” lên bàn, rồi mở bảng Khớp và bấm “Chỉ điểm trên bàn”.' : ' Chuỗi này chưa gắp được hộp nào. Muốn gắp, mở bảng Khớp, bấm “Chỉ điểm trên bàn” rồi chạm vào hộp.'; };
 function chayTiep(x: DongTac, che: CheThu) {
   lap((g) => {
     x.buoc(g); const xong = x.viec !== 'chay';
     if (nhipVe(g, xong)) dat({ goc: x.goc, vat: x.vat, buoc: x.i, tenBuoc: x.ten, chamLai: x.chamLai });
+    if (Object.keys(x.vat.kep).length) daKep = true;
     if (!xong) return true;
     dt = null;
     if (x.viec === 'va-cham') dat({ viec: 'nghi', chamDong: x.cham, chamLai: false, loi: `${che === 'chuoi' ? `Bước ${x.i + 1} (${x.ten})` : `Đi tới “${x.ten}”`}: ${x.cham.slice(0, 2).map(taCham).join(', ')}. Robot đã dừng lại.` });
     else if (x.viec === 'loi') dat({ viec: 'nghi', chamLai: false, loi: `${che === 'chuoi' ? `Bước ${x.i + 1} (${x.ten}): ` : ''}${x.loi} Robot đã dừng lại.` });
     else if (x.viec === 'qua-tai') dat(quaTai(x.tai!, che === 'chuoi' ? `Bước ${x.i + 1} (${x.ten}): ` : ''));
-    else dat({ viec: 'nghi', chamLai: false, tin: x.viec === 'xong' ? (che === 'chuoi' ? 'Đã chạy hết chuỗi động tác.' : che === 'diem' ? 'Tay gắp đã tới điểm.' : `Đã tới tư thế “${x.ten}”.`) : 'Đã dừng.' });
+    else dat({ viec: 'nghi', chamLai: false, tin: x.viec === 'xong' ? (che === 'chuoi' ? `Đã chạy hết chuỗi động tác.${chuaGap()}${veCho ? ' Trước khi chạy, M-Lab đã đặt hộp về chỗ cũ.' : ''}` : che === 'diem' ? 'Tay gắp đã tới điểm.' : `Đã tới tư thế “${x.ten}”.`) : 'Đã dừng.' });
     roiTuDo(); return false;
   });
 }
@@ -115,6 +120,8 @@ export function chayChuoi() {
   const { mon, dk } = robot(); if (!dk.chuoi.length) return bao('Chuỗi động tác đang trống. Hãy thêm một tư thế.');
   const sai = xetChuoi(dsKhop(mon, dk.tenKhop), dk.tuThe, dk.chuoi, dk.lap, giayThang(new XetDong(mon))), i = sai.findIndex((s) => s.loi);
   if (i >= 0) { ngung(); return dat({ viec: 'nghi', che: 'chuoi', buoc: i, chamDong: [], tin: '', loi: `Bước ${i + 1}: ${sai[i].loi}` }); }
+  // Lần chạy trước đã dời hộp đi chỗ khác: đặt lại chỗ cũ, nếu không tay sẽ kẹp vào khoảng trống
+  const t = thu(); veCho = !dangChay() && Object.keys(t.vat.cho).some((id) => mon.find((m) => m.id === id)?.loai === 'hop-gap'); if (veCho) traHop(); daKep = false;
   chayDongTac('chuoi', dk.chuoi, dk.tuThe, dk.lap);
 }
 /** Chạy thử động cơ quay liên tục. `muc` là phần trăm điện áp, âm là quay ngược. */
