@@ -1,5 +1,6 @@
 import type { EdgeChangeset, NodeChangeset } from '@xyflow/react';
 import { create } from 'zustand';
+import { luuTruoc } from './cap-nhat';
 import type { BanThietKe, ChuongTrinh, DayLK, GiaTri, LoaiChan, NutLK, Xoay } from './kieu';
 import { camVao, xoayTheo } from './linh-kien/cam-bang';
 import { doiChoTrong, khungNut } from './linh-kien/cho-trong';
@@ -269,4 +270,5 @@ export function batTuLuu() {
   const xa = () => { if (dungKho.getState().luu === 'dang-luu') { clearTimeout(hen); void dungKho.getState().luuNgay(); } };
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && xa());
   addEventListener('pagehide', xa);
+  luuTruoc.add(async () => { if (dungKho.getState().luu !== 'da-luu') { clearTimeout(hen); await dungKho.getState().luuNgay(); } return dungKho.getState().luu !== 'loi'; });
 }

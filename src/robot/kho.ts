@@ -6,6 +6,7 @@ import { hopBao } from './hinh';
 import type { Dau } from './lap-rap';
 import { chinhGan, chuanHoa, cum, daDung, doiMon, dungRieng, gan, gocCum, hopCum, maTranRieng, taoKhop, thao, theGioi, timDiem, xoa } from './lap-rap';
 import { timChamDan, type Cham } from './va-cham';
+import { luuTruoc } from '../cap-nhat';
 import { docBai, dsBai, luuBai, xoaBai } from './luu';
 import type { DieuKhien, Gan, KieuKhop, KT, Mon, V3 } from './kieu';
 import { apDung, chuanHoaDk, DK_TRONG } from './dieu-khien';
@@ -173,6 +174,7 @@ dungRobot.subscribe((s, cu) => {
 const xa = () => { if (dungRobot.getState().luu === 'dang-luu') { clearTimeout(hen); void dungRobot.getState().luuNgay(); } };
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && xa());
 addEventListener('pagehide', xa);
+luuTruoc.add(async () => { if (dungRobot.getState().luu !== 'da-luu') { clearTimeout(hen); await dungRobot.getState().luuNgay(); } return dungRobot.getState().luu !== 'loi'; });
 
 /* Xét xuyên nhau sau khi bàn yên 0,2 giây. Làm từng đoạn 8 ms để kéo món, kéo khớp vẫn mượt. */
 let henCham: ReturnType<typeof setTimeout> | undefined;

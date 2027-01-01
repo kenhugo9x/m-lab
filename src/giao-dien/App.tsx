@@ -1,6 +1,7 @@
 import { ReactFlowProvider } from '@xyflow/react';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { dungBanMoi, taiLai, theoDoi } from '../cap-nhat';
 import { BanThietKe } from '../phong-dien-tu/BanThietKe';
 import { dungKho } from '../trang-thai';
 import { BieuTuong } from './BieuTuong';
@@ -23,19 +24,6 @@ const PHONG = [
 type Bang = 'linh-kien' | 'thong-so' | 'ket-qua' | 'tro-ly' | 'bai';
 const TAB: [Bang, string][] = [['linh-kien', 'Linh kiện'], ['thong-so', 'Thông số'], ['ket-qua', 'Kết quả'], ['tro-ly', 'Trợ lý'], ['bai', 'Bài làm']];
 
-/** Ứng dụng cài trên điện thoại thường được mở lại từ bộ nhớ, trình duyệt không tự hỏi bản mới. Hỏi khi quay lại, và mỗi giờ. */
-function tuTimBanMoi(r: ServiceWorkerRegistration) {
-  let lan = Date.now();
-  const hoi = () => {
-    if (document.visibilityState !== 'visible' || !navigator.onLine || r.installing || Date.now() - lan < 60_000) return;
-    lan = Date.now();
-    void r.update().catch(() => {}); // mất mạng thì lần sau hỏi lại
-  };
-  document.addEventListener('visibilitychange', hoi);
-  addEventListener('online', hoi);
-  setInterval(hoi, 3_600_000);
-}
-
 export function App() {
   const [phong, datPhong] = useState('dien-tu');
   const [mo, datMo] = useState<Bang | null>(null);
@@ -44,7 +32,8 @@ export function App() {
   const [soan, datSoan] = useState('');
   const [ma, datMa] = useState('');
   const { ten, luu, thongBao, bao, sanSang } = dungKho();
-  const { needRefresh: [coMoi], updateServiceWorker } = useRegisterSW({ onRegisteredSW: (_, r) => r && tuTimBanMoi(r) });
+  const [banMoi, datBanMoi] = useState<ServiceWorkerRegistration | null>(null);
+  useRegisterSW({ onRegisteredSW: (_, r) => r && theoDoi(r, () => datBanMoi(r)), onNeedReload: () => void taiLai() });
   const p = PHONG.find((x) => x.id === phong)!;
   const dong = () => datMo(null);
 
@@ -79,7 +68,7 @@ export function App() {
         {soan && <Suspense fallback={<div className="soan-khoi cho">Đang mở phần lập trình…</div>}><SoanKhoi id={soan} dong={() => datSoan('')} /></Suspense>}
         {ma && <Suspense fallback={<div className="soan-khoi cho">Đang mở phần viết mã…</div>}><SoanMa id={ma} dong={() => datMa('')} /></Suspense>}
         <div className="thong-bao" role="status" aria-live="polite">{thongBao && <button onClick={() => bao('')}>{thongBao}</button>}</div>
-        {coMoi && <div className="ban-moi">Có bản M‑Lab mới. <button onClick={async () => { await dungKho.getState().luuNgay(); await updateServiceWorker(true); }}>Cập nhật</button></div>}
+        {banMoi && <div className="ban-moi">Có bản M‑Lab mới. <button onClick={async () => { if (!(await dungBanMoi(banMoi))) bao('Bài chưa lưu được nên chưa cập nhật. Hãy vào Bài làm, sao lưu bài thành tệp trước.'); }}>Cập nhật</button></div>}
         {luu === 'loi' && <div className="ban-moi loi-luu">Bài chưa lưu được trên máy. Vào Bài làm và bấm “Sao lưu thành tệp” để không mất bài.</div>}
       </div>
     </ReactFlowProvider>
