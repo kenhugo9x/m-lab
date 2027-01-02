@@ -10,7 +10,7 @@ import { boSuc, type SucNang, type Muc } from './suc-nang';
 import { MEP } from './xe';
 import { vatCua } from './va-cham';
 import { XetDong } from './xet-dong';
-import { cum, diemCua, gocCum, hopCum, theGioi, xetHop, type Dau } from './lap-rap';
+import { cum, diemCua, diemVaoTruc, gocCum, hopCum, theGioi, xetHop, type Dau } from './lap-rap';
 import type { Diem, Mon, V3 } from './kieu';
 
 const NEN = '#eef2ee';
@@ -175,7 +175,7 @@ export class Canh {
       const goc = mon.find((m) => m.id === lap.mon), dung = new Set(mon.flatMap((m) => (m.gan ? [`${m.id}/${m.gan.diemCon}`, `${m.gan.cha}/${m.gan.diemCha}`] : [])));
       const tu = goc && lap.tu ? diemCua(goc).find((d) => d.id === lap.tu) : undefined;
       if (goc && !tu) this.dsCham = diemCua(goc).filter((d) => !dung.has(`${goc.id}/${d.id}`)).map((d) => ({ mon: goc.id, diem: d, hop: null }));
-      else if (goc && tu) { const c = cum(mon, goc.id); this.dsCham = [...mon.filter((m) => !c.has(m.id)).flatMap((m) => diemCua(m).filter((d) => !dung.has(`${m.id}/${d.id}`)).map((d) => ({ mon: m.id, diem: d, hop: xetHop(tu, d) }))), { mon: goc.id, diem: tu, hop: null }]; }
+      else if (goc && tu) { const c = cum(mon, goc.id); this.dsCham = [...mon.filter((m) => !c.has(m.id)).flatMap((m) => diemCua(m).filter((d) => !dung.has(`${m.id}/${d.id}`)).map((d) => ({ mon: m.id, diem: d, hop: xetHop(diemVaoTruc(mon, goc, tu, d), d) }))), { mon: goc.id, diem: tu, hop: null }]; }
     }
     const g = new BufferGeometry(), p = new Float32Array(this.dsCham.length * 3), m = new Float32Array(p.length);
     this.dsCham.forEach((c, i) => { new Vector3(...c.diem.p).applyMatrix4(this.w.get(c.mon)!).toArray(p, i * 3); new Color(c.mon === lap?.mon ? (lap.tu ? '#e08a00' : '#2563b8') : c.hop ? '#d9a7a2' : '#17935a').toArray(m, i * 3); });
@@ -238,6 +238,13 @@ export class Canh {
       if (hop && !dacBiet) continue;
       const cong = man + xa * 0.15 + (a.n.dot(b.n) < -0.5 ? 0 : 14) + (dacBiet ? -8 : 0) + (hop ? 12 : 0);
       if (cong < diemTot) { diemTot = cong; tot = { a: { mon: a.mon, diem: a.d.id }, b: { mon: b.mon, diem: b.d.id }, hop }; ten = `${mon.find((m) => m.id === a.mon)!.ten} (${a.d.ten.toLowerCase()}) vào ${mon.find((m) => m.id === b.mon)!.ten} (${b.d.ten.toLowerCase()})`; }
+    }
+    // Cánh servo ở gần trục vừa với nó thì luôn hiểu là muốn cắm vào trục, không bắt nhầm vào lỗ tai bên cạnh.
+    // Cánh kéo sát mặt bàn còn trục ở trên cao, nên chỉ xét khoảng cách nhìn thấy trên màn hình
+    const rang = (d: Diem) => !!d.kieu?.startsWith('rang'); let ganTruc = 45;
+    for (const a of this.diemMan(mon.filter((m) => k.cum.has(m.id)))) if (rang(a.d)) for (const b of k.dong) {
+      const man = Math.hypot(a.x - b.x, a.y - b.y); if (!rang(b.d) || man >= ganTruc || xetHop(a.d, b.d)) continue;
+      ganTruc = man; tot = { a: { mon: a.mon, diem: a.d.id }, b: { mon: b.mon, diem: b.d.id }, hop: null }; ten = `${mon.find((m) => m.id === a.mon)!.ten} (${a.d.ten.toLowerCase()}) vào ${mon.find((m) => m.id === b.mon)!.ten} (${b.d.ten.toLowerCase()})`;
     }
     this.goiY = tot; this.noi(tot ? (tot.hop ? `Chưa vừa: ${tot.hop}` : `Thả tay để gắn ${ten}`) : '');
   }

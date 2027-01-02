@@ -4,7 +4,7 @@ import { BieuTuong } from '../giao-dien/BieuTuong';
 import { BaiLamRobot, BangKhop, HuongDan, tenDiem, ThongSoRobot } from './BangRobot';
 import { Canh, type NhanDiem } from './canh';
 import { bao, dungRobot } from './kho';
-import { cum, daDung, diemCua, timDiem, xetHop } from './lap-rap';
+import { cum, daDung, diemCua, diemVaoTruc, timDiem, xetHop } from './lap-rap';
 import { BangChay, ThanhChay } from './BangChay';
 import { BaoSuc } from './BangSuc';
 import { ThanhDiem } from './BangDiem';
@@ -55,7 +55,7 @@ function Ban({ canh, bangMo, moThongSo, moChay, moKhop }: { canh: { current: Can
   const s = dungRobot(), chay = dungThu((t) => t.viec !== 'nghi'), chiDiem = dungDiem((t) => t.mo), khung = useRef<HTMLDivElement>(null), [noi, datNoi] = useState(''), [loi, datLoi] = useState(''), [gan, datGan] = useState<NhanDiem[]>([]), [xemCham, datXemCham] = useState(false);
   const chamDiem = (d: NhanDiem) => {
     const kho = dungRobot.getState(); datGan([]); if (!kho.lap) return;
-    if (!kho.lap.tu) kho.batDauLap(d.mon, d.diem.id); else if (d.hop) bao(d.hop); else kho.gan({ mon: kho.lap.mon, diem: kho.lap.tu }, { mon: d.mon, diem: d.diem.id });
+    if (!kho.lap.tu) kho.batDauLap(d.mon, d.diem.id); else if (d.hop) bao(d.hop); else { const m = kho.mon.find((x) => x.id === kho.lap!.mon)!; kho.gan({ mon: m.id, diem: diemVaoTruc(kho.mon, m, timDiem(m, kho.lap.tu)!, d.diem).id }, { mon: d.mon, diem: d.diem.id }); }
   };
   useEffect(() => {
     try { const c = new Canh(khung.current!, (ds) => (ds.length === 1 ? chamDiem(ds[0]) : datGan(ds)), datNoi); canh.current = c; (khung.current as HTMLDivElement & { canh?: Canh }).canh = c; return () => { canh.current = null; c.huy(); }; } catch { datLoi('Máy hoặc trình duyệt này chưa bật được đồ họa 3D (WebGL), nên chưa hiện được bàn robot. Hãy cập nhật Chrome rồi mở lại. Bài của bạn vẫn còn nguyên.'); }
@@ -116,12 +116,13 @@ function DangLapBang({ ds, chon, boDs }: { ds: NhanDiem[]; chon(d: NhanDiem): vo
   const lua = useMemo<NhanDiem[]>(() => {
     if (!m) return [];
     if (!tu) return diemCua(m).filter((d) => !daDung(mon, m.id, d.id)).map((d) => ({ mon: m.id, diem: d, hop: null }));
-    const c = cum(mon, m.id); return mon.filter((x) => !c.has(x.id)).flatMap((x) => diemCua(x).filter((d) => !daDung(mon, x.id, d.id)).map((d) => ({ mon: x.id, diem: d, hop: xetHop(tu, d) }))).filter((d) => !d.hop);
+    const c = cum(mon, m.id); return mon.filter((x) => !c.has(x.id)).flatMap((x) => diemCua(x).filter((d) => !daDung(mon, x.id, d.id)).map((d) => ({ mon: x.id, diem: d, hop: xetHop(diemVaoTruc(mon, m, tu, d), d) }))).filter((d) => !d.hop);
   }, [mon, lap]);
+  const truc = tu && m?.loai.startsWith('canh-servo') ? lua.find((d) => d.diem.loai === 'truc') : undefined;
   if (!m) return null;
   return (
     <div className="chon-chan dang-lap" role="group" aria-label="Lắp ráp">
-      <span role="status">{tu ? <><b>Bước 2.</b> Đang giữ {tenDiem(mon, m.id, tu.id)}. {lua.length ? 'Chạm một chấm xanh lá trên món khác.' : 'Trên bàn chưa có chỗ nào vừa với điểm này. Chạm một chấm đỏ để xem lý do, hoặc đặt thêm món phù hợp.'}</> : <><b>Bước 1.</b> Chạm một chấm xanh dương trên {m.ten}.</>}</span>
+      <span role="status">{tu ? <><b>Bước 2.</b> Đang giữ {tenDiem(mon, m.id, tu.id)}. {truc ? `Chạm chấm xanh lá ở đầu trục của ${mon.find((x) => x.id === truc.mon)!.ten} để cánh quay được.` : lua.length ? 'Chạm một chấm xanh lá trên món khác.' : 'Trên bàn chưa có chỗ nào vừa với điểm này. Chạm một chấm đỏ để xem lý do, hoặc đặt thêm món phù hợp.'}</> : <><b>Bước 1.</b> Chạm một chấm xanh dương trên {m.ten}.</>}</span>
       {ds.length > 1
         ? <>{ds.map((d) => <button key={`${d.mon}/${d.diem.id}`} onClick={() => chon(d)}>{tenDiem(mon, d.mon, d.diem.id)}</button>)}<button onClick={boDs}>Chạm chỗ khác</button></>
         : lua.length > 0 && <select aria-label={tu ? 'Chọn chỗ lắp' : 'Chọn điểm nối'} value="" onChange={(e) => chon(lua[Number(e.target.value)])}><option value="" disabled>Hoặc chọn trong danh sách ({lua.length})</option>{lua.map((d, i) => <option key={i} value={i}>{tu ? tenDiem(mon, d.mon, d.diem.id) : d.diem.ten}</option>)}</select>}

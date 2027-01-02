@@ -102,6 +102,39 @@ test('bài 1: lắp giá, servo, cánh rồi quay khớp; tháo ra; lưu lại',
   await chonMon(page, 'SV1'); await page.locator('.thanh-mon').getByRole('button', { name: 'Tháo' }).click(); const sau = await bai(page); expect(sau.find((m) => m.ten === 'SV1').gan).toBeUndefined(); expect(sau.find((m) => m.ten === 'CS1').gan).toBeTruthy();
 });
 
+/** Giá, servo đã lắp, cánh còn rời trên bàn: đúng lúc người mới bắt đầu gắn cánh. */
+const sanCanh = async (p: Page) => { await them(p, 'gia-dung-nho'); await them(p, 'servo-sg90'); await lap(p, 'SV1', 'Hai tai bắt vít, mặt dưới', 'GD1: Chỗ lắp servo, mặt trên'); await them(p, 'canh-servo-nho'); await p.waitForTimeout(300); };
+const quayThu = async (p: Page) => {
+  const g = (await mon(p, 'CS1')).gan, sv = await mon(p, 'SV1'); expect([g.cha, g.diemCon, g.diemCha, g.khop.kieu]).toEqual([sv.id, 'rang', 'truc', 'xoay']);
+  await moBang(p, 'Khớp'); const a = await viTri(p, 'CS1', 'l2t'); await keoThanh(p, 'CS1 quay trên SV1', 150); await p.waitForTimeout(150); const b = await viTri(p, 'CS1', 'l2t'); expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(5);
+  await moBang(p, 'Hướng dẫn'); await expect(p.getByText('Xong khớp đầu tiên!')).toBeVisible(); await dongBang(p);
+};
+
+test('gắn cánh: chọn nhầm lỗ vít giữa rồi chạm trục vẫn thành khớp quay', async ({ page }) => {
+  await sanCanh(page); await page.locator('.thanh-mon').getByRole('button', { name: 'Lắp' }).click(); await page.waitForTimeout(300); const g = await viTri(page, 'CS1', 'giua'); await cham(page, g.x, g.y);
+  // Ngón tay to nên app hỏi lại chạm vào lỗ nào, chuột thì trúng thẳng
+  const hoi = page.locator('.dang-lap').getByRole('button', { name: /Lỗ vít giữa/ }); await page.waitForTimeout(150); if (await hoi.count()) await hoi.click(); await expect(page.locator('.dang-lap')).toContainText('Đang giữ CS1: Lỗ vít giữa'); await expect(page.locator('.dang-lap')).toContainText('Chạm chấm xanh lá ở đầu trục của SV1');
+  const t = await viTri(page, 'SV1', 'truc'); await cham(page, t.x, t.y); await expect(page.locator('.thong-bao')).toContainText('kéo thanh để quay thử'); await quayThu(page);
+});
+
+test('gắn cánh: kéo lệch quanh đầu trục vẫn vào trục, không bắt nhầm vào tai servo', async ({ page }) => {
+  test.slow(); await sanCanh(page);
+  for (const [dx, dy] of [[0, 0], [0, -25], [25, 0], [-25, 0], [0, 25], [20, 15]]) {
+    const a = await viTri(page, 'CS1'), t = await viTri(page, 'SV1', 'truc'); await vuot(page, a, { x: t.x + dx, y: t.y + dy });
+    await expect.poll(async () => (await mon(page, 'CS1')).gan?.diemCha, { message: `lệch ${dx}, ${dy}` }).toBe('truc'); await page.getByLabel('Hoàn tác').click(); await page.waitForTimeout(150);
+  }
+  await page.getByLabel('Làm lại').click(); await quayThu(page);
+});
+
+test('gắn cánh: bảng Khớp nói rõ cánh chưa vào trục và gắn giúp, kể cả khi đã bắt nhầm vào tai', async ({ page }) => {
+  await sanCanh(page); const nut = page.getByRole('button', { name: 'Gắn CS1 vào trục SV1' }).locator('visible=true');
+  await moBang(page, 'Khớp'); await expect(page.locator('.canh-cho:visible')).toContainText('chưa gắn vào trục của SV1'); await nut.click(); await expect(nut).toHaveCount(0); await expect(page.locator('section:visible').getByRole('slider', { name: /CS1 quay trên SV1/ })).toBeVisible();
+  await page.screenshot({ path: `test-results/robot-canh-${test.info().project.name}.png` }); await dongBang(page); await page.getByLabel('Hoàn tác').click(); expect((await mon(page, 'CS1')).gan).toBeUndefined();
+  await lap(page, 'CS1', 'Lỗ cánh 2, mặt dưới', 'SV1: Lỗ tai 2, mặt trên'); await expect(page.locator('.thong-bao')).toContainText('cánh chưa vào trục');
+  await moBang(page, 'Hướng dẫn'); await expect(page.locator('.buoc li').nth(3)).not.toHaveClass('xong'); await moBang(page, 'Khớp'); await expect(page.locator('.canh-cho:visible')).toContainText('đang bắt vít vào thân SV1'); await page.screenshot({ path: `test-results/robot-canh-nham-${test.info().project.name}.png` });
+  await nut.click(); await quayThu(page);
+});
+
 test('điểm không hợp thì báo lý do; thay servo to thì tách ra và nói rõ', async ({ page }) => {
   await them(page, 'canh-servo-nho'); await them(page, 'servo-mg996r'); await chonMon(page, 'CS1'); await page.locator('.thanh-mon').getByRole('button', { name: 'Lắp' }).click(); await page.getByLabel('Chọn điểm nối').selectOption({ label: 'Lỗ răng gắn vào trục servo' });
   await expect(page.locator('.dang-lap')).toContainText('chưa có chỗ nào vừa'); const c = await viTri(page, 'SV1', 'truc'); await cham(page, c.x, c.y);

@@ -11,7 +11,7 @@ import { dungThu } from './thu';
 import type { KichThuoc, KieuKhop, LoaiDiem, Mon, Nguon } from './kieu';
 import { TEN_NGUON } from './kieu';
 import { doiTiSo } from './xe';
-import { bienKhop, cum, diemCua, gocCum, khopDuoc, loTrung, nacGoc, sauMax, timDiem } from './lap-rap';
+import { bienKhop, canhNham, canhRoi, cum, diemCua, gocCum, khopDuoc, loTrung, nacGoc, sauMax, timDiem } from './lap-rap';
 import { docTep, dsBai, xuatTep, type BaiRobot } from './luu';
 import { dungCanhTay, MAU } from './mau';
 import { MAU_DU } from './mau-day-du';
@@ -145,13 +145,14 @@ function MotKhop({ k }: { k: KhopDong }) {
   );
 }
 export function BangKhop({ dong }: { dong(): void }) {
-  const { mon, dk } = dungRobot(), ds = dsKhop(mon, dk.tenKhop);
+  const { mon, dk, ganTruc } = dungRobot(), ds = dsKhop(mon, dk.tenKhop), nham = canhNham(mon), cho = nham ?? (ds.length ? null : canhRoi(mon));
   return (
     <div className="noi-dung">
       <h2>Các khớp cử động</h2>
       {!ds.length
         ? <p>Chưa có khớp nào. Hãy lắp cánh servo vào trục servo, hoặc lắp bánh xe vào trục động cơ, rồi quay lại đây để kéo thử.</p>
         : <p className="mo">Kéo thanh để quay hoặc trượt khớp. Kéo chỉ là thử, bài và tư thế đã lưu không đổi cho tới khi bạn bấm ghi.</p>}
+      {cho && <div className="canh-cho"><p>{nham ? `${cho.canh.ten} đang bắt vít vào thân ${cho.servo.ten}, chưa cắm vào trục nên không quay được.` : `${cho.canh.ten} chưa gắn vào trục của ${cho.servo.ten}. Đặt chồng lên nhau thôi thì chưa thành khớp.`}</p><button className="chinh" onClick={() => ganTruc(cho.canh.id, cho.servo.id)}>Gắn {cho.canh.ten} vào trục {cho.servo.ten}</button></div>}
       <BangDiem dong={dong} />
       {ds.map((k) => <MotKhop key={k.id} k={k} />)}
       {ds.length > 0 && <GiuGoc />}
@@ -166,12 +167,12 @@ export function BangKhop({ dong }: { dong(): void }) {
 export function HuongDan({ dong }: { dong(): void }) {
   const [soKhop, datSoKhop] = useState(4), { mon, taoBai } = dungRobot(), thuGoc = dungThu((s) => s.goc), lo = (m?: Mon) => m?.loai, tim = (id?: string) => mon.find((m) => m.id === id);
   const noi = (a: string, b: string) => mon.some((m) => m.gan && ((lo(m)?.startsWith(a) && lo(tim(m.gan.cha))?.startsWith(b)) || (lo(m)?.startsWith(b) && lo(tim(m.gan.cha))?.startsWith(a))));
-  const nho = /^servo-(sg90|mg90s)$/, coServo = mon.some((m) => nho.test(m.loai)), canh = mon.find((m) => m.gan && [m.loai, lo(tim(m.gan.cha))].includes('canh-servo-nho') && [m.loai, lo(tim(m.gan.cha))].some((x) => nho.test(x!)));
+  const nho = /^servo-(sg90|mg90s)$/, coServo = mon.some((m) => nho.test(m.loai)), canh = mon.find((m) => m.gan && [m.gan.diemCon, m.gan.diemCha].includes('rang') && [m.loai, lo(tim(m.gan.cha))].includes('canh-servo-nho') && [m.loai, lo(tim(m.gan.cha))].some((x) => nho.test(x!)));
   const buoc: [string, boolean][] = [
     ['Mở Linh kiện, đặt “Giá đứng cho servo nhỏ” lên bàn', mon.some((m) => m.loai === 'gia-dung-nho')],
     ['Đặt thêm một Servo SG90', coServo],
     ['Bấm vào servo, bấm Lắp. Chọn “Hai tai bắt vít, mặt dưới”, rồi chọn chỗ lắp servo trên giá đứng', noi('servo-', 'gia-dung-nho')],
-    ['Đặt “Cánh servo nhỏ”, rồi lắp lỗ răng của cánh vào trục servo', !!canh],
+    ['Đặt “Cánh servo nhỏ”. Kéo cánh tới đầu trục servo, thấy dòng “Thả tay để gắn” thì thả', !!canh],
     ['Mở bảng Khớp và kéo thanh để cánh servo quay', !!canh && dsKhop(mon).some((k) => (k.con === canh.id || k.con === canh.gan!.cha) && (thuGoc[k.id] ?? k.gt) !== 90)],
   ];
   return (

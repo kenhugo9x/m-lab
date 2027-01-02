@@ -17,7 +17,7 @@ export function xetHop(a: Diem, b: Diem): string | null {
   const t = cap('truc', 'lo-truc');
   if (t) {
     const [tr, lo] = t, kt = tr.kieu!, kl = lo.kieu!;
-    if (kt !== kl && !(kl === 'tron' && (kt === 'D' || kt === '2D'))) return `Khác kiểu trục: trục ${TEN_TRUC[kt]}, còn lỗ dành cho trục ${TEN_TRUC[kl]}.`;
+    if (kt !== kl && !(kl === 'tron' && (kt === 'D' || kt === '2D'))) return `Khác kiểu trục: trục ${TEN_TRUC[kt]}, còn lỗ dành cho trục ${TEN_TRUC[kl]}.${kt.startsWith('rang') && kl.startsWith('rang') ? ` Hãy dùng cánh servo loại ${TEN_TRUC[kt]}.` : ''}`;
     const hut = lo.co - tr.co;
     if (hut < -0.05) return `Trục ${viet(tr.co)} mm to hơn lỗ ${viet(lo.co)} mm nên không lọt.`;
     if (hut > 0.3) return `Trục ${viet(tr.co)} mm nhỏ hơn lỗ ${viet(lo.co)} mm nên sẽ bị lỏng.`;
@@ -125,6 +125,24 @@ export function gan(ds: Mon[], a: Dau, b: Dau): { ds: Mon[] } | { loi: string } 
   for (const [m, d] of [[ma, da], [mb, dn]] as const) { const x = daDung(ds, m.id, d.id); if (x) return { loi: `${d.ten} của ${m.ten} đã có món lắp vào rồi. Hãy chọn điểm khác hoặc tháo món cũ ra.` }; }
   const vi = xetHop(da, dn); if (vi) return { loi: vi };
   return { ds: doiGoc(ds, a.mon).map((m) => (m.id === a.mon ? { ...m, gan: ganMacDinh(mb, dn, da) } : m)) };
+}
+/* ---------- Cánh servo ---------- */
+const laCanh = (m: Pick<Mon, 'loai'>) => m.loai.startsWith('canh-servo');
+/** Lỗ răng và lỗ vít giữa của cánh nằm chồng lên nhau, rất dễ chọn nhầm. Cánh chỉ vào trục servo bằng lỗ răng, nên chỉ vào trục là lấy lỗ răng. */
+export const diemVaoTruc = (ds: Mon[], m: Mon, tu: Diem, den: Diem): Diem => (laCanh(m) && tu.loai === 'lo' && den.loai === 'truc' && den.kieu?.startsWith('rang') && !daDung(ds, m.id, 'rang') ? timDiem(m, 'rang')! : tu);
+/** Cánh bắt vít thẳng vào một servo mà chưa cắm vào trục: không có khớp nào quay được. */
+export function canhNham(ds: Mon[]): { canh: Mon; servo: Mon; con: string } | null {
+  for (const con of ds) {
+    const cha = con.gan && ds.find((m) => m.id === con.gan!.cha); if (!cha) continue;
+    const canh = [con, cha].find(laCanh), servo = [con, cha].find((m) => m.loai.startsWith('servo-'));
+    if (canh && servo && !daDung(ds, canh.id, 'rang') && !daDung(ds, servo.id, 'truc') && !xetHop(timDiem(canh, 'rang')!, timDiem(servo, 'truc')!)) return { canh, servo, con: con.id };
+  }
+  return null;
+}
+/** Cánh và servo còn rời nhau, lắp vừa nhau. */
+export function canhRoi(ds: Mon[]): { canh: Mon; servo: Mon } | null {
+  for (const canh of ds) if (laCanh(canh) && !daDung(ds, canh.id, 'rang')) { const c = cum(ds, canh.id), servo = ds.find((m) => m.loai.startsWith('servo-') && !c.has(m.id) && !daDung(ds, m.id, 'truc') && !xetHop(timDiem(canh, 'rang')!, timDiem(m, 'truc')!)); if (servo) return { canh, servo }; }
+  return null;
 }
 export function thao(ds: Mon[], id: string): Mon[] { const w = theGioi(ds); return ds.map((m) => (m.id === id && m.gan ? dungRieng(m, w.get(id)!) : m)); }
 export function xoa(ds: Mon[], bo: Set<string>): Mon[] { const w = theGioi(ds); return ds.filter((m) => !bo.has(m.id)).map((m) => (m.gan && bo.has(m.gan.cha) ? dungRieng(m, w.get(m.id)!) : m)); }

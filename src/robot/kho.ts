@@ -4,7 +4,7 @@ import { dungKho } from '../trang-thai';
 import { ktMacDinh, timLoai } from './danh-muc';
 import { hopBao } from './hinh';
 import type { Dau } from './lap-rap';
-import { chinhGan, chuanHoa, cum, daDung, doiMon, dungRieng, gan, gocCum, hopCum, maTranRieng, taoKhop, thao, theGioi, timDiem, xoa } from './lap-rap';
+import { canhNham, chinhGan, chuanHoa, cum, daDung, doiMon, dungRieng, gan, gocCum, hopCum, maTranRieng, taoKhop, thao, theGioi, timDiem, xoa } from './lap-rap';
 import { timChamDan, type Cham } from './va-cham';
 import { luuTruoc } from '../cap-nhat';
 import { docBai, dsBai, luuBai, xoaBai } from './luu';
@@ -45,6 +45,8 @@ interface KhoRobot {
   xoaChon(): void; nhanDoi(): void; thaoChon(): void;
   batDauLap(id: string, tu?: string): void; huyLap(): void;
   gan(a: Dau, b: Dau): boolean;
+  /** Cắm cánh servo vào trục. Cánh đang bắt nhầm vào thân servo thì tháo ra trước. */
+  ganTruc(canh: string, servo: string): void;
   suaGan(id: string, d: Partial<Pick<Gan, 'goc' | 'sau'>>): void;
   suaKhop(id: string, d: { kieu?: KieuKhop; min?: number; max?: number }): void;
   suaKt(id: string, kt: KT, nhanh?: boolean): void;
@@ -126,8 +128,14 @@ export const dungRobot = create<KhoRobot>((set, get) => {
       const { mon } = get(), r = gan(mon, a, b);
       if ('loi' in r) { bao(r.loi); return false; }
       sua(r.ds, { lap: null, chon: [a.mon] });
-      const t = (id: string) => mon.find((m) => m.id === id)!.ten; bao(`Đã gắn ${t(a.mon)} vào ${t(b.mon)}.`);
+      const t = (id: string) => mon.find((m) => m.id === id)!.ten, m = r.ds.find((x) => x.id === a.mon)!, nham = canhNham(r.ds), coRang = [a, b].some((d) => d.diem === 'rang');
+      bao(`Đã gắn ${t(a.mon)} vào ${t(b.mon)}.${coRang && m.gan?.khop.kieu === 'xoay' ? ' Mở bảng Khớp và kéo thanh để quay thử.' : nham && [a.mon, b.mon].includes(nham.canh.id) && [a.mon, b.mon].includes(nham.servo.id) ? ' Nhưng cánh chưa vào trục nên chưa quay được. Mở bảng Khớp để gắn lại.' : ''}`);
       return true;
+    },
+    ganTruc(canh, servo) {
+      const { mon } = get(), nham = canhNham(mon), r = gan(nham?.canh.id === canh && nham.servo.id === servo ? thao(mon, nham.con) : mon, { mon: canh, diem: 'rang' }, { mon: servo, diem: 'truc' });
+      if ('loi' in r) return bao(r.loi);
+      sua(r.ds, { lap: null, chon: [canh] }); bao('Đã gắn cánh vào trục. Kéo thanh để quay thử.');
     },
     suaGan(id, d) { sua(get().mon.map((m) => (m.id === id && m.gan ? { ...m, gan: chinhGan({ ...m.gan, ...d }, ...hai(get().mon, m)) } : m))); },
     suaKhop(id, d) {
