@@ -17,7 +17,7 @@
 - Báo thiếu điện trở cho LED, đấu ngược cực, nối sai vị trí, chỗ còn hở. Bảng số đo có V, A, Ω, W.
 - Ngắt (attachInterrupt): chân đổi mức là xử lý ngay, kể cả lúc chương trình đang chờ.
 - 17 bài mẫu mở sẵn để thử.
-- Bài học từng bước có hình chỉ chỗ bấm: 6 bài điện tử (bảng Trợ lý), 10 bài robot (bảng Hướng dẫn). Ứng dụng nhớ bước đang học.
+- Bài học từng bước có hình chỉ chỗ bấm: 6 bài điện tử (bảng Trợ lý), 11 bài robot (bảng Hướng dẫn). Ứng dụng nhớ bước đang học.
 - Lập trình Arduino Uno, ESP32 bằng khối lệnh, xuất mã cho Arduino IDE.
 - Viết mã C++ ngay trong ứng dụng, chạy không cần mạng: các lệnh Arduino thường dùng, String, mảng, struct, hàm, Serial, thư viện DHT. Lỗi được báo bằng tiếng Việt kèm số dòng.
 - WiFi cho ESP32: nối router ảo hoặc tự phát WiFi, mở máy chủ web; thử bằng điện thoại ảo trong bảng Kết quả. Có khối lệnh và mã C++.

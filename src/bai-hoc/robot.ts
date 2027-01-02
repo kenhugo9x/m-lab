@@ -128,4 +128,19 @@ export const BAI_ROBOT: BaiHoc[] = [
       { ten: 'Servo yếu thì làm gì?', doc: ['**Cách 1:** làm tay ngắn lại.', '**Cách 2:** dùng thanh nhẹ hơn, ví dụ nhựa thay cho nhôm.', '**Cách 3:** đổi sang servo khỏe hơn.', 'Muốn tập sửa, mở bài mẫu **Cánh tay quá dài** ở mục Bài mẫu hoàn chỉnh. Bài đó cố ý làm sai để bạn sửa.', 'Đây là số tính bằng công thức. Trước khi mua nhiều, hãy cân món thật.'] },
     ],
   },
+  {
+    id: 'r-lap', ten: 'Tự lắp một khớp servo', moTa: 'Ghép giá, servo và cánh servo thành một khớp quay được.',
+    buoc: [
+      { ten: 'Một khớp gồm ba món', doc: ['**Giá đứng** giữ servo cho chắc, giống cái ghế.', '**Servo** ngồi trên giá. Đầu tròn nhô lên của nó gọi là **trục**, là phần quay được.', '**Cánh servo** là thanh nhỏ gắn vào trục. Trục quay thì cánh quay theo.', 'Các khớp của cánh tay lớn cũng làm như vậy, chỉ thêm thanh nối vào cánh.'], hinh: 'lap-xong', ta: 'Giá, servo và cánh đã ghép xong' },
+      { ten: 'Mở bàn trống', doc: ['Bàn đang trống thì bỏ qua bước này.'], lam: ['Bấm **Bài làm**.', 'Bấm **Tạo robot mới**.'], dung: 'bàn trống. Bài cũ vẫn còn trong danh sách.', may: 'bấm tên bài ở góc trên bên phải để mở Bài làm.' },
+      { ten: 'Đặt giá đứng', lam: ['Bấm **Linh kiện**.', 'Kéo xuống mục Giá đỡ, bấm **Giá đứng cho servo nhỏ**.'], hinh: 'lap-gia', ta: 'Bấm Giá đứng cho servo nhỏ', dung: 'một cái giá màu xanh tên GD1 nằm trên bàn.', sai: [['Lấy nhầm giá cho servo to', 'Chạm vào nó, bấm hình thùng rác ở trên, rồi lấy lại.']] },
+      { ten: 'Đặt servo', lam: ['Trong bảng Linh kiện, kéo lên mục Servo.', 'Bấm **Servo SG90**, rồi đóng bảng.'], hinh: 'lap-servo', ta: 'Bấm Servo SG90', dung: 'servo tên SV1 nằm cạnh giá và có viền cam. Viền cam nghĩa là nó đang được chọn.' },
+      { ten: 'Bắt đầu lắp servo', lam: ['Bấm **Lắp** ở thanh phía dưới bàn.'], hinh: 'lap-bam-lap', ta: 'Bấm Lắp', dung: 'nhiều chấm xanh dương hiện trên servo. Mỗi chấm là một chỗ nối được.', sai: [['Không thấy nút Lắp', 'Servo chưa được chọn. Chạm vào servo trước.']] },
+      { ten: 'Chọn chỗ nối trên servo', doc: ['Servo có hai cái tai ở hai bên. Tai đặt lên mặt giá, nên mình chọn mặt dưới của tai.'], lam: ['Bấm ô **Hoặc chọn trong danh sách**.', 'Chọn **Hai tai bắt vít, mặt dưới**.'], hinh: 'lap-chon-1', ta: 'Bấm ô Hoặc chọn trong danh sách', dung: 'khung nhỏ đổi sang “Bước 2”.', sai: [['Chọn nhầm dòng', 'Bấm **Chọn lại bước 1**.']] },
+      { ten: 'Chọn chỗ nối trên giá', lam: ['Bấm ô danh sách lần nữa.', 'Chọn **GD1: Chỗ lắp servo, mặt trên**.'], hinh: 'lap-chon-2', ta: 'Bấm ô danh sách ở bước 2', dung: 'servo nhảy vào giá, có dòng “Đã gắn SV1 vào GD1”.' },
+      { ten: 'Đặt cánh servo', lam: ['Mở **Linh kiện**, bấm **Cánh servo nhỏ**.', 'Đóng bảng.'], hinh: 'lap-canh', ta: 'Bấm Cánh servo nhỏ', dung: 'một thanh nhỏ tên CS1 nằm trên bàn, có viền cam.' },
+      { ten: 'Gắn cánh vào trục', lam: ['Đặt ngón tay lên **cánh** (số 1 trong hình), giữ yên trên màn hình.', 'Kéo tới **đầu trục servo** (số 2).', 'Thấy dòng “Thả tay để gắn” thì nhấc ngón tay lên.'], hinh: 'lap-keo-canh', ta: 'Kéo cánh từ số 1 tới số 2', dung: 'có dòng “Đã gắn CS1 vào SV1”. Kéo lệch một chút, cánh vẫn vào đúng trục.', sai: [['Cánh chưa vào trục', 'Bấm **Khớp**, rồi bấm nút **Gắn CS1 vào trục SV1**.'], ['Cả bàn xoay, cánh đứng yên', 'Bạn chạm trúng chỗ trống. Chạm vào cánh cho hiện viền cam rồi kéo lại.']] },
+      { ten: 'Quay thử khớp', lam: ['Bấm **Khớp**.', 'Kéo thanh **CS1 quay trên SV1** từ 90 tới 150 độ.'], hinh: 'lap-quay', ta: 'Kéo thanh CS1 quay trên SV1', dung: 'cánh quay theo ngón tay bạn. Bạn vừa tự lắp xong một khớp robot.', sai: [['Hiện chữ “Sát mép phía trước”', 'Không sao, M-Lab nhắc là giá nhỏ nên dễ nghiêng. Khớp vẫn quay được.']] },
+    ],
+  },
 ];

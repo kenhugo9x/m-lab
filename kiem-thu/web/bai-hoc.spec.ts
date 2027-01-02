@@ -28,7 +28,7 @@ async function diHet(p: Page, soBai: number) {
   }
   await expect(hoc(p).locator('.ds-bai-hoc i.xong')).toHaveCount(soBai);
 }
-test('đi hết mọi bài học robot, hình nào cũng hiện', async ({ page }) => { test.slow(); await page.getByRole('button', { name: 'Robot', exact: true }).click(); await moBang(page, 'Hướng dẫn'); await diHet(page, 10); });
+test('đi hết mọi bài học robot, hình nào cũng hiện', async ({ page }) => { test.slow(); await page.getByRole('button', { name: 'Robot', exact: true }).click(); await moBang(page, 'Hướng dẫn'); await diHet(page, 11); });
 test('đi hết mọi bài học điện tử, hình nào cũng hiện', async ({ page }) => { test.slow(); await moBang(page, 'Trợ lý'); await diHet(page, 6); });
 
 test('đóng bảng hoặc tải lại trang vẫn ở đúng bước đang học, phần cũ của bảng còn nguyên', async ({ page }) => {
@@ -61,4 +61,12 @@ test('làm đúng như bài 3, 4, 5 ghi: dạy 6 điểm, vừa làm vừa mở 
   await cao(90); await luu('Rút tay lên'); await di(); await dan(page).getByRole('button', { name: 'Xong' }).click();
   await moBang(page, 'Chạy'); const ten = await page.locator('.chuoi li select').evaluateAll((e) => e.map((x) => (x as HTMLSelectElement).selectedOptions[0].text)); expect(ten.filter((t) => !t.includes('chặng'))).toEqual(['Tới hộp', 'Kẹp hộp', 'Nhấc lên', 'Đặt hộp', 'Thả hộp', 'Rút tay lên']); console.log(test.info().project.name, ten.join(', '));
   for (let i = 0; i < 2; i++) { await moBang(page, 'Chạy'); await nut(page, 'Chạy thử chuỗi').click(); await expect(page.locator('.thanh-chay').first()).toContainText('Đã chạy hết chuỗi động tác', { timeout: 40000 }); if (!i) await nut(page, 'Trả về góc đã lưu').click(); }
+});
+
+test('làm đúng như bài 11 ghi: lắp giá, servo, cánh rồi quay được khớp', async ({ page }) => {
+  await page.getByRole('button', { name: 'Robot', exact: true }).click(); const tb = page.locator('.thong-bao');
+  const dat = async (ten: string) => { if (dt()) await moBang(page, 'Linh kiện'); await page.locator('.bang-linh-kien').getByRole('button', { name: ten }).first().click(); await expect(tb).toContainText(`Đã đặt ${ten}`); await dongBang(page); };
+  await dat('Giá đứng cho servo nhỏ'); await dat('Servo SG90'); await page.locator('.thanh-mon').getByRole('button', { name: 'Lắp' }).click(); await page.getByLabel('Chọn điểm nối').selectOption({ label: 'Hai tai bắt vít, mặt dưới' }); await expect(page.locator('.dang-lap')).toContainText('Bước 2'); await page.getByLabel('Chọn chỗ lắp').selectOption({ label: 'GD1: Chỗ lắp servo, mặt trên' }); await expect(tb).toContainText('Đã gắn SV1 vào GD1');
+  await dat('Cánh servo nhỏ'); await moBang(page, 'Khớp'); await nut(page, 'Gắn CS1 vào trục SV1').click(); await page.getByRole('slider', { name: /CS1 quay trên SV1/ }).locator('visible=true').fill('150');
+  await moBang(page, 'Hướng dẫn'); await expect(page.getByText('Xong khớp đầu tiên!')).toBeVisible();
 });
