@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { BaiHocTungBuoc } from '../bai-hoc/BaiHoc';
+import { BAI_DIEN_TU } from '../bai-hoc/dien-tu';
 import { BAI_MAU } from '../khoi-lenh/bai-mau';
 import { tienDoBai1 } from '../tinh-toan/mang-noi';
 import { dungKho, thanhBan } from '../trang-thai';
@@ -18,6 +20,7 @@ export function TroLy({ dong }: { dong(): void }) {
   buoc.push(['Chọn điện trở, mở Thông số, đổi giá trị thành 470 Ω', duTro]);
   return (
     <div className="noi-dung">
+      <BaiHocTungBuoc phong="dien-tu" ds={BAI_DIEN_TU} />
       <h2>Bài 1: Lắp mạch đèn LED</h2>
       <p>Dòng điện đi từ cực dương của pin, qua điện trở, qua LED rồi về cực âm. Điện trở cản bớt dòng điện để LED không cháy.</p>
       <p className="mo">Nối dây: bấm vào chân thứ nhất, rồi bấm vào chân thứ hai. Dùng hai ngón tay để phóng to nếu chân quá nhỏ.</p>

@@ -9,7 +9,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt', // không tự tải lại khi người dùng đang làm bài
       includeAssets: ['bieu-tuong.svg', 'bieu-tuong-180.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,gif,cur,wasm,txt}'], maximumFileSizeToCacheInBytes: 10 * 1024 * 1024 },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp,gif,cur,wasm,txt}'], maximumFileSizeToCacheInBytes: 10 * 1024 * 1024 },
       manifest: {
         name: 'M-Lab – Phòng thí nghiệm ảo',
         short_name: 'M-Lab',

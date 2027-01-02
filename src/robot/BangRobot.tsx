@@ -15,6 +15,8 @@ import { bienKhop, cum, diemCua, gocCum, khopDuoc, loTrung, nacGoc, sauMax, timD
 import { docTep, dsBai, xuatTep, type BaiRobot } from './luu';
 import { dungCanhTay, MAU } from './mau';
 import { MAU_DU } from './mau-day-du';
+import { BaiHocTungBuoc } from '../bai-hoc/BaiHoc';
+import { BAI_ROBOT } from '../bai-hoc/robot';
 import { gocTuMo, moTuGoc, servoKeo } from './va-cham';
 
 const NguonSo = ({ nguon, link }: { nguon: Nguon; link?: string }) => {
@@ -174,6 +176,7 @@ export function HuongDan({ dong }: { dong(): void }) {
   ];
   return (
     <div className="noi-dung">
+      <BaiHocTungBuoc phong="robot" ds={BAI_ROBOT} cuoi="Phòng Cơ khí và phòng Tự động hóa chưa mở, nên chưa có bài học cho hai phòng đó." />
       <h2>Bài 1: Lắp một khớp servo</h2>
       <p>Servo là động cơ quay được tới đúng góc bạn muốn. Lắp nó vào giá, gắn cánh vào trục là bạn có một khớp robot.</p>
       <ol className="buoc">{buoc.map(([t, ok]) => <li key={t} className={ok ? 'xong' : ''}><i aria-hidden="true">{ok ? '✓' : ''}</i><span>{t}<span className="an">{ok ? ' (đã xong)' : ' (chưa xong)'}</span></span></li>)}</ol>
